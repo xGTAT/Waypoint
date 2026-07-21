@@ -1,0 +1,187 @@
+"""
+app/services/calendar_sync.py — Google Calendar sync service.
+
+Responsibilities:
+  1. Decrypt the user's stored Google refresh token.
+  2. Exchange it for a live access token via Google's OAuth2 flow.
+  3. Fetch upcoming events from the Google Calendar API.
+  4. Geocode event addresses into lat/lng coordinates.
+  5. Upsert events into the calendar_events table in Supabase.
+"""
+
+from datetime import datetime, timezone, timedelta
+
+import httpx
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+
+from app.core.config import Settings
+from app.core.database import get_service_client
+from app.core.security import decrypt_token
+
+
+class CalendarSyncService:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.db = get_service_client()
+
+    # ── Public Methods ─────────────────────────────────────────────────────
+
+    async def sync_user_events(self, user_id: str) -> int:
+        """
+        Full sync pipeline for a single user:
+        decrypt token → fetch Google events → geocode → upsert to DB.
+        Returns the number of events synced.
+        """
+        # 1. Get the encrypted token from the database
+        result = (
+            self.db.table("users")
+            .select("google_cal_token")
+            .eq("id", user_id)
+            .execute()
+        )
+        if not result.data or not result.data[0].get("google_cal_token"):
+            return 0
+
+        encrypted_token = result.data[0]["google_cal_token"]
+
+        # 2. Decrypt the refresh token
+        refresh_token = decrypt_token(encrypted_token, self.settings)
+
+        # 3. Build Google credentials and fetch events
+        credentials = Credentials(
+            token=None,
+            refresh_token=refresh_token,
+            client_id=self.settings.google_client_id,
+            client_secret=self.settings.google_client_secret,
+            token_uri="https://oauth2.googleapis.com/token",
+        )
+
+        service = build("calendar", "v3", credentials=credentials)
+
+        now = datetime.now(timezone.utc)
+        time_min = now.isoformat()
+        time_max = (now + timedelta(hours=24)).isoformat()
+
+        events_result = (
+            service.events()
+            .list(
+                calendarId="primary",
+                timeMin=time_min,
+                timeMax=time_max,
+                singleEvents=True,
+                orderBy="startTime",
+                maxResults=50,
+            )
+            .execute()
+        )
+
+        gcal_events = events_result.get("items", [])
+
+        # 4. Process each event: geocode and upsert
+        synced_count = 0
+        for event in gcal_events:
+            row = await self._process_event(event, user_id)
+            if row:
+                synced_count += 1
+
+        return synced_count
+
+    async def get_events_today(self, user_id: str) -> list[dict]:
+        """
+        Fetch today's events from the database for the given user.
+        Returns them sorted by start_time.
+        """
+        now = datetime.now(timezone.utc)
+        start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = start_of_day + timedelta(days=1)
+
+        result = (
+            self.db.table("calendar_events")
+            .select(
+                "id, title, start_time, end_time, location_name, "
+                "category_id, block_id, notif_scheduled, notif_sent"
+            )
+            .eq("user_id", user_id)
+            .gte("start_time", start_of_day.isoformat())
+            .lt("start_time", end_of_day.isoformat())
+            .order("start_time")
+            .execute()
+        )
+        return result.data
+
+    # ── Private Helpers ────────────────────────────────────────────────────
+
+    async def _process_event(self, gcal_event: dict, user_id: str) -> dict | None:
+        """
+        Transform a raw Google Calendar event into a database row.
+        Geocodes the location if present, then upserts into calendar_events.
+        """
+        gcal_id = gcal_event.get("id")
+        if not gcal_id:
+            return None
+
+        # Parse start/end times (handle all-day vs timed events)
+        start = gcal_event.get("start", {})
+        end = gcal_event.get("end", {})
+        start_time = start.get("dateTime") or start.get("date")
+        end_time = end.get("dateTime") or end.get("date")
+
+        if not start_time or not end_time:
+            return None
+
+        location_str = gcal_event.get("location", "")
+
+        # Geocode the location address into lat/lng
+        lat, lng = await self._geocode_address(location_str) if location_str else (None, None)
+
+        # Build the row for upsert
+        row = {
+            "user_id": user_id,
+            "gcal_event_id": gcal_id,
+            "title": gcal_event.get("summary", ""),
+            "start_time": start_time,
+            "end_time": end_time,
+            "location_name": location_str or None,
+        }
+
+        # Only set PostGIS point if geocoding succeeded
+        if lat is not None and lng is not None:
+            # PostGIS expects WKT: 'POINT(lng lat)' — note longitude first!
+            row["location"] = f"POINT({lng} {lat})"
+
+        # Upsert: if the gcal_event_id already exists for this user, update it.
+        result = (
+            self.db.table("calendar_events")
+            .upsert(row, on_conflict="user_id,gcal_event_id")
+            .execute()
+        )
+
+        return result.data[0] if result.data else None
+
+    async def _geocode_address(self, address: str) -> tuple[float | None, float | None]:
+        """
+        Call the Google Maps Geocoding API to convert an address string
+        into (latitude, longitude). Returns (None, None) on failure.
+        """
+        if not self.settings.google_maps_api_key:
+            return None, None
+
+        url = "https://maps.googleapis.com/maps/api/geocode/json"
+        params = {
+            "address": address,
+            "key": self.settings.google_maps_api_key,
+        }
+
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(url, params=params)
+            if resp.status_code != 200:
+                return None, None
+
+            data = resp.json()
+            results = data.get("results", [])
+            if not results:
+                return None, None
+
+            geo = results[0]["geometry"]["location"]
+            return geo["lat"], geo["lng"]
