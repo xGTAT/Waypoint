@@ -1,0 +1,40 @@
+"""
+app/core/config.py — Central settings loaded from environment variables.
+Uses pydantic-settings for type-validated configuration at startup.
+"""
+
+from functools import lru_cache
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+    )
+
+    # ── Supabase ───────────────────────────────────────────
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_service_role_key: str
+    supabase_jwt_secret: str
+
+    # ── Google OAuth2 / Calendar API ───────────────────────
+    google_client_id: str
+    google_client_secret: str
+    google_maps_api_key: str = ""
+
+    # ── Encryption ─────────────────────────────────────────
+    # 32-byte hex key for AES-256 encryption of Google refresh tokens.
+    # Generate with: python -c "import secrets; print(secrets.token_hex(32))"
+    encryption_key: str
+
+    # ── App ────────────────────────────────────────────────
+    allowed_origins: str = "http://localhost:3000"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached singleton Settings instance."""
+    return Settings()
