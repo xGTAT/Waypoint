@@ -23,7 +23,6 @@ class Settings(BaseSettings):
     # ── Google OAuth2 / Calendar API ───────────────────────
     google_client_id: str
     google_client_secret: str
-    google_maps_api_key: str = ""
 
     # ── Encryption ─────────────────────────────────────────
     # 32-byte hex key for AES-256 encryption of Google refresh tokens.

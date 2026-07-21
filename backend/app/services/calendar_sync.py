@@ -161,27 +161,41 @@ class CalendarSyncService:
 
     async def _geocode_address(self, address: str) -> tuple[float | None, float | None]:
         """
-        Call the Google Maps Geocoding API to convert an address string
-        into (latitude, longitude). Returns (None, None) on failure.
+        Call the OpenStreetMap (Nominatim) Geocoding API to convert an 
+        address string into (latitude, longitude). Returns (None, None) on failure.
+        Nominatim is 100% free and requires no API key.
         """
-        if not self.settings.google_maps_api_key:
-            return None, None
+        import urllib.parse
+        import asyncio
 
-        url = "https://maps.googleapis.com/maps/api/geocode/json"
+        encoded_address = urllib.parse.quote(address)
+        url = "https://nominatim.openstreetmap.org/search"
+        
         params = {
-            "address": address,
-            "key": self.settings.google_maps_api_key,
+            "q": address,
+            "format": "json",
+            "limit": 1
+        }
+        
+        headers = {
+            # Nominatim STRICTLY requires a custom User-Agent
+            "User-Agent": "Waypoint-Smart-Dispatcher/1.0"
         }
 
         async with httpx.AsyncClient() as client:
-            resp = await client.get(url, params=params)
+            resp = await client.get(url, params=params, headers=headers)
+            
+            # Respect Nominatim's strict 1 request per second rate limit
+            await asyncio.sleep(1.1)
+            
             if resp.status_code != 200:
                 return None, None
 
             data = resp.json()
-            results = data.get("results", [])
-            if not results:
+            if not data:
                 return None, None
 
-            geo = results[0]["geometry"]["location"]
-            return geo["lat"], geo["lng"]
+            # Nominatim returns lat/lon as strings
+            lat = float(data[0]["lat"])
+            lng = float(data[0]["lon"])
+            return lat, lng

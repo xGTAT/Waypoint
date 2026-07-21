@@ -23,6 +23,7 @@ from app.core.config import Settings, get_settings
 
 _bearer_scheme = HTTPBearer()
 
+from app.core.database import get_service_client
 
 async def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(_bearer_scheme)],
@@ -30,23 +31,25 @@ async def get_current_user(
 ) -> dict:
     """
     FastAPI dependency: extracts the JWT from the Authorization header,
-    verifies it against the Supabase JWT secret, and returns the payload.
-
-    The payload contains 'sub' (user UUID), 'email', 'role', etc.
-    Raises 401 if the token is missing, expired, or invalid.
+    verifies it via Supabase service client, and returns the payload.
     """
     try:
-        payload = jwt.decode(
-            credentials.credentials,
-            settings.supabase_jwt_secret,
-            algorithms=["HS256"],
-            audience="authenticated",
-        )
-        return payload
-    except JWTError as exc:
+        supabase = get_service_client()
+        # Securely verify the token by fetching the user from Supabase
+        user_response = supabase.auth.get_user(credentials.credentials)
+        if not user_response or not user_response.user:
+            raise ValueError("No user found")
+            
+        # Return a payload similar to what jwt.decode returned
+        return {
+            "sub": user_response.user.id,
+            "email": user_response.user.email,
+        }
+    except Exception as exc:
+        print(f"JWT Verification Failed: {exc}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid or expired token: {exc}",
+            detail=f"Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
