@@ -60,8 +60,10 @@ class CalendarSyncService:
         service = build("calendar", "v3", credentials=credentials)
 
         now = datetime.now(timezone.utc)
-        time_min = now.isoformat()
-        time_max = (now + timedelta(hours=24)).isoformat()
+        start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end_of_day = start_of_day + timedelta(days=1)
+        time_min = start_of_day.isoformat()
+        time_max = end_of_day.isoformat()
 
         events_result = (
             service.events()
@@ -80,10 +82,34 @@ class CalendarSyncService:
 
         # 4. Process each event: geocode and upsert
         synced_count = 0
+        gcal_ids = set()
         for event in gcal_events:
+            gcal_id = event.get("id")
+            if gcal_id:
+                gcal_ids.add(gcal_id)
             row = await self._process_event(event, user_id)
             if row:
                 synced_count += 1
+
+        # 5. Delete events from DB that no longer exist in Google Calendar
+        #    (i.e. the user deleted or moved them out of today's window)
+        existing = (
+            self.db.table("calendar_events")
+            .select("gcal_event_id")
+            .eq("user_id", user_id)
+            .gte("start_time", time_min)
+            .lt("start_time", time_max)
+            .execute()
+        )
+        for row in existing.data:
+            if row["gcal_event_id"] not in gcal_ids:
+                (
+                    self.db.table("calendar_events")
+                    .delete()
+                    .eq("user_id", user_id)
+                    .eq("gcal_event_id", row["gcal_event_id"])
+                    .execute()
+                )
 
         return synced_count
 

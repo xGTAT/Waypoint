@@ -1,0 +1,2 @@
+-keep,allowobfuscation,allowshrinking class com.waypoint.app.ui.screens.home.HomeViewModel
+-keep,allowobfuscation,allowshrinking class com.waypoint.app.ui.screens.home.HomeViewModel
