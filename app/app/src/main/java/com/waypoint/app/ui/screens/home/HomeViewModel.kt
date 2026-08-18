@@ -25,6 +25,9 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
+
     init {
         loadEvents()
     }
@@ -45,13 +48,24 @@ class HomeViewModel @Inject constructor(
 
     fun syncCalendar() {
         viewModelScope.launch {
+            _isSyncing.value = true
             try {
                 calendarRepository.syncCalendar()
-                loadEvents() // Refresh the list after syncing
+                // Reload events after sync without showing loading state
+                try {
+                    val events = calendarRepository.getTodaysEvents()
+                    _uiState.value = HomeUiState.Success(events)
+                } catch (e: Exception) {
+                    _uiState.value = HomeUiState.Error(
+                        e.message ?: "Failed to load events.",
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.value = HomeUiState.Error(
                     e.message ?: "Calendar sync failed.",
                 )
+            } finally {
+                _isSyncing.value = false
             }
         }
     }

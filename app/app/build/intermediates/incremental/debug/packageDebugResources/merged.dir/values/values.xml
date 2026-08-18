@@ -50,9 +50,13 @@
         </item>
     </string-array>
     <color name="ic_launcher_background">#006879</color>
+    <color name="splash_background">#F5FAFB</color>
     <string name="app_name">Waypoint</string>
     <style name="Theme.Waypoint" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

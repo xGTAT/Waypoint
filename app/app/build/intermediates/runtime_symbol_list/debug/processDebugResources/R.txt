@@ -82,6 +82,7 @@ int color common_google_signin_btn_tint 0x7f050012
 int color ic_launcher_background 0x7f050013
 int color notification_action_color_filter 0x7f050014
 int color notification_icon_bg_color 0x7f050015
+int color splash_background 0x7f050018
 int color vector_tint_color 0x7f050016
 int color vector_tint_theme_color 0x7f050017
 int dimen browser_actions_context_menu_max_width 0x7f060000
@@ -149,6 +150,7 @@ int drawable ic_other_sign_in 0x7f07001e
 int drawable ic_passkey 0x7f07001f
 int drawable ic_password 0x7f070020
 int drawable icon_background 0x7f070021
+int drawable logo 0x7f07002f
 int drawable notification_action_background 0x7f070022
 int drawable notification_bg 0x7f070023
 int drawable notification_bg_low 0x7f070024

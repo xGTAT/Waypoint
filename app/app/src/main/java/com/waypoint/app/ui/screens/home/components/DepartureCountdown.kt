@@ -1,37 +1,47 @@
 package com.waypoint.app.ui.screens.home.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsWalk
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
- * A prominent "Leave in X minutes" card that sits at the top of the
- * Home Screen. Uses a pulsing animation when time is urgent (< 15 min).
+ * A floating gradient banner showing time until departure.
+ * Slides in from the top with a subtle animation.
+ * Pulses when the departure time is urgent (< 15 min).
  */
 @Composable
 fun DepartureCountdown(
@@ -39,10 +49,13 @@ fun DepartureCountdown(
     minutesUntilDeparture: Int,
     modifier: Modifier = Modifier,
 ) {
-    // Subtle pulsing glow on the icon when < 15 min
+    var isVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { isVisible = true }
+
+    // Pulsing when urgent
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.6f,
+        initialValue = 0.7f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 800),
@@ -52,49 +65,62 @@ fun DepartureCountdown(
     )
 
     val isUrgent = minutesUntilDeparture < 15
-    val containerColor = if (isUrgent) {
-        MaterialTheme.colorScheme.secondaryContainer
+
+    val gradientColors = if (isUrgent) {
+        listOf(Color(0xFFFF6B6B), Color(0xFFEE5A24)) // Red-orange for urgent
     } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val contentColor = if (isUrgent) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        listOf(
+            MaterialTheme.colorScheme.primary,
+            Color(0xFF53D7F1), // Teal accent
+        )
     }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = containerColor),
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = slideInVertically(
+            initialOffsetY = { -it },
+            animationSpec = tween(500),
+        ),
     ) {
         Row(
-            modifier = Modifier.padding(20.dp),
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.horizontalGradient(gradientColors))
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .alpha(if (isUrgent) pulseAlpha else 1f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Rounded.DirectionsWalk,
                 contentDescription = "Departure",
-                modifier = Modifier
-                    .size(40.dp)
-                    .alpha(if (isUrgent) pulseAlpha else 1f),
-                tint = contentColor,
+                modifier = Modifier.size(36.dp),
+                tint = Color.White,
             )
 
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(verticalArrangement = Arrangement.Center) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = "$minutesUntilDeparture",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        lineHeight = 36.sp,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "min",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
                 Text(
-                    text = "Leave in $minutesUntilDeparture min",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = contentColor,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "for $eventTitle",
+                    text = "until $eventTitle",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = contentColor.copy(alpha = 0.8f),
+                    color = Color.White.copy(alpha = 0.85f),
                 )
             }
         }

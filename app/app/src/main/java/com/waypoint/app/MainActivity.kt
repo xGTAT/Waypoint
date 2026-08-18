@@ -4,15 +4,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.rememberNavController
@@ -35,12 +33,18 @@ class MainActivity : ComponentActivity() {
     lateinit var supabaseClient: SupabaseClient
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        
+
         supabaseClient.handleDeeplinks(intent)
-        
+
         enableEdgeToEdge()
+
+        // Keep the system splash on screen until the session is resolved.
+        // This eliminates the blank gap between the OS splash and our
+        // Compose splash animation.
+        var sessionResolved = false
+        splashScreen.setKeepOnScreenCondition { !sessionResolved }
 
         setContent {
             WaypointTheme {
@@ -48,24 +52,18 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    // filterNotNull() ensures that once we know the auth state,
-                    // we never regress back to null (e.g. when Supabase briefly
-                    // re-initializes on app resume). This prevents the NavHost
-                    // from being torn down and recreated, which would destroy
-                    // ViewModels and cause unwanted auto-refreshes.
                     val isLoggedIn by remember {
                         authRepository.isLoggedIn.filterNotNull()
                     }.collectAsState(initial = null)
 
-                    if (isLoggedIn == null) {
-                        // First cold start only — waiting for session to load from disk
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
+                    // Once we know the auth state, dismiss the system splash
+                    LaunchedEffect(isLoggedIn) {
+                        if (isLoggedIn != null) {
+                            sessionResolved = true
                         }
-                    } else {
+                    }
+
+                    if (isLoggedIn != null) {
                         val navController = rememberNavController()
                         WaypointNavHost(
                             navController = navController,

@@ -83,6 +83,7 @@ color common_google_signin_btn_tint
 color ic_launcher_background
 color notification_action_color_filter
 color notification_icon_bg_color
+color splash_background
 color vector_tint_color
 color vector_tint_theme_color
 dimen browser_actions_context_menu_max_width
@@ -150,6 +151,7 @@ drawable ic_other_sign_in
 drawable ic_passkey
 drawable ic_password
 drawable icon_background
+drawable logo
 drawable notification_action_background
 drawable notification_bg
 drawable notification_bg_low
