@@ -17,5 +17,6 @@ Best part? You don't even need to set your schedule up again. Just a quick impor
 
 1. Schedule Sharing
 2. Interactive visual map with locations from your calendar.
+3. Take quiz at the start where users can set their preferences of their buffer period. (about modes of transport, can be picked later on in the app aswell)
 
 
