@@ -136,8 +136,8 @@ class UiPreviewTest {
     @Test fun sheet_dark() = shot("4_event_quick_sheet.png", true) { sheet(null, null) }
     @Test fun setup_light() = shot("6_places_and_alerts.png", false) { shell("places") { places() } }
     @Test fun setup_dark() = shot("6_places_and_alerts.png", true) { shell("places") { places() } }
-    @Test fun server_dialog_light() = shot("7_server_address_dialog.png", false, dialog = true) { serverDialog() }
-    @Test fun server_dialog_dark() = shot("7_server_address_dialog.png", true, dialog = true) { serverDialog() }
+    @Test fun server_dialog_light() = shot("7_server_address_dialog.png", false) { serverDialog() }
+    @Test fun server_dialog_dark() = shot("7_server_address_dialog.png", true) { serverDialog() }
     /** Layout-only render of the dialog body on a card. The AlertDialog window itself loops under Robolectric when it holds a text field (see CI diag), so it is verified on a device only. */
     @Composable private fun serverDialog() = androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
         Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), tonalElevation = 6.dp) {
