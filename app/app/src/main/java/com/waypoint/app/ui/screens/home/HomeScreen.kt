@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,9 +69,14 @@ fun TodayContent(
     today: LocalDate, leave: LeavePlanState, events: List<CalendarEventDto>,
     onSettings: () -> Unit, onRefreshLeave: () -> Unit, onSetPlace: () -> Unit, onEvent: (CalendarEventDto) -> Unit,
     now: ZonedDateTime = ZonedDateTime.now(),
+    onSync: () -> Unit = {}, isSyncing: Boolean = false,
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenHeader(today.format(kickerFormatter), "Today") {
+            IconButton(onClick = onSync, enabled = !isSyncing) {
+                if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Outlined.Sync, "Sync calendar")
+            }
             IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
         }
         LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
@@ -77,6 +84,19 @@ fun TodayContent(
         SectionHeader("Your day", if (events.size == 1) "1 event" else "${events.size} events")
         events.forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Error state that always offers a way forward: reload from the server, or sync with Google Calendar. */
+@Composable
+fun SyncErrorBody(message: String, isSyncing: Boolean, onRetry: () -> Unit, onSync: () -> Unit) {
+    Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+        androidx.compose.material3.Button(onClick = onRetry, enabled = !isSyncing) { Text("Retry") }
+        androidx.compose.material3.OutlinedButton(onClick = onSync, enabled = !isSyncing) {
+            if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            else Text("Sync calendar")
+        }
     }
 }
 
@@ -103,13 +123,14 @@ fun HomeScreen(
         when (val state = uiState) {
             is HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is HomeUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(state.message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
+                SyncErrorBody(state.message, isSyncing, onRetry = { viewModel.loadEvents() }, onSync = { viewModel.syncCalendar() })
             }
             is HomeUiState.Success ->
                 if (state.events.isEmpty()) EmptyState(onSyncClick = { viewModel.syncCalendar() })
                 else TodayContent(
                     LocalDate.now(), leave, state.events,
                     onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
+                    onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing,
                     onEvent = { selected = it; schedule.loadPlan(it.id) },
                 )
         }

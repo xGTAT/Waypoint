@@ -80,8 +80,11 @@ class HomeViewModel @Inject constructor(
         loadEvents()
     }
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     fun loadEvents() {
-        viewModelScope.launch {
+        if (loadJob?.isActive == true) return  // ignore taps while a load is running
+        loadJob = viewModelScope.launch {
             _uiState.value = HomeUiState.Loading
             try {
                 val events = calendarRepository.getTodaysEvents()
@@ -95,8 +98,8 @@ class HomeViewModel @Inject constructor(
     }
 
     fun syncCalendar() {
+        if (!_isSyncing.compareAndSet(false, true)) return  // a sync is already running
         viewModelScope.launch {
-            _isSyncing.value = true
             try {
                 calendarRepository.syncCalendar()
                 com.waypoint.app.alerts.RefreshWorker.runNow(ctx)

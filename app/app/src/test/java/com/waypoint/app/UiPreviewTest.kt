@@ -14,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.navigation.compose.composable
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -155,6 +158,37 @@ class UiPreviewTest {
             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { body() }
             com.waypoint.app.ui.navigation.WaypointBottomBar(route) {}
         }
+    }
+    // Sync / retry control (Today error state and Today header).
+    @Composable private fun syncError(syncing: Boolean, onRetry: () -> Unit = {}, onSync: () -> Unit = {}) =
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            com.waypoint.app.ui.screens.home.SyncErrorBody("Failed to connect to /100.66.109.19:8000", syncing, onRetry, onSync)
+        }
+    @Test fun sync_error_light() = shot("17_today_error_retry.png", false) { shell("home") { syncError(false) } }
+    @Test fun sync_error_dark() = shot("17_today_error_retry.png", true) { shell("home") { syncError(false) } }
+    @Test fun sync_error_syncing_light() = shot("18_today_error_syncing.png", false, freezeClock = true) { shell("home") { syncError(true) } }
+    /** Behaviour: both buttons are visible, each fires exactly its own callback once, and both are disabled while a sync runs. */
+    @Test fun sync_error_buttons_behave() {
+        var retry = 0; var sync = 0
+        val syncing = androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(syncing.value, { retry++ }, { sync++ }) } } }
+        rule.onNodeWithText("Retry").assertIsDisplayed().performClick()
+        rule.onNodeWithText("Sync calendar").assertIsDisplayed().performClick()
+        org.junit.Assert.assertEquals(1, retry); org.junit.Assert.assertEquals(1, sync)
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { syncing.value = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("Retry").assertIsNotEnabled()
+        org.junit.Assert.assertTrue(rule.onAllNodesWithText("Sync calendar").fetchSemanticsNodes().isEmpty())
+    }
+    /** Today header: the sync icon is present and calls back. */
+    @Test fun today_header_sync_icon() {
+        var sync = 0
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface {
+            com.waypoint.app.ui.screens.home.TodayContent(today0, LeavePlanState.Live(plan), listOf(e1), {}, {}, {}, {}, now = nowZ, onSync = { sync++ })
+        } } }
+        rule.onNodeWithContentDescription("Sync calendar").assertIsDisplayed().performClick()
+        org.junit.Assert.assertEquals(1, sync)
     }
     @Test fun shell_light() = shot("9_app_shell_today_with_nav.png", false) { shell("home") }
     @Test fun shell_dark() = shot("9_app_shell_today_with_nav.png", true) { shell("home") }
