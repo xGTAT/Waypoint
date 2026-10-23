@@ -36,3 +36,8 @@ fun Modifier.enterRise(index: Int = 0): Modifier = composed {
     LaunchedEffect(Unit) { if (!reduced) p.animateTo(1f, tween(WpMediumMs, delayMillis = minOf(index, 6) * 45, easing = WpEase)) }
     graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 10.dp.toPx() }
 }
+
+/** Screen and tab transitions. Both are plain tweens; none when the user turned animations off. */
+fun wpEnter(reduced: Boolean) = if (reduced) androidx.compose.animation.EnterTransition.None else
+    androidx.compose.animation.fadeIn(tween(WpMediumMs, 40, WpEase)) + androidx.compose.animation.scaleIn(tween(WpMediumMs, 40, WpEase), 0.985f)
+fun wpExit(reduced: Boolean) = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(tween(WpFastMs))

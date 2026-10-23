@@ -110,9 +110,9 @@ fun LeaveBanner(
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             val alt = p.alternative
                             Text(
-                                if (alt != null) "Usual route is busy, ${alt.label} is ${p.usual.travelMinutes - alt.travelMinutes} min faster"
+                                if (alt != null) "Busy now, ${alt.label} is ${p.usual.travelMinutes - alt.travelMinutes} min faster"
                                 else "Details and traffic check",
-                                Modifier.weight(1f), style = WpType.rowSub.copy(fontSize = 13.sp), maxLines = 2,
+                                Modifier.weight(1f), style = WpType.rowSub, maxLines = 2,
                             )
                             Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ChevronRight, null)
                         }

@@ -10,6 +10,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.navigation.compose.composable
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.waypoint.app.alerts.Notifier
@@ -156,6 +159,54 @@ class UiPreviewTest {
             rule.onRoot().captureRoboImage(out + "11_motion_row_t%03dms.png".format(target))
         }
     }
+    private fun frames(prefix: String, times: List<Long>, dark: Boolean = false, act: () -> Unit = {}) {
+        var t = 0L
+        for (target in times) {
+            rule.mainClock.advanceTimeBy(target - t); t = target
+            rule.onRoot().captureRoboImage(out + "%s_t%04dms.png".format(prefix, target))
+        }
+    }
+    /** Startup: the real SplashScreen composable on the test clock. */
+    @Test fun motion_splash() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { WaypointTheme(darkTheme = false) { com.waypoint.app.ui.screens.splash.SplashScreen(true, {}, {}) } }
+        frames("13_motion_splash", listOf(16L, 200L, 400L, 800L))
+    }
+    /** Quick sheet: expanding "Choose a place" at test-clock times. */
+    @Test fun motion_sheet_expand() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, { _, _, _ -> }, {}) } } }
+        rule.mainClock.advanceTimeBy(50)
+        rule.onNodeWithText("Choose a place").performClick()
+        frames("14_motion_sheet", listOf(16L, 90L, 180L, 400L))
+    }
+    /** Tab change: a real NavHost using the app's transition specs (dummy screens). */
+    @Test fun motion_tab_transition() {
+        rule.mainClock.autoAdvance = false
+        lateinit var nav: androidx.navigation.NavHostController
+        rule.setContent {
+            nav = androidx.navigation.compose.rememberNavController()
+            WaypointTheme(darkTheme = false) { Surface {
+                androidx.navigation.compose.NavHost(nav, "a",
+                    enterTransition = { com.waypoint.app.ui.design.wpEnter(false) }, exitTransition = { com.waypoint.app.ui.design.wpExit(false) }) {
+                    composable("a") { androidx.compose.material3.Text("Screen A", style = androidx.compose.material3.MaterialTheme.typography.displaySmall) }
+                    composable("b") { androidx.compose.material3.Text("Screen B", style = androidx.compose.material3.MaterialTheme.typography.displaySmall) }
+                }
+            } }
+        }
+        rule.mainClock.advanceTimeBy(100)
+        rule.runOnUiThread { nav.navigate("b") }
+        frames("15_motion_tab", listOf(16L, 90L, 180L, 400L))
+    }
+    /** Reduced motion: with the system animator scale at 0 the row must be fully visible on the first frame. */
+    @Test fun motion_reduced() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        android.provider.Settings.Global.putFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { Column { com.waypoint.app.ui.design.EventRow(e1, {}, 2) } } } }
+        frames("16_motion_reduced", listOf(16L, 100L))
+    }
+
     // ── Diagnostics for the server dialog: which ingredient never lets Compose idle under Robolectric? ──
     private fun diag(name: String, content: @Composable () -> Unit) {
         File(out).mkdirs()

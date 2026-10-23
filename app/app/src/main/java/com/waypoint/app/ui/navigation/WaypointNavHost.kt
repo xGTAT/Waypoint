@@ -68,10 +68,10 @@ fun WaypointNavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
-        enterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(WpMediumMs, 40, WpEase)) + scaleIn(tween(WpMediumMs, 40, WpEase), 0.985f) },
-        exitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(WpFastMs)) },
-        popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(WpMediumMs, 40, WpEase)) + scaleIn(tween(WpMediumMs, 40, WpEase), 0.985f) },
-        popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(WpFastMs)) },
+        enterTransition = { com.waypoint.app.ui.design.wpEnter(reduced) },
+        exitTransition = { com.waypoint.app.ui.design.wpExit(reduced) },
+        popEnterTransition = { com.waypoint.app.ui.design.wpEnter(reduced) },
+        popExitTransition = { com.waypoint.app.ui.design.wpExit(reduced) },
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(
