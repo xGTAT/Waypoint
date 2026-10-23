@@ -20,6 +20,9 @@ from app.core.database import get_service_client
 from app.core.security import decrypt_token
 
 
+SYNC_DAYS = 14  # how many days ahead to import
+
+
 class CalendarSyncService:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -61,7 +64,7 @@ class CalendarSyncService:
 
         now = datetime.now(timezone.utc)
         start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        end_of_day = start_of_day + timedelta(days=1)
+        end_of_day = start_of_day + timedelta(days=SYNC_DAYS)
         time_min = start_of_day.isoformat()
         time_max = end_of_day.isoformat()
 
@@ -73,12 +76,21 @@ class CalendarSyncService:
                 timeMax=time_max,
                 singleEvents=True,
                 orderBy="startTime",
-                maxResults=50,
+                maxResults=250,
             )
             .execute()
         )
 
         gcal_events = events_result.get("items", [])
+
+        # Existing rows: lets us keep user-assigned places and skip re-geocoding.
+        prior = (
+            self.db.table("calendar_events")
+            .select("gcal_event_id, location_name, lat, lng, location_source")
+            .eq("user_id", user_id).gte("start_time", time_min).lt("start_time", time_max)
+            .execute().data
+        )
+        self._prior = {r["gcal_event_id"]: r for r in prior}
 
         # 4. Process each event: geocode and upsert
         synced_count = 0
@@ -125,7 +137,7 @@ class CalendarSyncService:
         result = (
             self.db.table("calendar_events")
             .select(
-                "id, title, start_time, end_time, location_name, "
+                "id, title, start_time, end_time, location_name, lat, lng, "
                 "category_id, block_id, notif_scheduled, notif_sent"
             )
             .eq("user_id", user_id)
@@ -157,9 +169,17 @@ class CalendarSyncService:
             return None
 
         location_str = gcal_event.get("location", "")
+        prior = getattr(self, "_prior", {}).get(gcal_id)
 
-        # Geocode the location address into lat/lng
-        lat, lng = await self._geocode_address(location_str) if location_str else (None, None)
+        # A place the user assigned in the app wins over the calendar text.
+        keep_user_place = bool(prior and prior.get("location_source") == "user")
+        if keep_user_place:
+            lat = lng = None
+        elif prior and location_str and prior.get("location_name") == location_str \
+                and prior.get("lat") is not None:
+            lat, lng = prior["lat"], prior["lng"]          # unchanged: no new geocode call
+        else:
+            lat, lng = await self._geocode_address(location_str) if location_str else (None, None)
 
         # Build the row for upsert
         row = {
@@ -168,11 +188,18 @@ class CalendarSyncService:
             "title": gcal_event.get("summary", ""),
             "start_time": start_time,
             "end_time": end_time,
-            "location_name": location_str or None,
         }
+        if not keep_user_place:
+            row["location_name"] = location_str or None
+            if location_str:
+                row["location_source"] = "calendar"
+            if lat is not None and lng is not None:
+                row["lat"], row["lng"] = lat, lng
+            elif not location_str:
+                row["lat"] = row["lng"] = None
 
         # Only set PostGIS point if geocoding succeeded
-        if lat is not None and lng is not None:
+        if not keep_user_place and lat is not None and lng is not None:
             # PostGIS expects WKT: 'POINT(lng lat)' — note longitude first!
             row["location"] = f"POINT({lng} {lat})"
 

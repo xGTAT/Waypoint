@@ -12,6 +12,8 @@ from app.core.config import get_settings
 from app.api.auth import router as auth_router
 from app.api.calendar import router as calendar_router
 from app.api.preferences import router as preferences_router
+from app.api.places import router as places_router
+from app.api.dispatch import router as dispatch_router
 
 settings = get_settings()
 
@@ -35,6 +37,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(calendar_router)
 app.include_router(preferences_router)
+app.include_router(places_router)
+app.include_router(dispatch_router)
 
 
 @app.get("/health", tags=["Health"])

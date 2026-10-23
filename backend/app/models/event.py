@@ -14,8 +14,11 @@ class CalendarEventOut(BaseModel):
     start_time: datetime
     end_time: datetime
     location_name: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
+    lat: float | None = None
+    lng: float | None = None
+    place_id: UUID | None = None
+    location_source: str | None = None
+    buffer_override_minutes: int | None = None
     category_name: str | None = None
     buffer_minutes: int | None = None
     block_id: UUID | None = None

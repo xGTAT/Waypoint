@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Generate with: python -c "import secrets; print(secrets.token_hex(32))"
     encryption_key: str
 
+    # ── TomTom (routing / traffic) ─────────────────────────
+    tomtom_api_key: str = ""
+
     # ── App ────────────────────────────────────────────────
     allowed_origins: str = "http://localhost:3000"
 
