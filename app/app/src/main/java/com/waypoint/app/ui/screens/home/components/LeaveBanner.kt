@@ -6,7 +6,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.animateContentSize
 import com.waypoint.app.ui.design.HeroArc
+import com.waypoint.app.ui.design.enterRise
 import com.waypoint.app.ui.design.WpType
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -71,7 +73,7 @@ fun LeaveBanner(
             val mins = Duration.between(now, leave).toMinutes()
             var open by remember { mutableStateOf(false) }
             val ink = MaterialTheme.colorScheme.onSecondaryContainer
-            Box(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.secondaryContainer)) {
+            Box(modifier.enterRise().fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.secondaryContainer).animateContentSize()) {
                 HeroArc(Modifier.matchParentSize())
                 Column(Modifier.padding(20.dp)) {
                     Text("Next: ${p.title ?: "event"} · ${start.format(DateTimeFormatter.ofPattern("HH:mm"))}",

@@ -14,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -30,9 +32,16 @@ fun SplashScreen(
         text.map { Animatable(0f) }
     }
 
+    val reduced = com.waypoint.app.ui.design.rememberReducedMotion()
     LaunchedEffect(Unit) {
-        // 1 second total for all letters to appear
-        val totalDuration = 1000L
+        if (reduced) {
+            letterAlphas.forEach { it.snapTo(1f) }
+            delay(300)
+            if (isLoggedIn) onNavigateToHome() else onNavigateToLogin()
+            return@LaunchedEffect
+        }
+        // About 0.8 second for all letters to appear, each easing up into place
+        val totalDuration = 800L
         val perLetterDelay = totalDuration / text.length
 
         text.indices.forEach { index ->
@@ -40,13 +49,13 @@ fun SplashScreen(
                 delay(perLetterDelay * index)
                 letterAlphas[index].animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 250),
+                    animationSpec = tween(durationMillis = 280, easing = com.waypoint.app.ui.design.WpEase),
                 )
             }
         }
 
         // Wait for animation + brief hold
-        delay(totalDuration + 400)
+        delay(totalDuration + 350)
 
         if (isLoggedIn) {
             onNavigateToHome()
@@ -74,7 +83,7 @@ internal fun SplashContent(alphas: List<Float>) {
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.alpha(alphas[index]),
+                    modifier = Modifier.alpha(alphas[index]).graphicsLayer { translationY = (1f - alphas[index]) * 10.dp.toPx() },
                 )
             }
         }

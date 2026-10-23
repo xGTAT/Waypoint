@@ -70,7 +70,7 @@ fun WeekContent(
             )
         }
         if (events.isEmpty()) Text("No events yet. Tap the sync button to import your Google Calendar.", Modifier.padding(horizontal = 20.dp))
-        dayEvents.forEach { EventRow(it) { onEvent(it) } }
+        dayEvents.forEachIndexed { i, e -> key(e.id) { EventRow(e, { onEvent(e) }, i) } }
         Spacer(Modifier.height(24.dp))
     }
 }

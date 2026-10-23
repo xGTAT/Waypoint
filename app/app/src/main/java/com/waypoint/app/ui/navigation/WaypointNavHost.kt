@@ -29,6 +29,15 @@ import com.waypoint.app.ui.screens.schedule.ScheduleScreen
 import com.waypoint.app.ui.screens.places.PlacesScreen
 
 import com.waypoint.app.ui.screens.splash.SplashScreen
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import com.waypoint.app.ui.design.WpEase
+import com.waypoint.app.ui.design.WpFastMs
+import com.waypoint.app.ui.design.WpMediumMs
 
 @Composable
 fun WaypointNavHost(
@@ -53,11 +62,16 @@ fun WaypointNavHost(
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val tabs = bottomTabs
+    val reduced = com.waypoint.app.ui.design.rememberReducedMotion()
     Column(modifier) {
     NavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
+        enterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(WpMediumMs, 40, WpEase)) + scaleIn(tween(WpMediumMs, 40, WpEase), 0.985f) },
+        exitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(WpFastMs)) },
+        popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(WpMediumMs, 40, WpEase)) + scaleIn(tween(WpMediumMs, 40, WpEase), 0.985f) },
+        popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(WpFastMs)) },
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(

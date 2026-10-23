@@ -75,7 +75,7 @@ fun TodayContent(
         LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
         Spacer(Modifier.height(20.dp))
         SectionHeader("Your day", if (events.size == 1) "1 event" else "${events.size} events")
-        events.forEach { EventRow(it) { onEvent(it) } }
+        events.forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
         Spacer(Modifier.height(24.dp))
     }
 }
