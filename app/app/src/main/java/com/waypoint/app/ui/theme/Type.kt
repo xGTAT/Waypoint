@@ -4,37 +4,21 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.sp
 import com.waypoint.app.R
 
-// ── Google Fonts Provider ────────────────────────────────────
-private val fontProvider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs
+// ── Inter, bundled (SIL Open Font License 1.1, see assets/licenses/Inter-OFL.txt) ──
+// A variable font, so no Google Play services are needed and every device renders the same.
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun inter(w: Int) = Font(
+    R.font.inter, FontWeight(w),
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
-
-// ── Inter — Clean, modern sans-serif for body text ───────────
-private val interFont = GoogleFont("Inter")
-val InterFamily = FontFamily(
-    Font(googleFont = interFont, fontProvider = fontProvider, weight = FontWeight.Light),
-    Font(googleFont = interFont, fontProvider = fontProvider, weight = FontWeight.Normal),
-    Font(googleFont = interFont, fontProvider = fontProvider, weight = FontWeight.Medium),
-    Font(googleFont = interFont, fontProvider = fontProvider, weight = FontWeight.SemiBold),
-    Font(googleFont = interFont, fontProvider = fontProvider, weight = FontWeight.Bold),
-)
-
-// ── Outfit — Bold geometric font for headlines ───────────────
-private val outfitFont = GoogleFont("Outfit")
-val OutfitFamily = FontFamily(
-    Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.Normal),
-    Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.Medium),
-    Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.SemiBold),
-    Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.Bold),
-    Font(googleFont = outfitFont, fontProvider = fontProvider, weight = FontWeight.ExtraBold),
-)
+val InterFamily = FontFamily(inter(300), inter(400), inter(500), inter(600), inter(700), inter(800))
+/** One family everywhere. Headlines used a second font before. */
+val OutfitFamily = InterFamily
 
 // ── MD3 Typography Scale ─────────────────────────────────────
 val WaypointTypography = Typography(

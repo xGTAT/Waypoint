@@ -29,6 +29,8 @@ data class ScheduleState(
     val plan: DispatchPlanDto? = null,
     val planError: String? = null,
     val planLoading: Boolean = false,
+    /** The user's general early-arrival minutes. */
+    val general: Int = 10,
 )
 
 @HiltViewModel
@@ -47,7 +49,8 @@ class ScheduleViewModel @Inject constructor(
         try {
             val events = repo.range(14)
             val places = repo.places()
-            _state.update { it.copy(loading = false, events = events, places = places) }
+            val general = try { repo.profile().defaultBufferMinutes } catch (e: Exception) { _state.value.general }
+            _state.update { it.copy(loading = false, events = events, places = places, general = general) }
             RefreshWorker.runNow(ctx)
         } catch (e: Exception) {
             _state.update { it.copy(loading = false, error = e.message ?: "Could not load your schedule.") }

@@ -19,8 +19,10 @@ import com.waypoint.app.ui.screens.home.LeaveBanner
 import com.waypoint.app.ui.screens.home.LeavePlanState
 import com.waypoint.app.ui.screens.places.PlacesBody
 import com.waypoint.app.ui.screens.places.PlacesState
-import com.waypoint.app.ui.screens.schedule.EventDialog
-import com.waypoint.app.ui.screens.schedule.EventRow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.clip
 import com.waypoint.app.ui.theme.WaypointTheme
 import org.junit.Rule
 import org.junit.Test
@@ -72,45 +74,61 @@ class UiPreviewTest {
     }
 
 
-    @androidx.compose.runtime.Composable private fun today() { Column(Modifier.padding(12.dp)) {
-        androidx.compose.material3.Text("Today", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(4.dp))
-        LeaveBanner(LeavePlanState.Live(plan), {}, {}, Modifier.padding(4.dp), now = nowZ)
-        EventRow(e1, {}); EventRow(e2, {}); EventRow(e3, {})
-    } }
-    @androidx.compose.runtime.Composable private fun week() { Column(Modifier.padding(12.dp)) {
-        androidx.compose.material3.Text("Friday, Oct 23", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
-        EventRow(e1, {}); EventRow(e2, {}); EventRow(e3, {})
-        androidx.compose.material3.Text("Saturday, Oct 24", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
-        EventRow(lab, {})
-    } }
-    @androidx.compose.runtime.Composable private fun unavailable() { Column(Modifier.padding(12.dp)) { LeaveBanner(LeavePlanState.Unavailable("Data Structures lecture", "Live traffic is unavailable right now."), {}, {}) } }
-    @androidx.compose.runtime.Composable private fun editorBulk() = EventDialog(e2, listOf(college, gym), null, "Live traffic is unavailable right now, so there is no leave time to show.", false,
-        { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
-    @androidx.compose.runtime.Composable private fun editorPlan() = EventDialog(e1, listOf(college, gym), plan, null, false, { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
-    @androidx.compose.runtime.Composable private fun places() = PlacesBody(
+    private val today0 = nowZ.toLocalDate()
+    private fun mon(h: Int, m: Int) = nowZ.plusDays(3).withHour(h).withMinute(m).toInstant().toString()
+    private val w1 = CalendarEventDto("w1", "OOP lecture", mon(9, 0), mon(10, 0), "College", 18.46, 73.85, placeId = "p1")
+    private val w2 = CalendarEventDto("w2", "Client call", mon(11, 0), mon(11, 30), "Online · no travel", 0.0, 0.0, placeId = "p9")
+    private val w3 = CalendarEventDto("w3", "Dentist", mon(14, 0), mon(15, 0))
+    private val weekEvents = listOf(w1, w2, w3, e1, e2, e3)
+
+    @Composable private fun today() = com.waypoint.app.ui.screens.home.TodayContent(
+        today0, LeavePlanState.Live(plan), listOf(e1, e2, e3), {}, {}, {}, {}, now = nowZ,
+    )
+    @Composable private fun week() = com.waypoint.app.ui.screens.schedule.WeekContent(
+        today0, weekEvents, today0.plusDays(3), {}, {}, {}, false, false, {},
+    )
+    @Composable private fun unavailable() { Column(Modifier.padding(12.dp)) { LeaveBanner(LeavePlanState.Unavailable("Data Structures lecture", "Live traffic is unavailable right now."), {}, {}) } }
+    /** The quick sheet over the Week screen, drawn as the app draws it (scrim, rounded sheet, drag handle). */
+    @Composable private fun sheet(plan: DispatchPlanDto?, error: String?) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            week()
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)))
+            Surface(
+                Modifier.align(androidx.compose.ui.Alignment.BottomCenter).fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.background,
+            ) {
+                Column {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(top = 10.dp, bottom = 14.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)
+                        .size(width = 36.dp, height = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+                        .background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
+                    com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), plan, error, false, 15, { _, _, _ -> }, {})
+                }
+            }
+        }
+    }
+    @Composable private fun places() = PlacesBody(
         PlacesState(profile = ProfileDto("Home", "Aundh, Pune", 18.56, 73.80, 15), places = listOf(college, gym)),
-        notifOk = false, exactOk = false, onBack = {}, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
+        notifOk = false, exactOk = true, locationOk = false, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
         onBufferChosen = {}, onDelete = {}, onChangeHome = {}, onAddPlace = {}, serverCard = {},
     )
 
-    @Test fun today_light() = shot("1_today.png", false) { today() }
-    @Test fun today_dark() = shot("1_today.png", true) { today() }
-    @Test fun week_light() = shot("2_week.png", false) { week() }
-    @Test fun week_dark() = shot("2_week.png", true) { week() }
+    @Test fun today_light() = shot("1_today.png", false) { shell("home") { today() } }
+    @Test fun today_dark() = shot("1_today.png", true) { shell("home") { today() } }
+    @Test fun week_light() = shot("2_week.png", false) { shell("schedule") { week() } }
+    @Test fun week_dark() = shot("2_week.png", true) { shell("schedule") { week() } }
     @Test fun unavailable_light() = shot("3_traffic_unavailable.png", false) { unavailable() }
     @Test fun unavailable_dark() = shot("3_traffic_unavailable.png", true) { unavailable() }
-    @Test fun editor_bulk_light() = shot("4_editor_bulk_assign_buffer.png", false, true) { editorBulk() }
-    @Test fun editor_bulk_dark() = shot("4_editor_bulk_assign_buffer.png", true, true) { editorBulk() }
-    @Test fun editor_plan_light() = shot("5_editor_with_live_plan.png", false, true) { editorPlan() }
-    @Test fun editor_plan_dark() = shot("5_editor_with_live_plan.png", true, true) { editorPlan() }
-    @Test fun places_light() = shot("6_places_and_alerts.png", false) { places() }
-    @Test fun places_dark() = shot("6_places_and_alerts.png", true) { places() }
+    @Test fun sheet_light() = shot("4_event_quick_sheet.png", false) { sheet(null, null) }
+    @Test fun sheet_dark() = shot("4_event_quick_sheet.png", true) { sheet(null, null) }
+    @Test fun setup_light() = shot("6_places_and_alerts.png", false) { shell("places") { places() } }
+    @Test fun setup_dark() = shot("6_places_and_alerts.png", true) { shell("places") { places() } }
     @Test fun server_dialog_light() = shot("7_server_address_dialog.png", false, dialog = true, freezeClock = true) { serverDialog() }
     @Test fun server_dialog_dark() = shot("7_server_address_dialog.png", true, dialog = true, freezeClock = true) { serverDialog() }
     @Composable private fun serverDialog() = ServerAddressContent("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.", {}, {}, {})
-    @Composable private fun shell(route: String) {
+    @Composable private fun shell(route: String, body: @Composable () -> Unit = { today() }) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { today() }
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { body() }
             com.waypoint.app.ui.navigation.WaypointBottomBar(route) {}
         }
     }

@@ -38,6 +38,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.waypoint.app.data.model.CalendarEventDto
+import com.waypoint.app.ui.design.EventRow
+import com.waypoint.app.ui.design.ScreenHeader
+import com.waypoint.app.ui.design.SectionHeader
+import com.waypoint.app.ui.screens.schedule.EventSheet
+import com.waypoint.app.ui.screens.schedule.ScheduleViewModel
 import com.waypoint.app.ui.screens.home.components.DepartureCountdown
 import com.waypoint.app.ui.screens.home.components.EmptyState
 import com.waypoint.app.ui.screens.home.components.TimelineView
@@ -49,134 +59,62 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-/**
- * Returns a time-of-day greeting.
- */
-private fun getGreeting(): String {
-    return when (LocalTime.now().hour) {
-        in 5..11 -> "Good morning"
-        in 12..16 -> "Good afternoon"
-        in 17..20 -> "Good evening"
-        else -> "Good night"
+private val kickerFormatter = DateTimeFormatter.ofPattern("EEEE d MMM", java.util.Locale.ENGLISH)
+
+/** Today as drawn in the approved mockup. Stateless so it can be rendered in previews. */
+@Composable
+fun TodayContent(
+    today: LocalDate, leave: LeavePlanState, events: List<CalendarEventDto>,
+    onSettings: () -> Unit, onRefreshLeave: () -> Unit, onSetPlace: () -> Unit, onEvent: (CalendarEventDto) -> Unit,
+    now: ZonedDateTime = ZonedDateTime.now(),
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        ScreenHeader(today.format(kickerFormatter), "Today") {
+            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
+        }
+        LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
+        Spacer(Modifier.height(20.dp))
+        SectionHeader("Your day", if (events.size == 1) "1 event" else "${events.size} events")
+        events.forEach { EventRow(it) { onEvent(it) } }
+        Spacer(Modifier.height(24.dp))
     }
 }
-
-private val dateFormatter = DateTimeFormatter.ofPattern("EEEE, MMM d")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToSchedule: () -> Unit,
+    onOpenPlaces: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
+    schedule: ScheduleViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
+    val leave by viewModel.leave.collectAsState()
+    val sched by schedule.state.collectAsState()
+    var selected by remember { mutableStateOf<CalendarEventDto?>(null) }
 
-    val today = LocalDate.now()
-    val greeting = getGreeting()
-    val dateString = today.format(dateFormatter)
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = greeting,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = dateString,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onNavigateToSchedule) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = "Schedule and places")
-                    }
-                    IconButton(onClick = onNavigateToSettings) {
-                        Icon(
-                            Icons.Outlined.Settings,
-                            contentDescription = "Settings",
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-            )
-        },
-    ) { innerPadding ->
-        PullToRefreshBox(
-            isRefreshing = isSyncing,
-            onRefresh = { viewModel.syncCalendar() },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            AnimatedContent(
-                targetState = uiState,
-                label = "homeContent",
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-            ) { state ->
-                when (state) {
-                    is HomeUiState.Loading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-
-                    is HomeUiState.Error -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
-
-                    is HomeUiState.Success -> {
-                        if (state.events.isEmpty()) {
-                            EmptyState(onSyncClick = { viewModel.syncCalendar() })
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState()),
-                            ) {
-                                val leave by viewModel.leave.collectAsState()
-                                LeaveBanner(
-                                    state = leave,
-                                    onRefresh = { viewModel.refreshLeave() },
-                                    onSetPlace = onNavigateToSchedule,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                )
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                // ── Timeline View ──
-                                TimelineView(
-                                    events = state.events,
-                                    modifier = Modifier.padding(end = 0.dp),
-                                )
-
-                                Spacer(modifier = Modifier.height(80.dp)) // Bottom padding for FAB
-                            }
-                        }
-                    }
-                }
+    PullToRefreshBox(
+        isRefreshing = isSyncing,
+        onRefresh = { viewModel.syncCalendar() },
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+    ) {
+        when (val state = uiState) {
+            is HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is HomeUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(state.message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
             }
+            is HomeUiState.Success ->
+                if (state.events.isEmpty()) EmptyState(onSyncClick = { viewModel.syncCalendar() })
+                else TodayContent(
+                    LocalDate.now(), leave, state.events,
+                    onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
+                    onEvent = { selected = it; schedule.loadPlan(it.id) },
+                )
         }
+    }
+    selected?.let { ev ->
+        EventSheet(ev, sched, schedule, onClose = { selected = null; viewModel.loadEvents() }, onOpenPlaces = onOpenPlaces)
     }
 }

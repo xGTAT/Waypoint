@@ -1,21 +1,10 @@
 package com.waypoint.app.ui.screens.schedule
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
@@ -26,200 +15,103 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.waypoint.app.data.model.CalendarEventDto
-import com.waypoint.app.data.model.DispatchPlanDto
-import com.waypoint.app.data.model.PlaceDto
+import com.waypoint.app.ui.design.*
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private val dayFmt = DateTimeFormatter.ofPattern("EEEE, MMM d")
-private val timeFmt = DateTimeFormatter.ofPattern("h:mm a")
+private fun day(s: String) = OffsetDateTime.parse(s).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
 
-private fun local(s: String) = OffsetDateTime.parse(s).atZoneSameInstant(ZoneId.systemDefault())
+/** Week tab as drawn in the approved mockup. Stateless so it can be rendered in previews. */
+@Composable
+fun WeekContent(
+    today: LocalDate, events: List<CalendarEventDto>, selected: LocalDate, onSelect: (LocalDate) -> Unit,
+    onEvent: (CalendarEventDto) -> Unit, onSync: () -> Unit, syncing: Boolean, calendarProblem: Boolean, onReconnect: () -> Unit,
+) {
+    val days = remember(today) { List(14) { today.plusDays(it.toLong()) } }
+    val byDay = remember(events) { events.groupBy { day(it.startTime) } }
+    val dayEvents = byDay[selected].orEmpty()
+    val missing = dayEvents.count { it.lat == null }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        ScreenHeader(selected.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH), "Next 14 days") {
+            IconButton(onClick = onSync, enabled = !syncing) { Icon(Icons.Outlined.Refresh, "Sync calendar") }
+        }
+        if (syncing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp))
+        if (calendarProblem) Card(
+            Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Google Calendar is not connected", fontWeight = FontWeight.Bold)
+                Text("Google lets you sign in without sharing your calendar. Reconnect and tick the Calendar permission so Waypoint can read your events.")
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onReconnect) { Text("Reconnect Google Calendar") }
+            }
+        }
+        DayStrip(days, byDay.keys, selected, onSelect)
+        Spacer(Modifier.height(12.dp))
+        SectionHeader(
+            selected.format(DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH)),
+            when {
+                dayEvents.isEmpty() -> "No events"
+                missing > 0 -> "${dayEvents.size} event${if (dayEvents.size == 1) "" else "s"} · $missing needs a place"
+                else -> "${dayEvents.size} event${if (dayEvents.size == 1) "" else "s"}"
+            },
+        )
+        if (events.isEmpty()) Text("No events yet. Tap the sync button to import your Google Calendar.", Modifier.padding(horizontal = 20.dp))
+        dayEvents.forEach { EventRow(it) { onEvent(it) } }
+        Spacer(Modifier.height(24.dp))
+    }
+}
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScheduleScreen(
-    onBack: () -> Unit,
     onOpenPlaces: () -> Unit,
     vm: ScheduleViewModel = hiltViewModel(),
 ) {
     val st by vm.state.collectAsState()
-    var selected by remember { mutableStateOf<CalendarEventDto?>(null) }
+    var selectedEvent by remember { mutableStateOf<CalendarEventDto?>(null) }
+    var selectedDay by remember { mutableStateOf(LocalDate.now()) }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(st.message, st.error) {
         (st.message ?: st.error)?.let { snack.showSnackbar(it); vm.clearMessage() }
     }
-    val missing = st.events.count { it.lat == null }
-
-    Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Next 14 days") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                actions = {
-                    IconButton(onClick = onOpenPlaces) { Icon(Icons.Outlined.Place, "Places") }
-                    IconButton(onClick = { vm.syncCalendar() }, enabled = !st.syncing) { Icon(Icons.Outlined.Refresh, "Sync calendar") }
-                },
-            )
-        },
-    ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
-            if (st.loading || st.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (st.calendarAccessProblem) item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Google Calendar is not connected", fontWeight = FontWeight.Bold)
-                            Text("Google lets you sign in without sharing your calendar. Reconnect and tick the Calendar permission so Waypoint can read your events.")
-                            Spacer(Modifier.height(8.dp))
-                            Button(onClick = { vm.reconnectGoogle() }) { Text("Reconnect Google Calendar") }
-                        }
-                    }
-                }
-                if (missing > 0) item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.WarningAmber, null)
-                            Spacer(Modifier.width(12.dp))
-                            Text("$missing events have no location. Tap one to set where it is. You can apply one place to every event with the same title.")
-                        }
-                    }
-                }
-                if (st.events.isEmpty() && !st.loading) item {
-                    Text("No events yet. Tap the sync button to import your Google Calendar.")
-                }
-                val byDay = st.events.groupBy { local(it.startTime).toLocalDate() }
-                byDay.forEach { (day, evs) ->
-                    item(key = day.toString()) {
-                        Text(day.format(dayFmt), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                    }
-                    items(evs, key = { it.id }) { ev -> EventRow(ev) { selected = ev; vm.loadPlan(ev.id) } }
-                }
-            }
-        }
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+        WeekContent(
+            LocalDate.now(), st.events, selectedDay, { selectedDay = it },
+            onEvent = { selectedEvent = it; vm.loadPlan(it.id) },
+            onSync = { vm.syncCalendar() }, syncing = st.loading || st.syncing,
+            calendarProblem = st.calendarAccessProblem, onReconnect = { vm.reconnectGoogle() },
+        )
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
     }
-    selected?.let { ev ->
-        EventDialog(ev, st.places, st.plan, st.planError, st.planLoading,
-            onAssignOne = vm::assignOne, onAssignAll = vm::assignAll, onSetBuffer = vm::setBuffer,
-            onClose = { selected = null }, onOpenPlaces = onOpenPlaces)
-    }
+    selectedEvent?.let { ev -> EventSheet(ev, st, vm, onClose = { selectedEvent = null }, onOpenPlaces = onOpenPlaces) }
 }
 
+/** The event quick sheet, shown as a bottom sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EventRow(ev: CalendarEventDto, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-        Text(local(ev.startTime).format(timeFmt), style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
-        Box(Modifier.width(4.dp).height(44.dp).background(
-            if (ev.lat != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(ev.title ?: "(No title)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            if (ev.lat != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(4.dp))
-                    Text((ev.locationName ?: "Location set") + (ev.bufferOverrideMinutes?.let { " · $it min early" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Place, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Where is this?", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun EventDialog(
-    ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean,
-    onAssignOne: (String, String) -> Unit, onAssignAll: (String, String, Boolean) -> Unit, onSetBuffer: (String, Int?) -> Unit,
-    onClose: () -> Unit, onOpenPlaces: () -> Unit,
-) {
-    var chosen by remember { mutableStateOf(ev.placeId) }
-    var applyAll by remember { mutableStateOf(false) }
-    var custom by remember { mutableStateOf(ev.bufferOverrideMinutes != null) }
-    var buffer by remember { mutableFloatStateOf((ev.bufferOverrideMinutes ?: 10).toFloat()) }
-    val title = ev.title ?: ""
-    AlertDialog(
+fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, onClose: () -> Unit, onOpenPlaces: () -> Unit) {
+    ModalBottomSheet(
         onDismissRequest = onClose,
-        title = { Text(ev.title ?: "Event") },
-        text = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                item {
-                    when {
-                        planLoading -> Text("Checking live traffic...")
-                        plan != null -> {
-                            var routeOpen by remember { mutableStateOf(false) }
-                            Text("Leave at ${local(plan.leaveAt).format(timeFmt)}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text("Traffic checked at ${local(plan.computedAt).format(timeFmt)}", style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { routeOpen = !routeOpen }) {
-                                Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-                                Text("Route and traffic"); Icon(if (routeOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
-                            }
-                            if (routeOpen) {
-                                val alt = plan.alternative
-                                Text(plan.message)
-                                if (plan.usual.congested) Text("Your usual route is busy: +${plan.usual.trafficDelayMinutes} min of traffic.")
-                                if (alt != null) Text("Try ${alt.label}: ${alt.travelMinutes} min instead of ${plan.usual.travelMinutes} min.")
-                            }
-                        }
-                        planError != null -> Text(planError, color = MaterialTheme.colorScheme.error)
-                    }
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        EventSheetContent(
+            ev, st.places, st.plan, st.planError, st.planLoading, st.general,
+            onSave = { placeId, applyAll, buffer ->
+                val title = ev.title ?: ""
+                if (placeId != null && (placeId != ev.placeId || applyAll)) {
+                    if (applyAll) vm.assignAll(title, placeId, false) else vm.assignOne(ev.id, placeId)
                 }
-                item { HorizontalDivider(); Text("Location", style = MaterialTheme.typography.titleSmall) }
-                if (places.isEmpty()) item {
-                    Text("No saved places yet.")
-                    TextButton(onClick = { onClose(); onOpenPlaces() }) { Text("Add a place") }
-                }
-                items(places, key = { it.id }) { p ->
-                    Row(Modifier.fillMaxWidth().clickable { chosen = p.id }, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Place, null, Modifier.padding(12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text(p.name, Modifier.weight(1f), fontWeight = if (chosen == p.id) FontWeight.Bold else FontWeight.Normal)
-                        if (chosen == p.id) Icon(Icons.Outlined.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                if (title.isNotBlank() && places.isNotEmpty()) item {
-                    Row(Modifier.fillMaxWidth().clickable { applyAll = !applyAll }, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Same for every \"$title\" (all days)", Modifier.weight(1f).padding(vertical = 8.dp))
-                        Switch(checked = applyAll, onCheckedChange = { applyAll = it })
-                    }
-                }
-                item {
-                    HorizontalDivider()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Schedule, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(12.dp))
-                        Text(if (custom) "Arrive early" else "Use my general early-arrival time", Modifier.weight(1f))
-                        Switch(checked = custom, onCheckedChange = { custom = it })
-                    }
-                    if (custom) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalIconButton(onClick = { buffer = (buffer - 5f).coerceAtLeast(0f) }) { Icon(Icons.Outlined.Remove, "Less") }
-                        Text("${buffer.toInt()} min", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        FilledTonalIconButton(onClick = { buffer = (buffer + 5f).coerceAtMost(60f) }) { Icon(Icons.Outlined.Add, "More") }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val p = chosen
-                if (p != null && p != ev.placeId || (p != null && applyAll)) {
-                    if (applyAll) onAssignAll(title, p!!, false) else onAssignOne(ev.id, p!!)
-                }
-                val newBuf = if (custom) buffer.toInt() else null
-                if (newBuf != ev.bufferOverrideMinutes) onSetBuffer(ev.id, newBuf)
+                if (buffer != ev.bufferOverrideMinutes) vm.setBuffer(ev.id, buffer)
                 onClose()
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
-    )
+            },
+            onAddPlace = { onClose(); onOpenPlaces() },
+            modifier = Modifier.navigationBarsPadding(),
+        )
+    }
 }

@@ -91,18 +91,18 @@ fun WaypointNavHost(
                     navController.navigate(Screen.Settings.route)
                 },
                 onNavigateToSchedule = { navController.navigate(Screen.Schedule.route) },
+                onOpenPlaces = { navController.navigate(Screen.Places.route) },
             )
         }
 
         composable(Screen.Schedule.route) {
             ScheduleScreen(
-                onBack = { navController.popBackStack() },
                 onOpenPlaces = { navController.navigate(Screen.Places.route) },
             )
         }
 
         composable(Screen.Places.route) {
-            PlacesScreen(onBack = { navController.popBackStack() })
+            PlacesScreen(onOpenSettings = { navController.navigate(Screen.Settings.route) })
         }
 
         composable(Screen.Settings.route) {
@@ -140,7 +140,9 @@ internal fun WaypointBottomBar(route: String?, onSelect: (String) -> Unit) {
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             )
         }
