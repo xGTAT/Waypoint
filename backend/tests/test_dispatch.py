@@ -42,25 +42,36 @@ def test_alert_state():
     assert d.alert_state(leave - timedelta(minutes=30), leave) == "upcoming"
 
 
-def test_buffer_source_and_quota_guard():
-    from app.services import dispatch as d, usage
+def test_buffer_source():
+    from app.services import dispatch as d
 
     assert d.buffer_source(5, 10) == "event"
     assert d.buffer_source(None, 10) == "category"
     assert d.buffer_source(None, None) == "general"
 
-    class T:  # minimal fake of the supabase table API
-        def __init__(self, used): self.used = used; self.saved = None
-        def select(self, *_): return self
-        def eq(self, *_): return self
-        def upsert(self, row): self.saved = row; return self
+
+def test_budget_guard_fails_closed():
+    import pytest
+    from app.services import usage
+
+    class Res:
+        def __init__(self, data): self.data = data
+
+    class Rpc:
+        def __init__(self, out): self.out = out
         def execute(self):
-            class R: pass
-            r = R(); r.data = [{"tomtom_calls": self.used}]; return r
+            if isinstance(self.out, Exception): raise self.out
+            return Res(self.out)
 
     class DB:
-        def __init__(self, used): self.t = T(used)
-        def table(self, _): return self.t
+        def __init__(self, out): self.out = out
+        def rpc(self, name, args):
+            assert name == "reserve_tomtom_call" and args["p_limit"] == 10
+            return Rpc(self.out)
 
-    assert usage.reserve_call(DB(5), 10) is True
-    assert usage.reserve_call(DB(10), 10) is False
+    assert usage.reserve_call(DB(True), 10) is True
+    assert usage.reserve_call(DB(False), 10) is False
+    with pytest.raises(usage.BudgetUnavailable):
+        usage.reserve_call(DB(RuntimeError("table missing")), 10)
+    with pytest.raises(usage.BudgetUnavailable):
+        usage.reserve_call(DB(None), 10)

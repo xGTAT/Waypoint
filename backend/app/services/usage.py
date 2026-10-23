@@ -1,4 +1,4 @@
-"""Monthly TomTom call counter, so we stop before the free quota is spent (never overspend)."""
+"""Monthly TomTom call budget, enforced in the database so it is atomic and survives restarts."""
 from datetime import datetime, timezone
 
 import logging
@@ -6,21 +6,22 @@ import logging
 log = logging.getLogger("waypoint.usage")
 
 
+class BudgetUnavailable(Exception):
+    """The counter could not be read or written. We fail closed: no counter, no TomTom call."""
+
+
 def month_key(now: datetime | None = None) -> str:
     return (now or datetime.now(timezone.utc)).strftime("%Y-%m")
 
 
 def reserve_call(db, limit: int, now: datetime | None = None) -> bool:
-    """Count one TomTom call. False means the monthly budget is used up.
-    If the counter table is unavailable we allow the call and log it; TomTom's own 429
-    still protects the quota, and the caller reports traffic as unavailable."""
-    key = month_key(now)
+    """Count one TomTom call. True: allowed. False: budget used up.
+    Raises BudgetUnavailable when the counter fails, so a broken counter never lets calls through."""
     try:
-        row = db.table("api_usage").select("tomtom_calls").eq("month", key).execute().data
-        used = row[0]["tomtom_calls"] if row else 0
-        if used >= limit:
-            return False
-        db.table("api_usage").upsert({"month": key, "tomtom_calls": used + 1}).execute()
+        res = db.rpc("reserve_tomtom_call", {"p_month": month_key(now), "p_limit": limit}).execute()
     except Exception as exc:  # noqa: BLE001
-        log.warning("usage counter unavailable: %s", exc)
-    return True
+        log.error("traffic budget counter failed: %s", exc)
+        raise BudgetUnavailable(str(exc)) from exc
+    if res.data is True or res.data is False:
+        return res.data
+    raise BudgetUnavailable(f"unexpected counter reply: {res.data!r}")

@@ -89,7 +89,11 @@ async def build_plan(
     start = _parse_dt(ev["start_time"])
     minutes_to_start = (start - now).total_seconds() / 60
     arrive_at = start if minutes_to_start > LIVE_WINDOW_MINUTES + buffer_min else None
-    if not usage.reserve_call(db, settings.tomtom_monthly_limit):
+    try:
+        allowed = usage.reserve_call(db, settings.tomtom_monthly_limit)
+    except usage.BudgetUnavailable:
+        raise HTTPException(503, {"code": "traffic_unavailable", "message": "Live traffic is unavailable right now."})
+    if not allowed:
         raise HTTPException(503, {"code": "traffic_quota", "message": "Live traffic is paused: the monthly traffic budget is used up."})
     try:
         routes = await fetch(
