@@ -1,6 +1,8 @@
 package com.waypoint.app
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -39,18 +41,25 @@ import java.time.temporal.ChronoUnit
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h900dp-xxhdpi")
 class UiPreviewTest {
     @get:Rule val rule = createComposeRule()
+    @org.junit.Before fun tz() { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata")) }
     private val out = "/tmp/wp_preview/"
-    private val now = Instant.now()
-    private val start = now.plus(80, ChronoUnit.MINUTES).toString()
+    // Fixed demo clock: Friday 23 Oct 2026, 8:34 AM IST. Everything below derives from it.
+    private val zone = java.time.ZoneId.of("Asia/Kolkata")
+    private val nowZ = java.time.ZonedDateTime.of(2026, 10, 23, 8, 34, 0, 0, zone)
+    private val now = nowZ.toInstant()
+    private fun at(h: Int, m: Int) = nowZ.withHour(h).withMinute(m).toInstant().toString()
 
     private val college = PlaceDto("p1", "College", "VIT, Bibwewadi, Pune", 18.46, 73.85)
     private val gym = PlaceDto("p2", "Gym", "Kothrud, Pune", 18.50, 73.81)
-    private val dbms = CalendarEventDto("1", "DBMS lecture", start, start, "College", 18.46, 73.85, placeId = "p1", bufferOverrideMinutes = 25)
-    private val lab = CalendarEventDto("2", "Physics lab", start, start)
+    // Data Structures 10:00, general early-arrival 15 min, usual drive 31 min => leave 9:14, checked 8:30.
+    private val e1 = CalendarEventDto("1", "Data Structures lecture", at(10, 0), at(11, 0), "College", 18.46, 73.85, placeId = "p1")
+    private val e2 = CalendarEventDto("2", "Team sync", at(13, 0), at(13, 30))
+    private val e3 = CalendarEventDto("3", "DBMS lab", at(16, 30), at(18, 0), "College", 18.46, 73.85, placeId = "p1", bufferOverrideMinutes = 25)
+    private val lab = CalendarEventDto("4", "Physics lab", at(10, 0).let { nowZ.plusDays(1).withHour(11).withMinute(0).toInstant().toString() }, nowZ.plusDays(1).withHour(12).toInstant().toString())
     private val plan = DispatchPlanDto(
-        "1", "DBMS lecture", start, "home", 25, "event", now.plus(14, ChronoUnit.MINUTES).toString(), "upcoming",
-        RouteSummaryDto("Usual route", 9800, 41, 29, 12, true), RouteSummaryDto("Via Baner Road", 11000, 33, 30, 3, false),
-        "m", now.toString(),
+        "1", "Data Structures lecture", at(10, 0), "home", 15, "general", at(9, 14), "upcoming",
+        RouteSummaryDto("Usual route", 9800, 31, 25, 6, true), RouteSummaryDto("Via Baner Road", 11000, 24, 23, 1, false),
+        "m", at(8, 30),
     )
 
     private fun shot(name: String, dark: Boolean, dialog: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
@@ -59,26 +68,22 @@ class UiPreviewTest {
         if (dialog) rule.onNode(isDialog()).captureRoboImage(out + file) else rule.onRoot().captureRoboImage(out + file)
     }
 
-    private fun at(min: Long) = now.plus(min, ChronoUnit.MINUTES).toString()
-    private val e1 = CalendarEventDto("1", "Data Structures lecture", at(80), at(140), "College", 18.46, 73.85, placeId = "p1")
-    private val e2 = CalendarEventDto("2", "Team sync", at(300), at(330))
-    private val e3 = CalendarEventDto("3", "DBMS lab", at(440), at(500), "College", 18.46, 73.85, placeId = "p1", bufferOverrideMinutes = 25)
 
     @androidx.compose.runtime.Composable private fun today() { Column(Modifier.padding(12.dp)) {
         androidx.compose.material3.Text("Today", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(4.dp))
-        LeaveBanner(LeavePlanState.Live(plan), {}, {}, Modifier.padding(4.dp))
+        LeaveBanner(LeavePlanState.Live(plan), {}, {}, Modifier.padding(4.dp), now = nowZ)
         EventRow(e1, {}); EventRow(e2, {}); EventRow(e3, {})
     } }
     @androidx.compose.runtime.Composable private fun week() { Column(Modifier.padding(12.dp)) {
-        androidx.compose.material3.Text("Monday, Oct 26", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
+        androidx.compose.material3.Text("Friday, Oct 23", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
         EventRow(e1, {}); EventRow(e2, {}); EventRow(e3, {})
-        androidx.compose.material3.Text("Tuesday, Oct 27", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
+        androidx.compose.material3.Text("Saturday, Oct 24", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
         EventRow(lab, {})
     } }
-    @androidx.compose.runtime.Composable private fun unavailable() { Column(Modifier.padding(12.dp)) { LeaveBanner(LeavePlanState.Unavailable("DBMS lecture", "Live traffic is unavailable right now."), {}, {}) } }
-    @androidx.compose.runtime.Composable private fun editorBulk() = EventDialog(lab, listOf(college, gym), null, "Live traffic is unavailable right now, so there is no leave time to show.", false,
+    @androidx.compose.runtime.Composable private fun unavailable() { Column(Modifier.padding(12.dp)) { LeaveBanner(LeavePlanState.Unavailable("Data Structures lecture", "Live traffic is unavailable right now."), {}, {}) } }
+    @androidx.compose.runtime.Composable private fun editorBulk() = EventDialog(e2, listOf(college, gym), null, "Live traffic is unavailable right now, so there is no leave time to show.", false,
         { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
-    @androidx.compose.runtime.Composable private fun editorPlan() = EventDialog(dbms, listOf(college, gym), plan, null, false, { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
+    @androidx.compose.runtime.Composable private fun editorPlan() = EventDialog(e1, listOf(college, gym), plan, null, false, { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
     @androidx.compose.runtime.Composable private fun places() = PlacesBody(
         PlacesState(profile = ProfileDto("Home", "Aundh, Pune", 18.56, 73.80, 15), places = listOf(college, gym)),
         notifOk = false, exactOk = false, onBack = {}, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
@@ -97,14 +102,21 @@ class UiPreviewTest {
     @Test fun editor_plan_dark() = shot("5_editor_with_live_plan.png", true, true) { editorPlan() }
     @Test fun places_light() = shot("6_places_and_alerts.png", false) { places() }
     @Test fun places_dark() = shot("6_places_and_alerts.png", true) { places() }
-    @Test fun server_dialog() = shot("7_server_address_dialog.png", false, dialog = true) {
-        ServerAddressContent("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.", {}, {}, {})
+    @Composable private fun shell(route: String) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { today() }
+            com.waypoint.app.ui.navigation.WaypointBottomBar(route) {}
+        }
     }
+    @Test fun shell_light() = shot("9_app_shell_today_with_nav.png", false) { shell("home") }
+    @Test fun shell_dark() = shot("9_app_shell_today_with_nav.png", true) { shell("home") }
+    @Test fun splash_light() = shot("10_splash_final_frame.png", false) { com.waypoint.app.ui.screens.splash.SplashContent(List(8) { 1f }) }
+    @Test fun splash_dark() = shot("10_splash_final_frame.png", true) { com.waypoint.app.ui.screens.splash.SplashContent(List(8) { 1f }) }
     @Test fun notification_text() {
-        val a = { age: Long -> StoredAlert("1", "DBMS lecture", 0, 0, now.toEpochMilli() - age * 60_000, 25, 41, 12, 8, "Via Baner Road", "home") }
+        val a = { age: Long -> StoredAlert("1", "Data Structures lecture", 0, 0, now.toEpochMilli() - age * 60_000, 15, 31, 6, 7, "Via Baner Road", "home") }
         File(out).mkdirs()
         File(out + "8_notification_text.txt").writeText(
-            "Title: Time to leave for DBMS lecture\n\nFRESH (checked 3 min ago):\n" + Notifier.body(a(3), now.toEpochMilli()) +
+            "Title: Time to leave for Data Structures lecture\n\nFRESH (checked 3 min ago):\n" + Notifier.body(a(3), now.toEpochMilli()) +
                 "\n\nSTALE (refresh failed, checked 40 min ago):\n" + Notifier.body(a(40), now.toEpochMilli()) + "\n",
         )
     }

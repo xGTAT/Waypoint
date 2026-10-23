@@ -31,6 +31,7 @@ fun LeaveBanner(
     onRefresh: () -> Unit,
     onSetPlace: () -> Unit,
     modifier: Modifier = Modifier,
+    now: ZonedDateTime = ZonedDateTime.now(),
 ) {
     when (state) {
         LeavePlanState.None -> Unit
@@ -59,7 +60,7 @@ fun LeaveBanner(
             val p = state.plan
             val leave = OffsetDateTime.parse(p.leaveAt).atZoneSameInstant(ZoneId.systemDefault())
             val checked = OffsetDateTime.parse(p.computedAt).atZoneSameInstant(ZoneId.systemDefault())
-            val mins = Duration.between(ZonedDateTime.now(), leave).toMinutes()
+            val mins = Duration.between(now, leave).toMinutes()
             var open by remember { mutableStateOf(false) }
             val ink = MaterialTheme.colorScheme.onSecondaryContainer
             Card(

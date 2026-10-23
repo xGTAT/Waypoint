@@ -55,6 +55,12 @@ fun SplashScreen(
         }
     }
 
+    SplashContent(letterAlphas.map { it.value })
+}
+
+@Composable
+internal fun SplashContent(alphas: List<Float>) {
+    val text = "Waypoint"
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -68,7 +74,7 @@ fun SplashScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.alpha(letterAlphas[index].value),
+                    modifier = Modifier.alpha(alphas[index]),
                 )
             }
         }

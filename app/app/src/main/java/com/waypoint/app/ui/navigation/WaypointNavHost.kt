@@ -52,11 +52,7 @@ fun WaypointNavHost(
 
     val backStack by navController.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val tabs = listOf(
-        Triple(Screen.Home.route, "Today", Icons.Outlined.Today),
-        Triple(Screen.Schedule.route, "Week", Icons.Outlined.CalendarMonth),
-        Triple(Screen.Places.route, "Places", Icons.Outlined.Place),
-    )
+    val tabs = bottomTabs
     Column(modifier) {
     NavHost(
         navController = navController,
@@ -116,26 +112,37 @@ fun WaypointNavHost(
         }
     }
     if (tabs.any { it.first == route }) {
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-            tabs.forEach { (r, label, icon) ->
-                NavigationBarItem(
-                    selected = route == r,
-                    onClick = {
-                        if (route != r) navController.navigate(r) {
-                            popUpTo(Screen.Home.route) { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    },
-                    icon = { Icon(icon, contentDescription = label) },
-                    label = { Text(label) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                )
+        WaypointBottomBar(route) { r ->
+            if (route != r) navController.navigate(r) {
+                popUpTo(Screen.Home.route) { inclusive = false }
+                launchSingleTop = true
             }
         }
     }
+    }
+}
+
+internal val bottomTabs = listOf(
+    Triple(Screen.Home.route, "Today", Icons.Outlined.Today),
+    Triple(Screen.Schedule.route, "Week", Icons.Outlined.CalendarMonth),
+    Triple(Screen.Places.route, "Places", Icons.Outlined.Place),
+)
+
+@Composable
+internal fun WaypointBottomBar(route: String?, onSelect: (String) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        bottomTabs.forEach { (r, label, icon) ->
+            NavigationBarItem(
+                selected = route == r,
+                onClick = { onSelect(r) },
+                icon = { Icon(icon, contentDescription = label) },
+                label = { Text(label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
+            )
+        }
     }
 }
