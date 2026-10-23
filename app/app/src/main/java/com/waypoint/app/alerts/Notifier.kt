@@ -1,0 +1,70 @@
+package com.waypoint.app.alerts
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.waypoint.app.MainActivity
+import com.waypoint.app.R
+import java.text.DateFormat
+import java.util.Date
+
+object Notifier {
+    private const val CHANNEL = "leave_alerts"
+    /** Traffic older than this is not described as current. */
+    const val FRESH_MS = 15 * 60_000L
+
+    fun ensureChannel(c: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = NotificationChannel(CHANNEL, "Leave alerts", NotificationManager.IMPORTANCE_HIGH)
+            ch.description = "Tells you when to leave for an event"
+            c.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+        }
+    }
+
+    fun canNotify(c: Context) =
+        Build.VERSION.SDK_INT < 33 ||
+            c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun body(a: StoredAlert, nowMs: Long): String {
+        val age = (nowMs - a.computedAtMs) / 60_000
+        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(a.computedAtMs))
+        val sb = StringBuilder()
+        if (nowMs - a.computedAtMs <= FRESH_MS) {
+            sb.append("${a.travelMin} min drive")
+            if (a.delayMin >= 3) sb.append(" (+${a.delayMin} min traffic)")
+            sb.append(" + ${a.buffer} min early. Traffic checked ${if (age < 1) "just now" else "$age min ago"}.")
+        } else {
+            sb.append("Traffic could not be refreshed (last checked $time, ${age} min ago). ")
+            sb.append("Estimate then: ${a.travelMin} min drive + ${a.buffer} min early. Allow extra time.")
+        }
+        if (a.altSavesMin >= 3 && a.altLabel != null) {
+            sb.append(" Usual route is busy: ${a.altLabel} saves about ${a.altSavesMin} min.")
+        }
+        return sb.toString()
+    }
+
+    fun leaveNow(c: Context, a: StoredAlert, nowMs: Long = System.currentTimeMillis()) {
+        if (!canNotify(c)) return
+        ensureChannel(c)
+        val open = PendingIntent.getActivity(
+            c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = body(a, nowMs)
+        val n = NotificationCompat.Builder(c, CHANNEL)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Time to leave for ${a.title}")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(open).setAutoCancel(true).build()
+        NotificationManagerCompat.from(c).notify(a.eventId.hashCode(), n)
+    }
+}

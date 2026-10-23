@@ -7,7 +7,10 @@ import com.waypoint.app.data.model.CategoryUpdateRequest
 import com.waypoint.app.data.model.GoogleTokenRequest
 import com.waypoint.app.data.model.GoogleTokenResponse
 import com.waypoint.app.data.model.SyncResponse
+import com.waypoint.app.data.model.*
 import retrofit2.http.Body
+import retrofit2.http.PUT
+import retrofit2.http.Query
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
@@ -34,6 +37,50 @@ interface WaypointApi {
 
     @GET("/calendar/events")
     suspend fun getTodaysEvents(): List<CalendarEventDto>
+
+    @GET("/calendar/range")
+    suspend fun getRange(
+        @Query("days") days: Int = 14,
+        @Query("needs_location") needsLocation: Boolean = false,
+    ): List<CalendarEventDto>
+
+    @PUT("/calendar/events/{id}/location")
+    suspend fun setEventLocation(@Path("id") id: String, @Body body: EventLocationRequest)
+
+    @POST("/calendar/events/assign-place")
+    suspend fun assignPlace(@Body body: BulkAssignRequest): AssignResultDto
+
+    @PUT("/calendar/events/{id}/buffer")
+    suspend fun setEventBuffer(@Path("id") id: String, @Body body: BufferOverrideRequest)
+
+    // ── Profile and places ───────────────────────────────────
+    @GET("/profile")
+    suspend fun getProfile(): ProfileDto
+
+    @PUT("/profile/home")
+    suspend fun setHome(@Body body: HomeRequest): ProfileDto
+
+    @PUT("/profile/buffer")
+    suspend fun setDefaultBuffer(@Body body: BufferRequest): ProfileDto
+
+    @GET("/places")
+    suspend fun getPlaces(): List<PlaceDto>
+
+    @POST("/places")
+    suspend fun createPlace(@Body body: PlaceRequest): PlaceDto
+
+    @DELETE("/places/{id}")
+    suspend fun deletePlace(@Path("id") id: String)
+
+    @GET("/places/search")
+    suspend fun searchAddress(@Query("q") q: String): List<GeocodeResultDto>
+
+    // ── Dispatch ─────────────────────────────────────────────
+    @GET("/dispatch/plan/{id}")
+    suspend fun getPlan(@Path("id") id: String): DispatchPlanDto
+
+    @POST("/dispatch/location")
+    suspend fun postLocation(@Query("lat") lat: Double, @Query("lng") lng: Double)
 
     // ── Preferences ──────────────────────────────────────────
     @GET("/preferences/categories")

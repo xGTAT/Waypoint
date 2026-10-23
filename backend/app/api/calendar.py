@@ -12,7 +12,7 @@ from app.core.database import get_service_client
 from app.core.security import CurrentUser
 from app.models.event import CalendarEventOut, SyncResponse
 from app.models.waypoint import AssignResult, BufferOverrideIn, BulkAssignIn, EventLocationIn
-from app.services.calendar_sync import CalendarSyncService
+from app.services.calendar_sync import CalendarAccessError, CalendarSyncService
 
 router = APIRouter(prefix="/calendar", tags=["Calendar"])
 
@@ -30,7 +30,10 @@ async def sync_calendar(
     """
     user_id = user["sub"]
     service = CalendarSyncService(settings)
-    count = await service.sync_user_events(user_id)
+    try:
+        count = await service.sync_user_events(user_id)
+    except CalendarAccessError as exc:
+        raise HTTPException(409, {"code": exc.code, "message": "Google Calendar access is not available. Reconnect Google and tick the Calendar permission."})
     return SyncResponse(message="Calendar sync complete.", events_synced=count)
 
 

@@ -12,7 +12,9 @@ Responsibilities:
 from datetime import datetime, timezone, timedelta
 
 import httpx
+from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
+from googleapiclient.errors import HttpError
 from googleapiclient.discovery import build
 
 from app.core.config import Settings
@@ -21,6 +23,15 @@ from app.core.security import decrypt_token
 
 
 SYNC_DAYS = 14  # how many days ahead to import
+
+
+
+class CalendarAccessError(Exception):
+    """Google Calendar cannot be read: code is not_connected, access_denied or access_revoked."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 
 class CalendarSyncService:
@@ -44,7 +55,7 @@ class CalendarSyncService:
             .execute()
         )
         if not result.data or not result.data[0].get("google_cal_token"):
-            return 0
+            raise CalendarAccessError("not_connected")
 
         encrypted_token = result.data[0]["google_cal_token"]
 
@@ -68,18 +79,26 @@ class CalendarSyncService:
         time_min = start_of_day.isoformat()
         time_max = end_of_day.isoformat()
 
-        events_result = (
-            service.events()
-            .list(
-                calendarId="primary",
-                timeMin=time_min,
-                timeMax=time_max,
-                singleEvents=True,
-                orderBy="startTime",
-                maxResults=250,
+        try:
+            events_result = (
+                service.events()
+                .list(
+                    calendarId="primary",
+                    timeMin=time_min,
+                    timeMax=time_max,
+                    singleEvents=True,
+                    orderBy="startTime",
+                    maxResults=250,
+                )
+                .execute()
             )
-            .execute()
-        )
+        except RefreshError:
+            raise CalendarAccessError("access_revoked")
+        except HttpError as exc:
+            # Google granular consent lets users sign in without ticking the Calendar box.
+            if exc.resp.status in (401, 403):
+                raise CalendarAccessError("access_denied")
+            raise
 
         gcal_events = events_result.get("items", [])
 

@@ -9,6 +9,8 @@ import androidx.navigation.compose.composable
 import com.waypoint.app.ui.screens.home.HomeScreen
 import com.waypoint.app.ui.screens.login.LoginScreen
 import com.waypoint.app.ui.screens.settings.SettingsScreen
+import com.waypoint.app.ui.screens.schedule.ScheduleScreen
+import com.waypoint.app.ui.screens.places.PlacesScreen
 
 import com.waypoint.app.ui.screens.splash.SplashScreen
 
@@ -68,7 +70,19 @@ fun WaypointNavHost(
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
                 },
+                onNavigateToSchedule = { navController.navigate(Screen.Schedule.route) },
             )
+        }
+
+        composable(Screen.Schedule.route) {
+            ScheduleScreen(
+                onBack = { navController.popBackStack() },
+                onOpenPlaces = { navController.navigate(Screen.Places.route) },
+            )
+        }
+
+        composable(Screen.Places.route) {
+            PlacesScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Screen.Settings.route) {

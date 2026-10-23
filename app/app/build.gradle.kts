@@ -68,6 +68,9 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
 
+    // Background refresh for leave alerts
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // Navigation
     implementation(libs.androidx.navigation.compose)
 

@@ -1,0 +1,95 @@
+package com.waypoint.app.alerts
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.waypoint.app.data.repository.PlanRepository
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+import java.time.OffsetDateTime
+import java.util.concurrent.TimeUnit
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface RefreshEntryPoint { fun planRepository(): PlanRepository }
+
+/**
+ * Pulls the next events, asks the backend for live-traffic leave times, and (re)arms alarms.
+ * WorkManager can run late, so this is only the refresher: the alarm itself is set with
+ * AlarmManager and a failed refresh never silently keeps a stale time as "current"
+ * (the notification states the age of its traffic data).
+ */
+class RefreshWorker(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+
+    companion object {
+        private const val HORIZON_MS = 12 * 3_600_000L
+        fun schedulePeriodic(c: Context) {
+            val req = PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork("refresh_periodic", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+        fun runNow(c: Context) {
+            WorkManager.getInstance(c).enqueueUniqueWork(
+                "refresh_now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<RefreshWorker>().build(),
+            )
+        }
+    }
+
+    override suspend fun doWork(): Result {
+        val repo = EntryPointAccessors.fromApplication(ctx, RefreshEntryPoint::class.java).planRepository()
+        val now = System.currentTimeMillis()
+        val events = try { repo.range(2) } catch (e: Exception) { return Result.retry() }
+        reportLocation(repo)
+        val live = HashSet<String>()
+        for (ev in events) {
+            val start = OffsetDateTime.parse(ev.startTime).toInstant().toEpochMilli()
+            if (start <= now || start > now + HORIZON_MS || ev.lat == null) continue
+            live.add(ev.id)
+            val p = try { repo.plan(ev.id) } catch (e: Exception) { continue }   // keep prior alert, it will say how old it is
+            val leave = OffsetDateTime.parse(p.leaveAt).toInstant().toEpochMilli()
+            val alt = p.alternative
+            val a = StoredAlert(
+                ev.id, p.title ?: "your event", leave, start,
+                OffsetDateTime.parse(p.computedAt).toInstant().toEpochMilli(),
+                p.bufferMinutes, p.usual.travelMinutes, p.usual.trafficDelayMinutes,
+                if (alt != null) p.usual.travelMinutes - alt.travelMinutes else 0, alt?.label, p.origin,
+            )
+            LeaveAlertStore.put(ctx, a)
+            if (leave > now) {
+                AlertScheduler.scheduleLeave(ctx, ev.id, leave)
+                val recheck = leave - 10 * 60_000L
+                if (recheck > now) AlertScheduler.scheduleRecheck(ctx, ev.id, recheck)
+            } else if (!alreadyNotified(ev.id, start)) {
+                markNotified(ev.id, start)
+                Notifier.leaveNow(ctx, a)
+            }
+        }
+        for (id in LeaveAlertStore.ids(ctx) - live) AlertScheduler.cancel(ctx, id)
+        return Result.success()
+    }
+
+    private fun alreadyNotified(id: String, start: Long) =
+        ctx.getSharedPreferences("leave_notified", Context.MODE_PRIVATE).getLong(id, 0L) == start
+
+    private fun markNotified(id: String, start: Long) =
+        ctx.getSharedPreferences("leave_notified", Context.MODE_PRIVATE).edit().putLong(id, start).apply()
+
+    @SuppressLint("MissingPermission")
+    private suspend fun reportLocation(repo: PlanRepository) {
+        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val loc = lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time } ?: return
+        if (System.currentTimeMillis() - loc.time > 10 * 60_000L) return   // backend only trusts fresh fixes
+        try { repo.postLocation(loc.latitude, loc.longitude) } catch (_: Exception) {}
+    }
+}
