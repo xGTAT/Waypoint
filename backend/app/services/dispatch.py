@@ -36,6 +36,13 @@ def resolve_buffer(override: int | None, category: int | None, default: int | No
     return DEFAULT_BUFFER_MINUTES
 
 
+def buffer_source(override: int | None, category: int | None) -> str:
+    """Which setting decided the buffer: event, category or general."""
+    if override is not None:
+        return "event"
+    return "category" if category is not None else "general"
+
+
 def leave_at(event_start: datetime, travel_s: int, buffer_min: int) -> datetime:
     return event_start - timedelta(seconds=travel_s) - timedelta(minutes=buffer_min)
 

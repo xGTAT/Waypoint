@@ -133,7 +133,8 @@ private fun EventDialog(
                     when {
                         planLoading -> Text("Checking live traffic...")
                         plan != null -> {
-                            Text(plan.message, fontWeight = FontWeight.Bold)
+                            Text("Leave at ${local(plan.leaveAt).format(timeFmt)}", fontWeight = FontWeight.Bold)
+                            Text(plan.message)
                             val alt = plan.alternative
                             if (plan.usual.congested) Text("Your usual route is busy: +${plan.usual.trafficDelayMinutes} min of traffic.")
                             if (alt != null) Text("Try ${alt.label}: ${alt.travelMinutes} min instead of ${plan.usual.travelMinutes} min.")

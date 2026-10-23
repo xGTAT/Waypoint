@@ -83,6 +83,7 @@ class DispatchPlan(BaseModel):
     event_start: datetime
     origin: str                     # 'home' or 'last_location'
     buffer_minutes: int
+    buffer_source: str = "general"   # event | category | general
     leave_at: datetime
     state: str                      # upcoming | now | late
     usual: RouteSummary

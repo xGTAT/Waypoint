@@ -13,6 +13,7 @@ from app.core.database import get_service_client
 from app.core.security import CurrentUser
 from app.models.waypoint import DispatchPlan, RouteSummary
 from app.services import dispatch as d
+from app.services import usage
 from app.services.routing import RoutingError, fetch_routes
 
 router = APIRouter(prefix="/dispatch", tags=["Dispatch"])
@@ -88,12 +89,14 @@ async def build_plan(
     start = _parse_dt(ev["start_time"])
     minutes_to_start = (start - now).total_seconds() / 60
     arrive_at = start if minutes_to_start > LIVE_WINDOW_MINUTES + buffer_min else None
+    if not usage.reserve_call(db, settings.tomtom_monthly_limit):
+        raise HTTPException(503, {"code": "traffic_quota", "message": "Live traffic is paused: the monthly traffic budget is used up."})
     try:
         routes = await fetch(
             settings.tomtom_api_key, origin, (ev["lat"], ev["lng"]), arrive_at=arrive_at
         )
     except RoutingError as exc:
-        raise HTTPException(502, str(exc))
+        raise HTTPException(503, {"code": "traffic_unavailable", "message": "Live traffic is unavailable right now."})
     if not routes:
         raise HTTPException(502, "No route found between these places.")
 
@@ -102,16 +105,15 @@ async def build_plan(
     leave = d.leave_at(start, usual.travel_s, buffer_min)
     state = d.alert_state(now, leave)
 
-    local_leave = leave.astimezone(start.tzinfo or timezone.utc).strftime("%H:%M")
-    msg = f"Leave by {local_leave} for {ev.get('title') or 'your event'}"
-    msg += f" ({round(usual.travel_s/60)} min drive + {buffer_min} min early)."
+    # No clock time here: the server only knows UTC, the app formats leave_at in the phone's zone.
+    msg = f"{ev.get('title') or 'Your event'}: {round(usual.travel_s/60)} min drive + {buffer_min} min early."
     if alt:
         saved = round((usual.travel_s - alt.travel_s) / 60)
         msg += f" Usual route is congested: the alternative saves about {saved} min."
 
     return DispatchPlan(
         event_id=ev["id"], title=ev.get("title"), event_start=start, origin=origin_kind,
-        buffer_minutes=buffer_min, leave_at=leave, state=state,
+        buffer_minutes=buffer_min, buffer_source=d.buffer_source(ev.get("buffer_override_minutes"), cat_buffer), leave_at=leave, state=state,
         usual=_summary(usual, d.is_congested(usual), polyline),
         alternative=_summary(alt, False, polyline) if alt else None,
         message=msg, computed_at=now,

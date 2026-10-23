@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.waypoint.app.data.model.CalendarEventDto
 import com.waypoint.app.data.repository.CalendarRepository
+import com.waypoint.app.data.repository.PlanRepository
+import com.waypoint.app.data.model.DispatchPlanDto
+import retrofit2.HttpException
+import java.time.OffsetDateTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,10 +21,53 @@ sealed interface HomeUiState {
     data class Error(val message: String) : HomeUiState
 }
 
+sealed interface LeavePlanState {
+    data object None : LeavePlanState
+    data object Loading : LeavePlanState
+    data class NeedsLocation(val eventTitle: String) : LeavePlanState
+    data class Live(val plan: DispatchPlanDto) : LeavePlanState
+    /** No usable live data. Never filled with an old estimate. */
+    data class Unavailable(val eventTitle: String, val reason: String) : LeavePlanState
+}
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val calendarRepository: CalendarRepository,
+    private val planRepository: PlanRepository,
 ) : ViewModel() {
+
+    private val _leave = MutableStateFlow<LeavePlanState>(LeavePlanState.None)
+    val leave: StateFlow<LeavePlanState> = _leave.asStateFlow()
+
+    /** Live-traffic leave time for the next upcoming event. */
+    fun loadLeavePlan(events: List<CalendarEventDto>) {
+        val now = System.currentTimeMillis()
+        val next = events.firstOrNull { OffsetDateTime.parse(it.startTime).toInstant().toEpochMilli() > now }
+        if (next == null) { _leave.value = LeavePlanState.None; return }
+        val title = next.title ?: "your next event"
+        if (next.lat == null) { _leave.value = LeavePlanState.NeedsLocation(title); return }
+        viewModelScope.launch {
+            _leave.value = LeavePlanState.Loading
+            _leave.value = try {
+                LeavePlanState.Live(planRepository.plan(next.id))
+            } catch (e: HttpException) {
+                LeavePlanState.Unavailable(title, when (e.code()) {
+                    503 -> if (e.response()?.errorBody()?.string()?.contains("traffic_quota") == true)
+                        "Live traffic is paused for now to stay inside the free monthly limit."
+                    else "Live traffic is unavailable right now."
+                    400, 422 -> "Set your home location to get a leave time."
+                    else -> "Could not get a leave time (${e.code()})."
+                })
+            } catch (e: Exception) {
+                LeavePlanState.Unavailable(title, "No connection to the Waypoint server.")
+            }
+        }
+    }
+
+    fun refreshLeave() {
+        (uiState.value as? HomeUiState.Success)?.let { loadLeavePlan(it.events) }
+    }
+
 
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -37,7 +84,7 @@ class HomeViewModel @Inject constructor(
             _uiState.value = HomeUiState.Loading
             try {
                 val events = calendarRepository.getTodaysEvents()
-                _uiState.value = HomeUiState.Success(events)
+                _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
             } catch (e: Exception) {
                 _uiState.value = HomeUiState.Error(
                     e.message ?: "Failed to load events.",
@@ -54,7 +101,7 @@ class HomeViewModel @Inject constructor(
                 // Reload events after sync without showing loading state
                 try {
                     val events = calendarRepository.getTodaysEvents()
-                    _uiState.value = HomeUiState.Success(events)
+                    _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
                 } catch (e: Exception) {
                     _uiState.value = HomeUiState.Error(
                         e.message ?: "Failed to load events.",

@@ -155,39 +155,13 @@ fun HomeScreen(
                                     .fillMaxSize()
                                     .verticalScroll(rememberScrollState()),
                             ) {
-                                // ── Departure Countdown Banner ──
-                                val now = ZonedDateTime.now()
-                                val nextEvent = state.events.firstOrNull { event ->
-                                    try {
-                                        val eventLocal = OffsetDateTime.parse(event.startTime)
-                                            .atZoneSameInstant(ZoneId.systemDefault())
-                                        eventLocal.isAfter(now)
-                                    } catch (_: Exception) {
-                                        false
-                                    }
-                                }
-
-                                if (nextEvent != null) {
-                                    val minutesLeft = try {
-                                        val eventLocal = OffsetDateTime.parse(nextEvent.startTime)
-                                            .atZoneSameInstant(ZoneId.systemDefault())
-                                        ChronoUnit.MINUTES.between(
-                                            ZonedDateTime.now(),
-                                            eventLocal,
-                                        ).toInt()
-                                    } catch (_: Exception) {
-                                        0
-                                    }
-
-                                    DepartureCountdown(
-                                        eventTitle = nextEvent.title ?: "Next Event",
-                                        minutesUntilDeparture = minutesLeft,
-                                        modifier = Modifier.padding(
-                                            horizontal = 16.dp,
-                                            vertical = 8.dp,
-                                        ),
-                                    )
-                                }
+                                val leave by viewModel.leave.collectAsState()
+                                LeaveBanner(
+                                    state = leave,
+                                    onRefresh = { viewModel.refreshLeave() },
+                                    onSetPlace = onNavigateToSchedule,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
 
                                 Spacer(modifier = Modifier.height(8.dp))
 

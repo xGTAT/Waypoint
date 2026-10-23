@@ -31,6 +31,8 @@ class Settings(BaseSettings):
 
     # ── TomTom (routing / traffic) ─────────────────────────
     tomtom_api_key: str = ""
+    # Routing free tier is 20K requests a month (docs.tomtom.com/pricing); stop at 90% so we never go over.
+    tomtom_monthly_limit: int = 18000
 
     # ── App ────────────────────────────────────────────────
     allowed_origins: str = "http://localhost:3000"

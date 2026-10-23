@@ -62,6 +62,7 @@ data class DispatchPlanDto(
     @Json(name = "event_start") val eventStart: String,
     val origin: String,
     @Json(name = "buffer_minutes") val bufferMinutes: Int,
+    @Json(name = "buffer_source") val bufferSource: String = "general",
     @Json(name = "leave_at") val leaveAt: String,
     val state: String,
     val usual: RouteSummaryDto,
