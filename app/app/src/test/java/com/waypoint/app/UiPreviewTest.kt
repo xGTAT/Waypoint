@@ -69,9 +69,16 @@ class UiPreviewTest {
         // CI log (run 3): AppNotIdleException. The server field autofocuses and its cursor blinks forever, so the
         // Compose idling check never settles. Stop the test clock BEFORE composing, then step it by hand.
         if (freezeClock) rule.mainClock.autoAdvance = false
-        rule.setContent { WaypointTheme(darkTheme = dark) { Surface { content() } } }
-        if (freezeClock) repeat(5) { rule.mainClock.advanceTimeByFrame() }
-        if (dialog) rule.onNode(isDialog()).captureRoboImage(out + file) else rule.onRoot().captureRoboImage(out + file)
+        try {
+            rule.setContent { WaypointTheme(darkTheme = dark) { Surface { content() } } }
+            if (freezeClock) repeat(5) { rule.mainClock.advanceTimeByFrame() }
+            if (dialog) rule.onNode(isDialog()).captureRoboImage(out + file) else rule.onRoot().captureRoboImage(out + file)
+        } catch (t: Throwable) {
+            // Keep the evidence: CI logs only show the exception class, so publish its message and stack with the PNGs.
+            File(out).mkdirs()
+            File(out + file.replace(".png", "_FAILED.txt")).writeText(t.toString() + "\n" + t.stackTraceToString().take(6000))
+            throw t
+        }
     }
 
 
