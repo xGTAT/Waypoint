@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
@@ -60,6 +61,14 @@ fun WeekContent(
                 else -> "${dayEvents.size} event${if (dayEvents.size == 1) "" else "s"}"
             },
         )
+        if (dayEvents.any { it.lat != null }) Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (selected == today) "Live leave time is on the Today tab" else "Leave time is checked live on the day, not guessed ahead",
+                style = WpType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (events.isEmpty()) Text("No events yet. Tap the sync button to import your Google Calendar.", Modifier.padding(horizontal = 20.dp))
         dayEvents.forEach { EventRow(it) { onEvent(it) } }
         Spacer(Modifier.height(24.dp))
