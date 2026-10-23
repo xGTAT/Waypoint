@@ -66,10 +66,11 @@ class UiPreviewTest {
 
     private fun shot(name: String, dark: Boolean, dialog: Boolean = false, freezeClock: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
         val file = name.replace(".png", if (dark) "_dark.png" else "_light.png")
+        // CI log (run 3): AppNotIdleException. The server field autofocuses and its cursor blinks forever, so the
+        // Compose idling check never settles. Stop the test clock BEFORE composing, then step it by hand.
+        if (freezeClock) rule.mainClock.autoAdvance = false
         rule.setContent { WaypointTheme(darkTheme = dark) { Surface { content() } } }
-        // The server field autofocuses and its cursor blinks forever, so the compose idling check never settles.
-        // Freezing the test clock after the first frame makes the capture deterministic.
-        if (freezeClock) { rule.mainClock.autoAdvance = false; repeat(3) { rule.mainClock.advanceTimeByFrame() } }
+        if (freezeClock) repeat(5) { rule.mainClock.advanceTimeByFrame() }
         if (dialog) rule.onNode(isDialog()).captureRoboImage(out + file) else rule.onRoot().captureRoboImage(out + file)
     }
 
