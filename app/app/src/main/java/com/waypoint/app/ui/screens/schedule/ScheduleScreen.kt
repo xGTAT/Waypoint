@@ -1,6 +1,15 @@
 package com.waypoint.app.ui.screens.schedule
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -100,18 +109,31 @@ fun ScheduleScreen(
 
 @Composable
 internal fun EventRow(ev: CalendarEventDto, onClick: () -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(ev.title ?: "(No title)", fontWeight = FontWeight.Medium)
-                Text(local(ev.startTime).format(timeFmt), style = MaterialTheme.typography.bodySmall)
-                if (ev.lat != null) {
-                    Text(ev.locationName ?: "Location set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                } else {
-                    Text("Where is this? Tap to set", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        Text(local(ev.startTime).format(timeFmt), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
+        Box(Modifier.width(4.dp).height(44.dp).background(
+            if (ev.lat != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(ev.title ?: "(No title)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            if (ev.lat != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(4.dp))
+                    Text((ev.locationName ?: "Location set") + (ev.bufferOverrideMinutes?.let { " · $it min early" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Place, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Where is this?", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
-            ev.bufferOverrideMinutes?.let { AssistChip(onClick = onClick, label = { Text("${it} min early") }) }
         }
     }
 }
@@ -136,12 +158,19 @@ internal fun EventDialog(
                     when {
                         planLoading -> Text("Checking live traffic...")
                         plan != null -> {
-                            Text("Leave at ${local(plan.leaveAt).format(timeFmt)}", fontWeight = FontWeight.Bold)
-                            Text(plan.message)
-                            val alt = plan.alternative
-                            if (plan.usual.congested) Text("Your usual route is busy: +${plan.usual.trafficDelayMinutes} min of traffic.")
-                            if (alt != null) Text("Try ${alt.label}: ${alt.travelMinutes} min instead of ${plan.usual.travelMinutes} min.")
+                            var routeOpen by remember { mutableStateOf(false) }
+                            Text("Leave at ${local(plan.leaveAt).format(timeFmt)}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                             Text("Traffic checked at ${local(plan.computedAt).format(timeFmt)}", style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { routeOpen = !routeOpen }) {
+                                Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                                Text("Route and traffic"); Icon(if (routeOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                            }
+                            if (routeOpen) {
+                                val alt = plan.alternative
+                                Text(plan.message)
+                                if (plan.usual.congested) Text("Your usual route is busy: +${plan.usual.trafficDelayMinutes} min of traffic.")
+                                if (alt != null) Text("Try ${alt.label}: ${alt.travelMinutes} min instead of ${plan.usual.travelMinutes} min.")
+                            }
                         }
                         planError != null -> Text(planError, color = MaterialTheme.colorScheme.error)
                     }
@@ -153,24 +182,30 @@ internal fun EventDialog(
                 }
                 items(places, key = { it.id }) { p ->
                     Row(Modifier.fillMaxWidth().clickable { chosen = p.id }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = chosen == p.id, onClick = { chosen = p.id })
-                        Text(p.name)
+                        Icon(Icons.Outlined.Place, null, Modifier.padding(12.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(p.name, Modifier.weight(1f), fontWeight = if (chosen == p.id) FontWeight.Bold else FontWeight.Normal)
+                        if (chosen == p.id) Icon(Icons.Outlined.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
                 if (title.isNotBlank() && places.isNotEmpty()) item {
                     Row(Modifier.fillMaxWidth().clickable { applyAll = !applyAll }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = applyAll, onCheckedChange = { applyAll = it })
-                        Text("Use for every event titled \"$title\" (all days)")
+                        Text("Same for every \"$title\" (all days)", Modifier.weight(1f).padding(vertical = 8.dp))
+                        Switch(checked = applyAll, onCheckedChange = { applyAll = it })
                     }
                 }
                 item {
                     HorizontalDivider()
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Schedule, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Text(if (custom) "Arrive early" else "Use my general early-arrival time", Modifier.weight(1f))
                         Switch(checked = custom, onCheckedChange = { custom = it })
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (custom) "Arrive ${buffer.toInt()} min early" else "Use my general early-arrival time")
                     }
-                    if (custom) Slider(value = buffer, onValueChange = { buffer = it }, valueRange = 0f..60f, steps = 11)
+                    if (custom) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalIconButton(onClick = { buffer = (buffer - 5f).coerceAtLeast(0f) }) { Icon(Icons.Outlined.Remove, "Less") }
+                        Text("${buffer.toInt()} min", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        FilledTonalIconButton(onClick = { buffer = (buffer + 5f).coerceAtMost(60f) }) { Icon(Icons.Outlined.Add, "More") }
+                    }
                 }
             }
         },
