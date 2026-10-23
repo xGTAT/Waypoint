@@ -18,7 +18,8 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_anon_key: str
     supabase_service_role_key: str
-    supabase_jwt_secret: str
+    # Not used: tokens are verified by Supabase (auth.get_user), so the legacy JWT secret is optional.
+    supabase_jwt_secret: str = ""
 
     # ── Google OAuth2 / Calendar API ───────────────────────
     google_client_id: str
