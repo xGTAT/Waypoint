@@ -124,9 +124,9 @@ class UiPreviewTest {
     @Test fun sheet_dark() = shot("4_event_quick_sheet.png", true) { sheet(null, null) }
     @Test fun setup_light() = shot("6_places_and_alerts.png", false) { shell("places") { places() } }
     @Test fun setup_dark() = shot("6_places_and_alerts.png", true) { shell("places") { places() } }
-    @Test fun server_dialog_light() = shot("7_server_address_dialog.png", false, dialog = true, freezeClock = true) { serverDialog() }
-    @Test fun server_dialog_dark() = shot("7_server_address_dialog.png", true, dialog = true, freezeClock = true) { serverDialog() }
-    @Composable private fun serverDialog() = ServerAddressContent("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.", {}, {}, {})
+    @Test fun server_dialog_light() = shot("7_server_address_dialog.png", false, dialog = true) { serverDialog() }
+    @Test fun server_dialog_dark() = shot("7_server_address_dialog.png", true, dialog = true) { serverDialog() }
+    @Composable private fun serverDialog() = ServerAddressContent("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.", {}, {}, {}, focusable = false)
     @Composable private fun shell(route: String, body: @Composable () -> Unit = { today() }) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { body() }
@@ -137,6 +137,16 @@ class UiPreviewTest {
     @Test fun shell_dark() = shot("9_app_shell_today_with_nav.png", true) { shell("home") }
     @Test fun splash_light() = shot("10_splash_final_frame.png", false) { com.waypoint.app.ui.screens.splash.SplashContent(List(8) { 1f }) }
     @Test fun splash_dark() = shot("10_splash_final_frame.png", true) { com.waypoint.app.ui.screens.splash.SplashContent(List(8) { 1f }) }
+    /** Sampled motion: the event row's enter animation at fixed test-clock times (row index 2, so a 90 ms stagger delay). */
+    @Test fun motion_frames() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { Column { com.waypoint.app.ui.design.EventRow(e1, {}, 2) } } } }
+        var t = 0L
+        for (target in listOf(16L, 100L, 200L, 400L)) {
+            rule.mainClock.advanceTimeBy(target - t); t = target
+            rule.onRoot().captureRoboImage(out + "11_motion_row_t%03dms.png".format(target))
+        }
+    }
     @Test fun notification_text() {
         val a = { age: Long -> StoredAlert("1", "Data Structures lecture", 0, 0, now.toEpochMilli() - age * 60_000, 15, 31, 6, 7, "Via Baner Road", "home") }
         File(out).mkdirs()
