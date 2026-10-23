@@ -1,6 +1,7 @@
 package com.waypoint.app.ui.design
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -224,7 +225,7 @@ fun EventSheetContent(
     val title = ev.title ?: ""
     val start = localTime(ev.startTime)
     val chosenName = places.firstOrNull { it.id == chosen }?.name ?: ev.locationName
-    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).animateContentSize(androidx.compose.animation.core.tween(WpFastMs))) {
+    Column(modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).animateContentSize(androidx.compose.animation.core.tween(WpFastMs))) {
         Text(title.ifBlank { "Event" }, style = WpType.title.copy(fontSize = 26.sp))
         Text(start.format(DateTimeFormatter.ofPattern("EEE d MMM · h:mm a", Locale.ENGLISH)), style = WpType.rowSub,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))

@@ -12,6 +12,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.navigation.compose.composable
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -180,6 +182,25 @@ class UiPreviewTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { WaypointTheme(darkTheme = false) { com.waypoint.app.ui.screens.splash.SplashScreen(true, {}, {}) } }
         frames("13_motion_splash", listOf(16L, 200L, 400L, 800L))
+    }
+    /** Small screen plus 1.3x font: with everything expanded, the Save button must still be reachable by scrolling. */
+    @Test fun sheet_save_reachable_on_small_screen_large_font() {
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1.3f),
+            ) {
+                WaypointTheme(darkTheme = false) {
+                    Surface { androidx.compose.foundation.layout.Box(Modifier.size(width = 360.dp, height = 420.dp)) {
+                        com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, { _, _, _ -> }, {})
+                    } }
+                }
+            }
+        }
+        rule.onNodeWithText("Choose a place").performClick()
+        rule.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
+        File(out).mkdirs()
+        File(out + "17_sheet_small_screen_save_reachable.txt").writeText("PASS: Save reachable at 360x420 dp, font 1.3x, place list expanded\n")
     }
     /** Quick sheet: expanding "Choose a place" at test-clock times. */
     @Test fun motion_sheet_expand() {
