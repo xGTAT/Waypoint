@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -43,7 +44,8 @@ import java.time.temporal.ChronoUnit
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h900dp-xxhdpi")
 class UiPreviewTest {
     @get:Rule val rule = createComposeRule()
-    @org.junit.Before fun tz() { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata")) }
+    @org.junit.Before fun tz() { androidx.test.espresso.IdlingPolicies.setMasterPolicyTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata")) }
     private val out = "/tmp/wp_preview/"
     // Fixed demo clock: Friday 23 Oct 2026, 8:34 AM IST. Everything below derives from it.
     private val zone = java.time.ZoneId.of("Asia/Kolkata")
@@ -154,6 +156,25 @@ class UiPreviewTest {
             rule.onRoot().captureRoboImage(out + "11_motion_row_t%03dms.png".format(target))
         }
     }
+    // ── Diagnostics for the server dialog: which ingredient never lets Compose idle under Robolectric? ──
+    private fun diag(name: String, content: @Composable () -> Unit) {
+        File(out).mkdirs()
+        val r = try { rule.setContent { WaypointTheme(darkTheme = false) { content() } }; rule.waitForIdle(); "PASS" }
+        catch (t: Throwable) { "FAIL: " + t.toString().take(200) }
+        File(out + "12_diag_$name.txt").writeText(r + "\n")
+    }
+    @Test fun diag_textfield_only() = diag("textfield_only") {
+        androidx.compose.material3.OutlinedTextField("http://192.168.1.20:8000", {}, label = { androidx.compose.material3.Text("e.g.") }, singleLine = true)
+    }
+    @Test fun diag_textfield_nofocus() = diag("textfield_nofocus") {
+        androidx.compose.material3.OutlinedTextField("http://192.168.1.20:8000", {}, singleLine = true,
+            modifier = Modifier.focusProperties { canFocus = false })
+    }
+    @Test fun diag_dialog_text_only() = diag("dialog_text_only") {
+        androidx.compose.material3.AlertDialog(onDismissRequest = {}, title = { androidx.compose.material3.Text("T") },
+            text = { androidx.compose.material3.Text("Body") }, confirmButton = {})
+    }
+    @Test fun diag_dialog_textfield() = diag("dialog_textfield") { serverDialog() }
     @Test fun notification_text() {
         val a = { age: Long -> StoredAlert("1", "Data Structures lecture", 0, 0, now.toEpochMilli() - age * 60_000, 15, 31, 6, 7, "Via Baner Road", "home") }
         File(out).mkdirs()
