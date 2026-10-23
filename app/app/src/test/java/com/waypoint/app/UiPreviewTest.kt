@@ -182,15 +182,18 @@ class UiPreviewTest {
     /** Behaviour: both buttons are visible, each fires exactly its own callback once, and both are disabled while a sync runs. */
     @Test fun sync_error_buttons_behave() {
         var retry = 0; var sync = 0
-        val syncing = androidx.compose.runtime.mutableStateOf(false)
-        rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(syncing.value, { retry++ }, { sync++ }) } } }
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(false, { retry++ }, { sync++ }) } } }
         rule.onNodeWithText("Retry").assertIsDisplayed().performClick()
         rule.onNodeWithText("Sync calendar").assertIsDisplayed().performClick()
         org.junit.Assert.assertEquals(1, retry); org.junit.Assert.assertEquals(1, sync)
+    }
+    /** While a sync runs the buttons are disabled and the Sync label is replaced by a spinner. Rendered directly in the syncing state (the clock is frozen because the spinner animates forever). */
+    @Test fun sync_error_buttons_disabled_while_syncing() {
         rule.mainClock.autoAdvance = false
-        rule.runOnUiThread { syncing.value = true }
-        rule.mainClock.advanceTimeByFrame()
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(true, onReconnect = {}) } } }
+        repeat(5) { rule.mainClock.advanceTimeByFrame() }
         rule.onNodeWithText("Retry").assertIsNotEnabled()
+        rule.onNodeWithText("Reconnect Google").assertIsNotEnabled()
         org.junit.Assert.assertTrue(rule.onAllNodesWithText("Sync calendar").fetchSemanticsNodes().isEmpty())
     }
     /** Today header: the sync icon is present and calls back. */
