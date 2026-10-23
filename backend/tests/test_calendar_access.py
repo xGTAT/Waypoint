@@ -18,3 +18,49 @@ def test_sync_reports_calendar_access_problem(monkeypatch):
         app.dependency_overrides.clear()
     assert r.status_code == 409
     assert r.json()["detail"]["code"] == "access_denied"
+
+
+def _settings(key):
+    from app.core.config import Settings
+    return Settings(supabase_url="http://x", supabase_anon_key="x", supabase_service_role_key="x", encryption_key=key, google_client_id="x", google_client_secret="x")
+
+
+def test_wrong_key_is_token_unreadable_not_raw_invalidtag():
+    import base64, os, pytest
+    from app.core import security
+    k1 = os.urandom(32).hex()
+    k2 = os.urandom(32).hex()
+    stored = security.encrypt_token("refresh-secret", _settings(k1))
+    assert security.decrypt_token(stored, _settings(k1)) == "refresh-secret"
+    with pytest.raises(security.TokenUnreadable) as e:
+        security.decrypt_token(stored, _settings(k2))
+    assert "refresh-secret" not in str(e.value)
+    for bad in ("not base64 !!", "", "AAAA"):
+        with pytest.raises(security.TokenUnreadable):
+            security.decrypt_token(bad, _settings(k1))
+
+
+def test_sync_route_returns_409_token_unreadable_for_wrong_key(monkeypatch):
+    import base64, os
+    from app.core import security
+    k1 = os.urandom(32).hex()
+    k2 = os.urandom(32).hex()
+    stored = security.encrypt_token("t", _settings(k1))
+
+    class Q:
+        def select(self, *a): return self
+        def eq(self, *a): return self
+        def execute(self): return type("R", (), {"data": [{"google_cal_token": stored}]})()
+    class DB:
+        def table(self, n): return Q()
+    monkeypatch.setattr(calendar_sync, "get_service_client", lambda: DB())
+    from app.core.config import get_settings
+    app.dependency_overrides[get_current_user] = lambda: {"sub": "u1", "email": "t"}
+    app.dependency_overrides[get_settings] = lambda: _settings(k2)
+    try:
+        r = TestClient(app).post("/calendar/sync")
+    finally:
+        app.dependency_overrides.clear()
+    assert r.status_code == 409
+    d = r.json()["detail"]
+    assert d["code"] == "token_unreadable" and "sign in" in d["message"].lower()

@@ -81,13 +81,20 @@ def encrypt_token(plaintext: str, settings: Settings) -> str:
     return base64.urlsafe_b64encode(nonce + ciphertext).decode()
 
 
+class TokenUnreadable(ValueError):
+    """The stored token cannot be decrypted: the key changed or the stored value is damaged."""
+
+
 def decrypt_token(encrypted: str, settings: Settings) -> str:
     """
     Decrypt a previously encrypted Google OAuth refresh token.
-    Raises ValueError on tampered data or wrong key.
+    Raises TokenUnreadable (a ValueError) on tampered data or a different key.
     """
     key = _get_aes_key(settings)
     aesgcm = AESGCM(key)
-    raw = base64.urlsafe_b64decode(encrypted.encode())
-    nonce, ciphertext = raw[:12], raw[12:]
-    return aesgcm.decrypt(nonce, ciphertext, None).decode()
+    try:
+        raw = base64.urlsafe_b64decode(encrypted.encode())
+        nonce, ciphertext = raw[:12], raw[12:]
+        return aesgcm.decrypt(nonce, ciphertext, None).decode()
+    except Exception as exc:  # InvalidTag, bad base64, short input, bad utf-8
+        raise TokenUnreadable(type(exc).__name__) from None

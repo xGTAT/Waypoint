@@ -26,6 +26,8 @@ class AuthRepository @Inject constructor(
     private val api: WaypointApi,
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
 ) {
+    private val prefs get() = ctx.getSharedPreferences("waypoint_auth", android.content.Context.MODE_PRIVATE)
+
     /**
      * Observe the current session state.
      * Emits null while Supabase is still loading the session from storage,
@@ -58,20 +60,35 @@ class AuthRepository @Inject constructor(
      * the Google provider_refresh_token. We must send this to the backend
      * so it can sync the calendar offline.
      */
-    suspend fun saveGoogleTokenToBackend() {
-        val session = supabase.auth.currentSessionOrNull()
-        val providerRefreshToken = session?.providerRefreshToken
-        
-        if (providerRefreshToken != null) {
-            api.saveGoogleToken(
-                body = GoogleTokenRequest(providerRefreshToken = providerRefreshToken),
-            )
-        }
+    suspend fun saveGoogleTokenToBackend(): TokenSaveOutcome {
+        val token = supabase.auth.currentSessionOrNull()?.providerRefreshToken
+        return saveTokenTracked(
+            token,
+            send = { api.saveGoogleToken(body = GoogleTokenRequest(providerRefreshToken = it)) },
+            setPending = { prefs.edit().putBoolean("pending_token_save", it).apply() },
+        )
     }
 
-    /** Sign out and clear the local session. */
-    suspend fun signOut() {
+    /** True when the last sign-in could not hand the Google token to the backend. */
+    val tokenSavePending: Boolean get() = prefs.getBoolean("pending_token_save", false)
+
+    /** Shown once on the login screen after a sign-out that could only clear this phone. */
+    /** Set when the sign-in succeeded but the Google token could not be saved on the backend. */
+    val signInNotice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    val signOutNotice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** Sign out. Falls back to clearing the local session when the network is down. */
+    suspend fun signOut(): SignOutResult {
         com.waypoint.app.alerts.AlertScheduler.cancelAll(ctx)   // no leave alerts for a signed-out user
-        supabase.auth.signOut()
+        val r = signOutSafely(
+            remote = { supabase.auth.signOut() },
+            clearLocal = { supabase.auth.clearSession() },
+            isCleared = { supabase.auth.currentSessionOrNull() == null },
+        )
+        signOutNotice.value = if (r is SignOutResult.LocalOnly)
+            "Signed out on this phone. Couldn't reach Supabase to end the session there; it will expire on its own." else null
+        prefs.edit().putBoolean("pending_token_save", false).apply()
+        return r
     }
 }

@@ -24,6 +24,7 @@ class LoginViewModel @Inject constructor(
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     val isLoggedIn = authRepository.isLoggedIn
+    val signOutNotice = authRepository.signOutNotice
 
     fun launchGoogleSignIn() {
         viewModelScope.launch {
@@ -45,10 +46,14 @@ class LoginViewModel @Inject constructor(
     fun onLoginSuccess() {
         viewModelScope.launch {
             try {
-                // Sync the provider_refresh_token to the FastAPI backend
+                // Hand the provider_refresh_token to the FastAPI backend
                 authRepository.saveGoogleTokenToBackend()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                // Fail silently for now
+                // Not silent: Today shows this and Sync retries the save (authRepository.tokenSavePending).
+                authRepository.signInNotice.value = "Signed in, but your Google connection wasn't saved to the Waypoint server. " +
+                    com.waypoint.app.data.FailureText.from(e).message + " Then tap Sync to save it again."
             }
         }
     }

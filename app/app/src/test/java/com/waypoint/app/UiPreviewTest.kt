@@ -160,10 +160,22 @@ class UiPreviewTest {
         }
     }
     // Sync / retry control (Today error state and Today header).
-    @Composable private fun syncError(syncing: Boolean, onRetry: () -> Unit = {}, onSync: () -> Unit = {}) =
+    @Composable private fun syncError(syncing: Boolean, onRetry: () -> Unit = {}, onSync: () -> Unit = {}, msg: String = com.waypoint.app.data.FailureText.from(java.net.ConnectException("x")).message, onReconnect: (() -> Unit)? = null) =
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            com.waypoint.app.ui.screens.home.SyncErrorBody("Failed to connect to /100.66.109.19:8000", syncing, onRetry, onSync)
+            com.waypoint.app.ui.screens.home.SyncErrorBody(msg, syncing, onRetry, onSync, onReconnect)
         }
+    @Test fun reconnect_error_light() = shot("19_today_error_reconnect.png", false) { shell("home") { syncError(false, msg = "The server can't read your saved Google connection (its encryption key changed). Reconnect Google: sign out, then sign in again.", onReconnect = {}) } }
+    @Test fun reconnect_error_dark() = shot("19_today_error_reconnect.png", true) { shell("home") { syncError(false, msg = "The server can't read your saved Google connection (its encryption key changed). Reconnect Google: sign out, then sign in again.", onReconnect = {}) } }
+    @Test fun reconnect_button_fires() {
+        var n = 0
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(false, onReconnect = { n++ }) } } }
+        rule.onNodeWithText("Reconnect Google").assertIsDisplayed().performClick()
+        org.junit.Assert.assertEquals(1, n)
+    }
+    @Test fun no_reconnect_button_for_network_error() {
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(false) } } }
+        org.junit.Assert.assertTrue(rule.onAllNodesWithText("Reconnect Google").fetchSemanticsNodes().isEmpty())
+    }
     @Test fun sync_error_light() = shot("17_today_error_retry.png", false) { shell("home") { syncError(false) } }
     @Test fun sync_error_dark() = shot("17_today_error_retry.png", true) { shell("home") { syncError(false) } }
     @Test fun sync_error_syncing_light() = shot("18_today_error_syncing.png", false, freezeClock = true) { shell("home") { syncError(true) } }

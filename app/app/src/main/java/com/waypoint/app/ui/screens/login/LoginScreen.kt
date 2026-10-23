@@ -51,6 +51,9 @@ fun LoginScreen(
         }
     }
 
+    val signOutNotice by viewModel.signOutNotice.collectAsState()
+    LaunchedEffect(signOutNotice) { signOutNotice?.let { snackbarHostState.showSnackbar(it) } }
+
     // Show errors in snackbar
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }

@@ -18,7 +18,7 @@ import javax.inject.Inject
 sealed interface HomeUiState {
     data object Loading : HomeUiState
     data class Success(val events: List<CalendarEventDto>) : HomeUiState
-    data class Error(val message: String) : HomeUiState
+    data class Error(val message: String, val needsReconnect: Boolean = false) : HomeUiState
 }
 
 sealed interface LeavePlanState {
@@ -34,6 +34,7 @@ sealed interface LeavePlanState {
 class HomeViewModel @Inject constructor(
     private val calendarRepository: CalendarRepository,
     private val planRepository: PlanRepository,
+    private val authRepository: com.waypoint.app.data.repository.AuthRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
 ) : ViewModel() {
 
@@ -90,9 +91,23 @@ class HomeViewModel @Inject constructor(
                 val events = calendarRepository.getTodaysEvents()
                 _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
             } catch (e: Exception) {
-                _uiState.value = HomeUiState.Error(
-                    e.message ?: "Failed to load events.",
-                )
+                _uiState.value = errorState(e, "Failed to load events.")
+            }
+        }
+    }
+
+    private fun errorState(e: Throwable, fallback: String): HomeUiState.Error =
+        com.waypoint.app.data.FailureText.from(e, fallback).let { HomeUiState.Error(it.message, it.needsReconnect) }
+
+    /** Notice from the last sign-in (for example the Google token could not be saved). */
+    val notice: StateFlow<String?> = authRepository.signInNotice
+    fun dismissNotice() { authRepository.signInNotice.value = null }
+
+    /** Reconnect Google: sign out (works offline), which sends the user to the login screen. */
+    fun reconnectGoogle() {
+        viewModelScope.launch {
+            try { authRepository.signOut() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                _uiState.value = HomeUiState.Error("Couldn't sign out: " + (e.message ?: "unknown error"))
             }
         }
     }
@@ -101,6 +116,10 @@ class HomeViewModel @Inject constructor(
         if (!_isSyncing.compareAndSet(false, true)) return  // a sync is already running
         viewModelScope.launch {
             try {
+                if (authRepository.tokenSavePending) {  // the last sign-in couldn't hand over the Google token: retry that first
+                    authRepository.saveGoogleTokenToBackend()
+                    authRepository.signInNotice.value = null
+                }
                 calendarRepository.syncCalendar()
                 com.waypoint.app.alerts.RefreshWorker.runNow(ctx)
                 // Reload events after sync without showing loading state
@@ -108,14 +127,10 @@ class HomeViewModel @Inject constructor(
                     val events = calendarRepository.getTodaysEvents()
                     _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
                 } catch (e: Exception) {
-                    _uiState.value = HomeUiState.Error(
-                        e.message ?: "Failed to load events.",
-                    )
+                    _uiState.value = errorState(e, "Failed to load events.")
                 }
             } catch (e: Exception) {
-                _uiState.value = HomeUiState.Error(
-                    e.message ?: "Calendar sync failed.",
-                )
+                _uiState.value = errorState(e, "Calendar sync failed.")
             } finally {
                 _isSyncing.value = false
             }

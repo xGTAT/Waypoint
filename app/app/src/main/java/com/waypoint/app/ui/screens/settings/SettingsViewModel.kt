@@ -81,7 +81,14 @@ class SettingsViewModel @Inject constructor(
 
     fun signOut() {
         viewModelScope.launch {
-            authRepo.signOut()
+            try {
+                authRepo.signOut()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The local session could not be cleared: say so, don't pretend the user is signed out.
+                _uiState.value = _uiState.value.copy(errorMessage = "Couldn't sign out: " + (e.message ?: "unknown error") + " Try again.")
+            }
         }
     }
 }

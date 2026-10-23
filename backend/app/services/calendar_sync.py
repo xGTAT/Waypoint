@@ -19,7 +19,7 @@ from googleapiclient.discovery import build
 
 from app.core.config import Settings
 from app.core.database import get_service_client
-from app.core.security import decrypt_token
+from app.core.security import TokenUnreadable, decrypt_token
 
 
 SYNC_DAYS = 14  # how many days ahead to import
@@ -60,7 +60,10 @@ class CalendarSyncService:
         encrypted_token = result.data[0]["google_cal_token"]
 
         # 2. Decrypt the refresh token
-        refresh_token = decrypt_token(encrypted_token, self.settings)
+        try:
+            refresh_token = decrypt_token(encrypted_token, self.settings)
+        except TokenUnreadable:
+            raise CalendarAccessError("token_unreadable")
 
         # 3. Build Google credentials and fetch events
         credentials = Credentials(

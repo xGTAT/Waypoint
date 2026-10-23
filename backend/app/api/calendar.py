@@ -33,7 +33,12 @@ async def sync_calendar(
     try:
         count = await service.sync_user_events(user_id)
     except CalendarAccessError as exc:
-        raise HTTPException(409, {"code": exc.code, "message": "Google Calendar access is not available. Reconnect Google and tick the Calendar permission."})
+        message = (
+            "The saved Google connection can't be read by this server (its encryption key changed). Sign out and sign in with Google again."
+            if exc.code == "token_unreadable"
+            else "Google Calendar access is not available. Reconnect Google and tick the Calendar permission."
+        )
+        raise HTTPException(409, {"code": exc.code, "message": message})
     return SyncResponse(message="Calendar sync complete.", events_synced=count)
 
 

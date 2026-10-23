@@ -89,7 +89,7 @@ fun TodayContent(
 
 /** Error state that always offers a way forward: reload from the server, or sync with Google Calendar. */
 @Composable
-fun SyncErrorBody(message: String, isSyncing: Boolean, onRetry: () -> Unit, onSync: () -> Unit) {
+fun SyncErrorBody(message: String, isSyncing: Boolean, onRetry: () -> Unit, onSync: () -> Unit, onReconnect: (() -> Unit)? = null) {
     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
         androidx.compose.material3.Button(onClick = onRetry, enabled = !isSyncing) { Text("Retry") }
@@ -97,6 +97,7 @@ fun SyncErrorBody(message: String, isSyncing: Boolean, onRetry: () -> Unit, onSy
             if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             else Text("Sync calendar")
         }
+        if (onReconnect != null) androidx.compose.material3.TextButton(onClick = onReconnect, enabled = !isSyncing) { Text("Reconnect Google") }
     }
 }
 
@@ -114,6 +115,7 @@ fun HomeScreen(
     val leave by viewModel.leave.collectAsState()
     val sched by schedule.state.collectAsState()
     var selected by remember { mutableStateOf<CalendarEventDto?>(null) }
+    val notice by viewModel.notice.collectAsState()
 
     PullToRefreshBox(
         isRefreshing = isSyncing,
@@ -123,7 +125,8 @@ fun HomeScreen(
         when (val state = uiState) {
             is HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is HomeUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                SyncErrorBody(state.message, isSyncing, onRetry = { viewModel.loadEvents() }, onSync = { viewModel.syncCalendar() })
+                SyncErrorBody(state.message, isSyncing, onRetry = { viewModel.loadEvents() }, onSync = { viewModel.syncCalendar() },
+                    onReconnect = if (state.needsReconnect) ({ viewModel.reconnectGoogle() }) else null)
             }
             is HomeUiState.Success ->
                 if (state.events.isEmpty()) EmptyState(onSyncClick = { viewModel.syncCalendar() })
@@ -133,6 +136,17 @@ fun HomeScreen(
                     onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing,
                     onEvent = { selected = it; schedule.loadPlan(it.id) },
                 )
+        }
+        notice?.let { n ->
+            androidx.compose.material3.Surface(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(n, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                    androidx.compose.material3.TextButton(onClick = { viewModel.dismissNotice() }) { Text("Dismiss") }
+                }
+            }
         }
     }
     selected?.let { ev ->
