@@ -200,6 +200,7 @@ class UiPreviewTest {
         rule.onNodeWithText("Choose a place").performClick()
         rule.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
         File(out).mkdirs()
+        rule.onRoot().captureRoboImage(out + "17_sheet_small_screen_save_reached.png")
         File(out + "17_sheet_small_screen_save_reachable.txt").writeText("PASS: Save reachable at 360x420 dp, font 1.3x, place list expanded\n")
     }
     /** Quick sheet: expanding "Choose a place" at test-clock times. */
