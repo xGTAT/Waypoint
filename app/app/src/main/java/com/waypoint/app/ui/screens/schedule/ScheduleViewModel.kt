@@ -60,6 +60,7 @@ class ScheduleViewModel @Inject constructor(
             repo.sync()
             val events = repo.range(14)
             _state.update { it.copy(syncing = false, events = events, message = "Calendar synced.") }
+            RefreshWorker.runNow(ctx)
         } catch (e: HttpException) {
             val problem = e.code() == 409
             _state.update {

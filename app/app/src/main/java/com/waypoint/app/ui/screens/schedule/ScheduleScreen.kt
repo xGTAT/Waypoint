@@ -97,7 +97,7 @@ fun ScheduleScreen(
 }
 
 @Composable
-private fun EventRow(ev: CalendarEventDto, onClick: () -> Unit) {
+internal fun EventRow(ev: CalendarEventDto, onClick: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

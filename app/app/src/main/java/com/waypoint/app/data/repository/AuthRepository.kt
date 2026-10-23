@@ -24,6 +24,7 @@ import javax.inject.Singleton
 class AuthRepository @Inject constructor(
     private val supabase: SupabaseClient,
     private val api: WaypointApi,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
 ) {
     /**
      * Observe the current session state.
@@ -70,6 +71,7 @@ class AuthRepository @Inject constructor(
 
     /** Sign out and clear the local session. */
     suspend fun signOut() {
+        com.waypoint.app.alerts.AlertScheduler.cancelAll(ctx)   // no leave alerts for a signed-out user
         supabase.auth.signOut()
     }
 }

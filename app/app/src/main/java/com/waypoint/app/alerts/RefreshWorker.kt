@@ -48,7 +48,14 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val repo = EntryPointAccessors.fromApplication(ctx, RefreshEntryPoint::class.java).planRepository()
         val now = System.currentTimeMillis()
-        val events = try { repo.range(2) } catch (e: Exception) { return Result.retry() }
+        // Re-arm from the local store first: alarms are lost on reboot and the network may be down.
+        for (id in LeaveAlertStore.ids(ctx)) LeaveAlertStore.get(ctx, id)?.let {
+            if (it.leaveAtMs > now) AlertScheduler.scheduleLeave(ctx, id, it.leaveAtMs)
+        }
+        val events = try { repo.range(2) } catch (e: retrofit2.HttpException) {
+            if (e.code() == 401) { AlertScheduler.cancelAll(ctx); return Result.success() }   // signed out
+            return Result.retry()
+        } catch (e: Exception) { return Result.retry() }
         reportLocation(repo)
         val live = HashSet<String>()
         for (ev in events) {

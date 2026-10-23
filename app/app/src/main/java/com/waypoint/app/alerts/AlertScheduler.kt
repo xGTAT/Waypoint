@@ -43,6 +43,8 @@ object AlertScheduler {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi(c, ACTION_RECHECK, eventId))
     }
 
+    fun cancelAll(c: Context) { for (id in LeaveAlertStore.ids(c).toList()) cancel(c, id) }
+
     fun cancel(c: Context, eventId: String) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.cancel(pi(c, ACTION_LEAVE, eventId)); am.cancel(pi(c, ACTION_RECHECK, eventId))

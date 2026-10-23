@@ -34,6 +34,7 @@ sealed interface LeavePlanState {
 class HomeViewModel @Inject constructor(
     private val calendarRepository: CalendarRepository,
     private val planRepository: PlanRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
 ) : ViewModel() {
 
     private val _leave = MutableStateFlow<LeavePlanState>(LeavePlanState.None)
@@ -98,6 +99,7 @@ class HomeViewModel @Inject constructor(
             _isSyncing.value = true
             try {
                 calendarRepository.syncCalendar()
+                com.waypoint.app.alerts.RefreshWorker.runNow(ctx)
                 // Reload events after sync without showing loading state
                 try {
                     val events = calendarRepository.getTodaysEvents()
