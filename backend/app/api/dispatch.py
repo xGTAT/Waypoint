@@ -2,6 +2,7 @@
 app/api/dispatch.py - leave-time plan for an event: live traffic + user buffer + alternative route.
 """
 
+import re
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -31,7 +32,12 @@ def _summary(r: d.RouteOption, congested: bool, with_polyline: bool) -> RouteSum
 
 
 def _parse_dt(v: str) -> datetime:
-    return datetime.fromisoformat(v.replace("Z", "+00:00"))
+    """Parse Postgres timestamptz text; pads fractions to 6 digits (py<3.11 needs 3 or 6)."""
+    v = v.replace("Z", "+00:00")
+    m = re.match(r"^(.*?T[\d:]+)(?:\.(\d+))?(.*)$", v)
+    if m:
+        v = f"{m.group(1)}.{(m.group(2) or '').ljust(6, '0')[:6]}{m.group(3)}"
+    return datetime.fromisoformat(v)
 
 
 async def build_plan(
