@@ -22,7 +22,7 @@ android {
         // Replace these placeholder values with your real keys.
         buildConfigField("String", "SUPABASE_URL", "\"https://sjkldowaoemlaipezqjx.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_0o3cBt8viWEwVLT3RasjwQ_PMtRSgmx\"")
-        buildConfigField("String", "BACKEND_BASE_URL", "\"http://192.168.1.3:8000\"") // localhost from emulator
+        buildConfigField("String", "BACKEND_BASE_URL", "\"http://100.66.109.19:8000\"") // localhost from emulator
         buildConfigField("String", "WEB_CLIENT_ID", "\"47630078561-moue3vvrpgohqb2vgnb0fuuoreaemf08.apps.googleusercontent.com\"") // from Google Cloud Console
     }
 
