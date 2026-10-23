@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.outlined.*
 import com.waypoint.app.ui.design.*
+import androidx.compose.foundation.background
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +83,7 @@ private fun ServerCard() {
 
 /** Places and alerts, as drawn in the approved Setup mockup. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun PlacesBody(
     st: PlacesState, notifOk: Boolean, exactOk: Boolean, locationOk: Boolean = false,
     onAskNotif: () -> Unit, onAskExact: () -> Unit, onAskLocation: () -> Unit,
@@ -115,7 +117,15 @@ fun PlacesBody(
                     Text("Arrive early", style = WpType.rowTitle, modifier = Modifier.weight(1f))
                     Text("${buf.toInt()} min", style = WpType.section, color = MaterialTheme.colorScheme.primary)
                 }
-                Slider(value = buf, onValueChange = { buf = it }, valueRange = 0f..60f, steps = 11, onValueChangeFinished = { onBufferChosen(buf.toInt()) })
+                Slider(
+                    value = buf, onValueChange = { buf = it }, valueRange = 0f..60f,
+                    onValueChangeFinished = { buf = (Math.round(buf / 5f) * 5).toFloat(); onBufferChosen(buf.toInt()) },
+                    thumb = { Box(Modifier.size(26.dp).background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)) },
+                    track = { st ->
+                        SliderDefaults.Track(st, Modifier.height(6.dp), thumbTrackGapSize = 0.dp, trackInsideCornerSize = 0.dp, drawStopIndicator = null,
+                            colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant))
+                    },
+                )
                 Text("Used unless an event has its own", style = WpType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

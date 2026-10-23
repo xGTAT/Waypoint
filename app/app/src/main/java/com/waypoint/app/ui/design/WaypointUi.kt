@@ -80,7 +80,7 @@ fun SectionHeader(title: String, meta: String?, modifier: Modifier = Modifier) {
 
 @Composable
 fun IconTile(icon: ImageVector, modifier: Modifier = Modifier, size: Int = 44) {
-    Box(modifier.size(size.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
         Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
@@ -127,7 +127,7 @@ fun WhereChip() {
 @Composable
 fun HeroArc(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme.primary.copy(alpha = 0.62f)
-    Canvas(modifier) { drawCircle(c, radius = 78.dp.toPx(), center = Offset(size.width + 6.dp.toPx(), -6.dp.toPx())) }
+    Canvas(modifier) { drawCircle(c, radius = 64.dp.toPx(), center = Offset(size.width + 6.dp.toPx(), -6.dp.toPx())) }
 }
 
 @Composable

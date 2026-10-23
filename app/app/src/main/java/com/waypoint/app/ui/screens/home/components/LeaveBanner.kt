@@ -112,7 +112,7 @@ fun LeaveBanner(
                             Text(
                                 if (alt != null) "Usual route is busy, ${alt.label} is ${p.usual.travelMinutes - alt.travelMinutes} min faster"
                                 else "Details and traffic check",
-                                Modifier.weight(1f), style = WpType.rowSub,
+                                Modifier.weight(1f), style = WpType.rowSub.copy(fontSize = 13.sp), maxLines = 2,
                             )
                             Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ChevronRight, null)
                         }
