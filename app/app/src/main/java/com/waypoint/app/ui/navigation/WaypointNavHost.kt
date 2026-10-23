@@ -1,5 +1,21 @@
 package com.waypoint.app.ui.navigation
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -34,10 +50,18 @@ fun WaypointNavHost(
         }
     }
 
+    val backStack by navController.currentBackStackEntryAsState()
+    val route = backStack?.destination?.route
+    val tabs = listOf(
+        Triple(Screen.Home.route, "Today", Icons.Outlined.Today),
+        Triple(Screen.Schedule.route, "Week", Icons.Outlined.CalendarMonth),
+        Triple(Screen.Places.route, "Places", Icons.Outlined.Place),
+    )
+    Column(modifier) {
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier,
+        modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(
@@ -90,5 +114,28 @@ fun WaypointNavHost(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
+    }
+    if (tabs.any { it.first == route }) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            tabs.forEach { (r, label, icon) ->
+                NavigationBarItem(
+                    selected = route == r,
+                    onClick = {
+                        if (route != r) navController.navigate(r) {
+                            popUpTo(Screen.Home.route) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    },
+                    icon = { Icon(icon, contentDescription = label) },
+                    label = { Text(label) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                )
+            }
+        }
+    }
     }
 }
