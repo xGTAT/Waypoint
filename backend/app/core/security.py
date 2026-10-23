@@ -8,6 +8,7 @@ app/core/security.py — JWT validation and AES-256 token encryption.
 """
 
 import base64
+import logging
 import os
 from typing import Annotated
 
@@ -46,7 +47,7 @@ async def get_current_user(
             "email": user_response.user.email,
         }
     except Exception as exc:
-        print(f"JWT Verification Failed: {exc}")
+        logging.getLogger("waypoint.auth").warning("JWT verification failed (%s)", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=f"Invalid or expired token",
