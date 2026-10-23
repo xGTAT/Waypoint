@@ -7,7 +7,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,24 +26,25 @@ import javax.inject.Inject
 @HiltViewModel
 class ServerAddressViewModel @Inject constructor(val server: ServerAddress, val api: WaypointApi) : ViewModel()
 
-/** Stateless layout, used by the real dialog and by JVM previews. */
+/** The dialog's inner content, shared by the real dialog and by JVM previews. */
+@Composable
+fun ServerAddressBody(address: String, onAddress: (String) -> Unit, status: String?) {
+    Column {
+        Text("The address of the computer running the Waypoint backend, on the same Wi-Fi as this phone. It changes if your router gives the PC a new address.")
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(address, onAddress, label = { Text("e.g. http://192.168.1.20:8000") }, singleLine = true)
+        status?.let { Spacer(Modifier.height(8.dp)); Text(it) }
+    }
+}
+
 @Composable
 fun ServerAddressContent(
     address: String, onAddress: (String) -> Unit, status: String?, onTest: () -> Unit, onSave: () -> Unit, onDismiss: () -> Unit,
-    /** False only in static previews: with no focus the text cursor never starts blinking, so the render can settle. */
-    focusable: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Waypoint server address") },
-        text = {
-            Column {
-                Text("The address of the computer running the Waypoint backend, on the same Wi-Fi as this phone. It changes if your router gives the PC a new address.")
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(address, onAddress, modifier = Modifier.focusProperties { canFocus = focusable }, label = { Text("e.g. http://192.168.1.20:8000") }, singleLine = true)
-                status?.let { Spacer(Modifier.height(8.dp)); Text(it) }
-            }
-        },
+        text = { ServerAddressBody(address, onAddress, status) },
         confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
         dismissButton = { Row2(onTest, onDismiss) },
     )

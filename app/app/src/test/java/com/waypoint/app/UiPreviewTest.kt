@@ -138,7 +138,16 @@ class UiPreviewTest {
     @Test fun setup_dark() = shot("6_places_and_alerts.png", true) { shell("places") { places() } }
     @Test fun server_dialog_light() = shot("7_server_address_dialog.png", false, dialog = true) { serverDialog() }
     @Test fun server_dialog_dark() = shot("7_server_address_dialog.png", true, dialog = true) { serverDialog() }
-    @Composable private fun serverDialog() = ServerAddressContent("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.", {}, {}, {}, focusable = false)
+    /** Layout-only render of the dialog body on a card. The AlertDialog window itself loops under Robolectric when it holds a text field (see CI diag), so it is verified on a device only. */
+    @Composable private fun serverDialog() = androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), tonalElevation = 6.dp) {
+            Column(Modifier.padding(24.dp)) {
+                androidx.compose.material3.Text("Waypoint server address", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 16.dp))
+                com.waypoint.app.ui.screens.common.ServerAddressBody("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.")
+            }
+        }
+    }
     @Composable private fun shell(route: String, body: @Composable () -> Unit = { today() }) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { body() }
@@ -206,26 +215,6 @@ class UiPreviewTest {
         rule.setContent { WaypointTheme(darkTheme = false) { Surface { Column { com.waypoint.app.ui.design.EventRow(e1, {}, 2) } } } }
         frames("16_motion_reduced", listOf(16L, 100L))
     }
-
-    // ── Diagnostics for the server dialog: which ingredient never lets Compose idle under Robolectric? ──
-    private fun diag(name: String, content: @Composable () -> Unit) {
-        File(out).mkdirs()
-        val r = try { rule.setContent { WaypointTheme(darkTheme = false) { content() } }; rule.waitForIdle(); "PASS" }
-        catch (t: Throwable) { "FAIL: " + t.toString().take(200) }
-        File(out + "12_diag_$name.txt").writeText(r + "\n")
-    }
-    @Test fun diag_textfield_only() = diag("textfield_only") {
-        androidx.compose.material3.OutlinedTextField("http://192.168.1.20:8000", {}, label = { androidx.compose.material3.Text("e.g.") }, singleLine = true)
-    }
-    @Test fun diag_textfield_nofocus() = diag("textfield_nofocus") {
-        androidx.compose.material3.OutlinedTextField("http://192.168.1.20:8000", {}, singleLine = true,
-            modifier = Modifier.focusProperties { canFocus = false })
-    }
-    @Test fun diag_dialog_text_only() = diag("dialog_text_only") {
-        androidx.compose.material3.AlertDialog(onDismissRequest = {}, title = { androidx.compose.material3.Text("T") },
-            text = { androidx.compose.material3.Text("Body") }, confirmButton = {})
-    }
-    @Test fun diag_dialog_textfield() = diag("dialog_textfield") { serverDialog() }
     @Test fun notification_text() {
         val a = { age: Long -> StoredAlert("1", "Data Structures lecture", 0, 0, now.toEpochMilli() - age * 60_000, 15, 31, 6, 7, "Via Baner Road", "home") }
         File(out).mkdirs()
