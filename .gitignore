@@ -1,0 +1,18 @@
+# secrets
+.env
+!.env.example
+# python
+__pycache__/
+*.pyc
+.venv/
+# android / gradle
+app/.gradle/
+app/build/
+app/app/build/
+app/.idea/caches/
+app/local.properties
+*.apk
+*.jks
+*.keystore
+# misc
+.DS_Store
