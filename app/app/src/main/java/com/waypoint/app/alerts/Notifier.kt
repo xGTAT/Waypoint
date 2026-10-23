@@ -44,7 +44,7 @@ object Notifier {
             sb.append("Traffic could not be refreshed (last checked $time, ${age} min ago). ")
             sb.append("Estimate then: ${a.travelMin} min drive + ${a.buffer} min early. Allow extra time.")
         }
-        if (a.altSavesMin >= 3 && a.altLabel != null) {
+        if (nowMs - a.computedAtMs <= FRESH_MS && a.altSavesMin >= 3 && a.altLabel != null) {
             sb.append(" Usual route is busy: ${a.altLabel} saves about ${a.altSavesMin} min.")
         }
         return sb.toString()

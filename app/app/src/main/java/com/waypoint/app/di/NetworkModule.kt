@@ -93,7 +93,7 @@ object NetworkModule {
     // ── OkHttp Client (with AuthInterceptor) ─────────────────
     @Provides
     @Singleton
-    fun provideOkHttpClient(supabase: SupabaseClient): OkHttpClient {
+    fun provideOkHttpClient(supabase: SupabaseClient, server: com.waypoint.app.data.ServerAddress): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BODY
@@ -103,6 +103,7 @@ object NetworkModule {
         }
 
         return OkHttpClient.Builder()
+            .addInterceptor(server.interceptor)
             .addInterceptor(AuthInterceptor(supabase))
             .addInterceptor(loggingInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)

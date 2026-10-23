@@ -92,7 +92,9 @@ fun ScheduleScreen(
         }
     }
     selected?.let { ev ->
-        EventDialog(ev, st.places, st.plan, st.planError, st.planLoading, vm, onClose = { selected = null }, onOpenPlaces = onOpenPlaces)
+        EventDialog(ev, st.places, st.plan, st.planError, st.planLoading,
+            onAssignOne = vm::assignOne, onAssignAll = vm::assignAll, onSetBuffer = vm::setBuffer,
+            onClose = { selected = null }, onOpenPlaces = onOpenPlaces)
     }
 }
 
@@ -115,9 +117,10 @@ internal fun EventRow(ev: CalendarEventDto, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EventDialog(
+internal fun EventDialog(
     ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean,
-    vm: ScheduleViewModel, onClose: () -> Unit, onOpenPlaces: () -> Unit,
+    onAssignOne: (String, String) -> Unit, onAssignAll: (String, String, Boolean) -> Unit, onSetBuffer: (String, Int?) -> Unit,
+    onClose: () -> Unit, onOpenPlaces: () -> Unit,
 ) {
     var chosen by remember { mutableStateOf(ev.placeId) }
     var applyAll by remember { mutableStateOf(false) }
@@ -175,10 +178,10 @@ private fun EventDialog(
             TextButton(onClick = {
                 val p = chosen
                 if (p != null && p != ev.placeId || (p != null && applyAll)) {
-                    if (applyAll) vm.assignAll(title, p!!, onlyMissing = false) else vm.assignOne(ev.id, p!!)
+                    if (applyAll) onAssignAll(title, p!!, false) else onAssignOne(ev.id, p!!)
                 }
                 val newBuf = if (custom) buffer.toInt() else null
-                if (newBuf != ev.bufferOverrideMinutes) vm.setBuffer(ev.id, newBuf)
+                if (newBuf != ev.bufferOverrideMinutes) onSetBuffer(ev.id, newBuf)
                 onClose()
             }) { Text("Save") }
         },

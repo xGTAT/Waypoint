@@ -28,15 +28,13 @@ import com.waypoint.app.alerts.AlertScheduler
 import com.waypoint.app.alerts.Notifier
 import com.waypoint.app.data.model.GeocodeResultDto
 
-private enum class Target { HOME, PLACE }
+internal enum class Target { HOME, PLACE }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlacesScreen(onBack: () -> Unit, vm: PlacesViewModel = hiltViewModel()) {
     val st by vm.state.collectAsState()
     val ctx = LocalContext.current
     var target by remember { mutableStateOf<Target?>(null) }
-    var buf by remember(st.profile.defaultBufferMinutes) { mutableFloatStateOf(st.profile.defaultBufferMinutes.toFloat()) }
     var notifOk by remember { mutableStateOf(Notifier.canNotify(ctx)) }
     var exactOk by remember { mutableStateOf(AlertScheduler.exactAllowed(ctx)) }
     LifecycleResumeEffect(Unit) {
@@ -45,67 +43,18 @@ fun PlacesScreen(onBack: () -> Unit, vm: PlacesViewModel = hiltViewModel()) {
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = it }
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("Places and alerts") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
-    }) { pad ->
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            st.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-
-            item {
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Home", fontWeight = FontWeight.Bold)
-                        Text(st.profile.homeAddress ?: st.profile.homeName ?: "Not set. Needed to estimate your trips.")
-                        TextButton(onClick = { target = Target.HOME; vm.clearResults() }) { Text(if (st.profile.homeLat == null) "Set home" else "Change home") }
-                    }
-                }
-            }
-            item {
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Arrive early by ${buf.toInt()} min", fontWeight = FontWeight.Bold)
-                        Text("Your general preference. You can override it for any event.", style = MaterialTheme.typography.bodySmall)
-                        Slider(value = buf, onValueChange = { buf = it }, valueRange = 0f..60f, steps = 11,
-                            onValueChangeFinished = { vm.setDefaultBuffer(buf.toInt()) })
-                    }
-                }
-            }
-            item {
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Leave alerts", fontWeight = FontWeight.Bold)
-                        if (!notifOk) {
-                            Text("Notifications are off, so you will not be told when to leave.", color = MaterialTheme.colorScheme.error)
-                            if (Build.VERSION.SDK_INT >= 33) Button(onClick = { askNotif.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Allow notifications") }
-                        } else Text("Notifications are on.")
-                        if (!exactOk) {
-                            Text("Exact alarms are off. Alerts can arrive a few minutes late.", color = MaterialTheme.colorScheme.error)
-                            if (Build.VERSION.SDK_INT >= 31) Button(onClick = {
-                                ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
-                            }) { Text("Allow exact alarms") }
-                        } else Text("Alerts fire at the exact time.")
-                        Text("Optional: share approximate location so trips start from where you are, not home.", style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { askLoc.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Allow location") }
-                    }
-                }
-            }
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Saved places", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { target = Target.PLACE; vm.clearResults() }) { Text("Add place") }
-                }
-            }
-            if (st.places.isEmpty()) item { Text("Add places like College or Gym, then assign them to events.") }
-            items(st.places, key = { it.id }) { p ->
-                ListItem(
-                    headlineContent = { Text(p.name) },
-                    supportingContent = { Text(p.address ?: "${p.lat}, ${p.lng}", maxLines = 2) },
-                    trailingContent = { IconButton(onClick = { vm.deletePlace(p.id) }) { Icon(Icons.Outlined.Delete, "Delete") } },
-                )
-            }
-        }
-    }
+    PlacesBody(
+        st = st, notifOk = notifOk, exactOk = exactOk, onBack = onBack,
+        onAskNotif = { if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
+        onAskExact = {
+            if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
+        },
+        onAskLocation = { askLoc.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+        onBufferChosen = vm::setDefaultBuffer, onDelete = vm::deletePlace,
+        onChangeHome = { target = Target.HOME; vm.clearResults() },
+        onAddPlace = { target = Target.PLACE; vm.clearResults() },
+        serverCard = { ServerCard() },
+    )
 
     target?.let { t ->
         SearchDialog(t, st.results, st.searching, onSearch = vm::search, onDismiss = { target = null; vm.clearResults() }) { r, name ->
@@ -116,7 +65,90 @@ fun PlacesScreen(onBack: () -> Unit, vm: PlacesViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun SearchDialog(
+private fun ServerCard() {
+    var showServer by remember { mutableStateOf(false) }
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Server", fontWeight = FontWeight.Bold)
+            Text("Waypoint backend on your computer.", style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { showServer = true }) { Text("Change server address") }
+        }
+    }
+    if (showServer) com.waypoint.app.ui.screens.common.ServerAddressDialog(onDismiss = { showServer = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlacesBody(
+    st: PlacesState, notifOk: Boolean, exactOk: Boolean, onBack: () -> Unit,
+    onAskNotif: () -> Unit, onAskExact: () -> Unit, onAskLocation: () -> Unit,
+    onBufferChosen: (Int) -> Unit, onDelete: (String) -> Unit, onChangeHome: () -> Unit, onAddPlace: () -> Unit,
+    serverCard: @Composable () -> Unit,
+) {
+    var buf by remember(st.profile.defaultBufferMinutes) { mutableFloatStateOf(st.profile.defaultBufferMinutes.toFloat()) }
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Places and alerts") },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+    }) { pad ->
+        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            st.error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+            item {
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Home", fontWeight = FontWeight.Bold)
+                        Text(st.profile.homeAddress ?: st.profile.homeName ?: "Not set. Needed to estimate your trips.")
+                        TextButton(onClick = onChangeHome) { Text(if (st.profile.homeLat == null) "Set home" else "Change home") }
+                    }
+                }
+            }
+            item {
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Arrive early by ${buf.toInt()} min", fontWeight = FontWeight.Bold)
+                        Text("Your general preference. It applies to events without a category or their own setting.", style = MaterialTheme.typography.bodySmall)
+                        Slider(value = buf, onValueChange = { buf = it }, valueRange = 0f..60f, steps = 11,
+                            onValueChangeFinished = { onBufferChosen(buf.toInt()) })
+                    }
+                }
+            }
+            item {
+                OutlinedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Leave alerts", fontWeight = FontWeight.Bold)
+                        if (!notifOk) {
+                            Text("Notifications are off, so you will not be told when to leave.", color = MaterialTheme.colorScheme.error)
+                            Button(onClick = onAskNotif) { Text("Allow notifications") }
+                        } else Text("Notifications are on.")
+                        if (!exactOk) {
+                            Text("Exact alarms are off. Alerts can arrive a few minutes late.", color = MaterialTheme.colorScheme.error)
+                            Button(onClick = onAskExact) { Text("Allow exact alarms") }
+                        } else Text("Alerts fire at the exact time.")
+                        Text("Optional: share approximate location so trips start from where you are, not home.", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = onAskLocation) { Text("Allow location") }
+                    }
+                }
+            }
+            item { serverCard() }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Saved places", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onAddPlace) { Text("Add place") }
+                }
+            }
+            if (st.places.isEmpty()) item { Text("Add places like College or Gym, then assign them to events.") }
+            items(st.places, key = { it.id }) { p ->
+                ListItem(
+                    headlineContent = { Text(p.name) },
+                    supportingContent = { Text(p.address ?: "${p.lat}, ${p.lng}", maxLines = 2) },
+                    trailingContent = { IconButton(onClick = { onDelete(p.id) }) { Icon(Icons.Outlined.Delete, "Delete") } },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SearchDialog(
     t: Target, results: List<GeocodeResultDto>, searching: Boolean,
     onSearch: (String) -> Unit, onDismiss: () -> Unit, onPick: (GeocodeResultDto, String) -> Unit,
 ) {
