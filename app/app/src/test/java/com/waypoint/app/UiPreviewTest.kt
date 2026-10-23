@@ -53,41 +53,57 @@ class UiPreviewTest {
         "m", now.toString(),
     )
 
-    private fun shot(name: String, dialog: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
-        rule.setContent { WaypointTheme { content() } }
-        if (dialog) rule.onNode(isDialog()).captureRoboImage(out + name) else rule.onRoot().captureRoboImage(out + name)
+    private fun shot(name: String, dark: Boolean, dialog: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val file = name.replace(".png", if (dark) "_dark.png" else "_light.png")
+        rule.setContent { WaypointTheme(darkTheme = dark) { Surface { content() } } }
+        if (dialog) rule.onNode(isDialog()).captureRoboImage(out + file) else rule.onRoot().captureRoboImage(out + file)
     }
 
-    @Test fun home_and_schedule_rows() = shot("1_home_banner_and_rows.png") {
-        Surface { Column(Modifier.padding(12.dp)) {
-            LeaveBanner(LeavePlanState.Live(plan), {}, {}, Modifier.padding(4.dp))
-            EventRow(dbms, {}); EventRow(lab, {})
-        } }
-    }
-    @Test fun home_unavailable() = shot("2_home_unavailable.png") {
-        Surface { Column(Modifier.padding(12.dp)) { LeaveBanner(LeavePlanState.Unavailable("DBMS lecture", "Live traffic is unavailable right now."), {}, {}) } }
-    }
-    @Test fun event_dialog_bulk_and_buffer() = shot("3_event_dialog_bulk_assign_and_buffer.png", dialog = true) {
-        EventDialog(lab, listOf(college, gym), null, "Live traffic is unavailable right now, so there is no leave time to show.", false,
-            { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
-    }
-    @Test fun event_dialog_with_plan() = shot("4_event_dialog_with_live_plan.png", dialog = true) {
-        EventDialog(dbms, listOf(college, gym), plan, null, false, { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
-    }
-    @Test fun places() = shot("5_places_and_alerts.png") {
-        PlacesBody(
-            PlacesState(profile = ProfileDto("Home", "Aundh, Pune", 18.56, 73.80, 15), places = listOf(college, gym)),
-            notifOk = false, exactOk = false, onBack = {}, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
-            onBufferChosen = {}, onDelete = {}, onChangeHome = {}, onAddPlace = {}, serverCard = {},
-        )
-    }
-    @Test fun server_dialog() = shot("6_server_address_dialog.png", dialog = true) {
+    private fun at(min: Long) = now.plus(min, ChronoUnit.MINUTES).toString()
+    private val e1 = CalendarEventDto("1", "Data Structures lecture", at(80), at(140), "College", 18.46, 73.85, placeId = "p1")
+    private val e2 = CalendarEventDto("2", "Team sync", at(300), at(330))
+    private val e3 = CalendarEventDto("3", "DBMS lab", at(440), at(500), "College", 18.46, 73.85, placeId = "p1", bufferOverrideMinutes = 25)
+
+    @androidx.compose.runtime.Composable private fun today() { Column(Modifier.padding(12.dp)) {
+        androidx.compose.material3.Text("Today", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(4.dp))
+        LeaveBanner(LeavePlanState.Live(plan), {}, {}, Modifier.padding(4.dp))
+        EventRow(e1, {}); EventRow(e2, {}); EventRow(e3, {})
+    } }
+    @androidx.compose.runtime.Composable private fun week() { Column(Modifier.padding(12.dp)) {
+        androidx.compose.material3.Text("Monday, Oct 26", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
+        EventRow(e1, {}); EventRow(e2, {}); EventRow(e3, {})
+        androidx.compose.material3.Text("Tuesday, Oct 27", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp))
+        EventRow(lab, {})
+    } }
+    @androidx.compose.runtime.Composable private fun unavailable() { Column(Modifier.padding(12.dp)) { LeaveBanner(LeavePlanState.Unavailable("DBMS lecture", "Live traffic is unavailable right now."), {}, {}) } }
+    @androidx.compose.runtime.Composable private fun editorBulk() = EventDialog(lab, listOf(college, gym), null, "Live traffic is unavailable right now, so there is no leave time to show.", false,
+        { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
+    @androidx.compose.runtime.Composable private fun editorPlan() = EventDialog(dbms, listOf(college, gym), plan, null, false, { _, _ -> }, { _, _, _ -> }, { _, _ -> }, {}, {})
+    @androidx.compose.runtime.Composable private fun places() = PlacesBody(
+        PlacesState(profile = ProfileDto("Home", "Aundh, Pune", 18.56, 73.80, 15), places = listOf(college, gym)),
+        notifOk = false, exactOk = false, onBack = {}, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
+        onBufferChosen = {}, onDelete = {}, onChangeHome = {}, onAddPlace = {}, serverCard = {},
+    )
+
+    @Test fun today_light() = shot("1_today.png", false) { today() }
+    @Test fun today_dark() = shot("1_today.png", true) { today() }
+    @Test fun week_light() = shot("2_week.png", false) { week() }
+    @Test fun week_dark() = shot("2_week.png", true) { week() }
+    @Test fun unavailable_light() = shot("3_traffic_unavailable.png", false) { unavailable() }
+    @Test fun unavailable_dark() = shot("3_traffic_unavailable.png", true) { unavailable() }
+    @Test fun editor_bulk_light() = shot("4_editor_bulk_assign_buffer.png", false, true) { editorBulk() }
+    @Test fun editor_bulk_dark() = shot("4_editor_bulk_assign_buffer.png", true, true) { editorBulk() }
+    @Test fun editor_plan_light() = shot("5_editor_with_live_plan.png", false, true) { editorPlan() }
+    @Test fun editor_plan_dark() = shot("5_editor_with_live_plan.png", true, true) { editorPlan() }
+    @Test fun places_light() = shot("6_places_and_alerts.png", false) { places() }
+    @Test fun places_dark() = shot("6_places_and_alerts.png", true) { places() }
+    @Test fun server_dialog() = shot("7_server_address_dialog.png", false, dialog = true) {
         ServerAddressContent("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.", {}, {}, {})
     }
     @Test fun notification_text() {
         val a = { age: Long -> StoredAlert("1", "DBMS lecture", 0, 0, now.toEpochMilli() - age * 60_000, 25, 41, 12, 8, "Via Baner Road", "home") }
         File(out).mkdirs()
-        File(out + "7_notification_text.txt").writeText(
+        File(out + "8_notification_text.txt").writeText(
             "Title: Time to leave for DBMS lecture\n\nFRESH (checked 3 min ago):\n" + Notifier.body(a(3), now.toEpochMilli()) +
                 "\n\nSTALE (refresh failed, checked 40 min ago):\n" + Notifier.body(a(40), now.toEpochMilli()) + "\n",
         )
