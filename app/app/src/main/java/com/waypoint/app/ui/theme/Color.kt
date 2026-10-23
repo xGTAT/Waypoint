@@ -3,28 +3,28 @@ package com.waypoint.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ── Primary Palette ──────────────────────────────────────────
-// A deep, confident teal-blue — conveys reliability and movement.
-val PrimaryLight = Color(0xFF006879)
+// Warm terracotta (light) and coral (dark) on cream and deep navy.
+val PrimaryLight = Color(0xFFE05A28)
 val OnPrimaryLight = Color(0xFFFFFFFF)
-val PrimaryContainerLight = Color(0xFFA8EDFF)
-val OnPrimaryContainerLight = Color(0xFF001F26)
+val PrimaryContainerLight = Color(0xFFFBE0D4)
+val OnPrimaryContainerLight = Color(0xFF5A1D05)
 
-val PrimaryDark = Color(0xFF53D7F1)
-val OnPrimaryDark = Color(0xFF00363F)
-val PrimaryContainerDark = Color(0xFF004E5B)
-val OnPrimaryContainerDark = Color(0xFFA8EDFF)
+val PrimaryDark = Color(0xFFFF8A5C)
+val OnPrimaryDark = Color(0xFF3A1200)
+val PrimaryContainerDark = Color(0xFF4A2A22)
+val OnPrimaryContainerDark = Color(0xFFFFD9CB)
 
 // ── Secondary Palette ────────────────────────────────────────
 // Warm amber accent — used for departure warnings and CTAs.
-val SecondaryLight = Color(0xFF8B5000)
+val SecondaryLight = Color(0xFF2A2640)
 val OnSecondaryLight = Color(0xFFFFFFFF)
-val SecondaryContainerLight = Color(0xFFFFDDB6)
-val OnSecondaryContainerLight = Color(0xFF2C1600)
+val SecondaryContainerLight = Color(0xFF2A2640)
+val OnSecondaryContainerLight = Color(0xFFFFFFFF)
 
-val SecondaryDark = Color(0xFFFFB95B)
-val OnSecondaryDark = Color(0xFF4A2800)
-val SecondaryContainerDark = Color(0xFF6A3C00)
-val OnSecondaryContainerDark = Color(0xFFFFDDB6)
+val SecondaryDark = Color(0xFFC9C3E8)
+val OnSecondaryDark = Color(0xFF1B1830)
+val SecondaryContainerDark = Color(0xFF2D2A4A)
+val OnSecondaryContainerDark = Color(0xFFE3DFF7)
 
 // ── Tertiary Palette ─────────────────────────────────────────
 // Soft lavender — for categories, tags, and accents.
@@ -50,24 +50,24 @@ val ErrorContainerDark = Color(0xFF93000A)
 val OnErrorContainerDark = Color(0xFFFFDAD6)
 
 // ── Neutral Surfaces ─────────────────────────────────────────
-val BackgroundLight = Color(0xFFF5FAFB)
-val OnBackgroundLight = Color(0xFF171D1E)
-val SurfaceLight = Color(0xFFF5FAFB)
-val OnSurfaceLight = Color(0xFF171D1E)
-val SurfaceVariantLight = Color(0xFFDBE4E7)
-val OnSurfaceVariantLight = Color(0xFF3F484B)
-val OutlineLight = Color(0xFF6F797B)
-val OutlineVariantLight = Color(0xFFBFC8CB)
-val SurfaceContainerLight = Color(0xFFEFF4F5)
-val SurfaceContainerHighLight = Color(0xFFE9EEF0)
+val BackgroundLight = Color(0xFFFAF6F0)
+val OnBackgroundLight = Color(0xFF211B17)
+val SurfaceLight = Color(0xFFFAF6F0)
+val OnSurfaceLight = Color(0xFF211B17)
+val SurfaceVariantLight = Color(0xFFF0E9DF)
+val OnSurfaceVariantLight = Color(0xFF5C524A)
+val OutlineLight = Color(0xFF8A7F75)
+val OutlineVariantLight = Color(0xFFE4DBCF)
+val SurfaceContainerLight = Color(0xFFF3ECE1)
+val SurfaceContainerHighLight = Color(0xFFEDE4D7)
 
-val BackgroundDark = Color(0xFF0F1415)
-val OnBackgroundDark = Color(0xFFDEE3E5)
-val SurfaceDark = Color(0xFF0F1415)
-val OnSurfaceDark = Color(0xFFDEE3E5)
-val SurfaceVariantDark = Color(0xFF3F484B)
-val OnSurfaceVariantDark = Color(0xFFBFC8CB)
-val OutlineDark = Color(0xFF899295)
-val OutlineVariantDark = Color(0xFF3F484B)
-val SurfaceContainerDark = Color(0xFF1B2122)
-val SurfaceContainerHighDark = Color(0xFF262B2C)
+val BackgroundDark = Color(0xFF0E0E14)
+val OnBackgroundDark = Color(0xFFF1EEF5)
+val SurfaceDark = Color(0xFF0E0E14)
+val OnSurfaceDark = Color(0xFFF1EEF5)
+val SurfaceVariantDark = Color(0xFF23222E)
+val OnSurfaceVariantDark = Color(0xFFB4B0C2)
+val OutlineDark = Color(0xFF8D899C)
+val OutlineVariantDark = Color(0xFF2A2935)
+val SurfaceContainerDark = Color(0xFF171620)
+val SurfaceContainerHighDark = Color(0xFF1E1D29)

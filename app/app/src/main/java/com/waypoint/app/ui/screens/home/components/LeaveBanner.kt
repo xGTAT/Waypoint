@@ -2,7 +2,16 @@ package com.waypoint.app.ui.screens.home
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -51,25 +60,52 @@ fun LeaveBanner(
             val leave = OffsetDateTime.parse(p.leaveAt).atZoneSameInstant(ZoneId.systemDefault())
             val checked = OffsetDateTime.parse(p.computedAt).atZoneSameInstant(ZoneId.systemDefault())
             val mins = Duration.between(ZonedDateTime.now(), leave).toMinutes()
-            Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(p.title ?: "Next event", style = MaterialTheme.typography.labelLarge)
+            var open by remember { mutableStateOf(false) }
+            val ink = MaterialTheme.colorScheme.onSecondaryContainer
+            Card(
+                modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = ink),
+            ) {
+                Column(Modifier.padding(22.dp)) {
+                    Text("Next: ${p.title ?: "event"}", style = MaterialTheme.typography.labelLarge, color = ink.copy(alpha = 0.8f))
                     Text(
-                        if (mins <= 0) "Leave now" else "Leave at ${leave.format(timeFmt)} (in ${mins} min)",
-                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        if (mins <= 0) "Leave now" else leave.format(timeFmt),
+                        style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold,
                     )
-                    val src = when (p.bufferSource) { "event" -> "set for this event"; "category" -> "from its category"; else -> "your general setting" }
-                    Text("${p.usual.travelMinutes} min drive" +
-                        (if (p.usual.trafficDelayMinutes >= 3) " (+${p.usual.trafficDelayMinutes} min traffic)" else "") +
-                        " + ${p.bufferMinutes} min early ($src)")
-                    p.alternative?.let {
-                        Text("Usual route is busy. ${it.label} takes ${it.travelMinutes} min instead of ${p.usual.travelMinutes}.", fontWeight = FontWeight.Medium)
+                    if (mins > 0) Text("Leave in $mins min", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(18.dp))
+                        Text("${p.usual.travelMinutes} min" + if (p.usual.trafficDelayMinutes >= 3) ", +${p.usual.trafficDelayMinutes} traffic" else "")
+                        Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp))
+                        Text("${p.bufferMinutes} min early")
                     }
-                    Text(
-                        "Live traffic checked ${checked.format(timeFmt)}" + if (p.origin == "home") ", starting from home" else ", starting from your location",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    TextButton(onClick = onRefresh) { Text("Refresh") }
+                    p.alternative?.let {
+                        Spacer(Modifier.height(12.dp))
+                        Surface(shape = MaterialTheme.shapes.small, color = ink.copy(alpha = 0.14f), contentColor = ink) {
+                            Text(
+                                "Usual route is busy. ${it.label} takes ${it.travelMinutes} min instead of ${p.usual.travelMinutes}.",
+                                Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Traffic checked ${checked.format(timeFmt)}", style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), modifier = Modifier.weight(1f))
+                        TextButton(onClick = { open = !open }, colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
+                            Text(if (open) "Less" else "Details")
+                            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                        }
+                    }
+                    if (open) {
+                        val src = when (p.bufferSource) { "event" -> "set for this event"; "category" -> "from its category"; else -> "your general setting" }
+                        Text(
+                            "Early arrival is $src. Starting from " + (if (p.origin == "home") "home." else "your location."),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(onClick = onRefresh, colors = ButtonDefaults.textButtonColors(contentColor = ink)) { Text("Refresh traffic") }
+                    }
                 }
             }
         }

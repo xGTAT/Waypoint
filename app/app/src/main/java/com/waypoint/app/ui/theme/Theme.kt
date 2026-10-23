@@ -9,6 +9,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 // ── Light Color Scheme (Fallback for < Android 12) ───────────
 private val WaypointLightColorScheme = lightColorScheme(
@@ -73,14 +74,14 @@ private val WaypointDarkColorScheme = darkColorScheme(
 /**
  * The root theme composable for the entire Waypoint app.
  *
- * On Android 12+ (API 31+), uses Dynamic Color which adapts to the
+ * On Android 12+ (API 31+), uses Dynamic Color (off by default so the brand design stays consistent) which adapts to the
  * user's wallpaper. On older devices, falls back to the curated
- * teal-blue + amber color scheme defined above.
+ * terracotta/navy scheme defined above.
  */
 @Composable
 fun WaypointTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
@@ -96,6 +97,11 @@ fun WaypointTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = WaypointTypography,
+        shapes = androidx.compose.material3.Shapes(
+            small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        ),
         content = content,
     )
 }
