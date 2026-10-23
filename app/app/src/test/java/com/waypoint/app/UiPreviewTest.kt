@@ -62,9 +62,12 @@ class UiPreviewTest {
         "m", at(8, 30),
     )
 
-    private fun shot(name: String, dark: Boolean, dialog: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun shot(name: String, dark: Boolean, dialog: Boolean = false, freezeClock: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
         val file = name.replace(".png", if (dark) "_dark.png" else "_light.png")
         rule.setContent { WaypointTheme(darkTheme = dark) { Surface { content() } } }
+        // The server field autofocuses and its cursor blinks forever, so the compose idling check never settles.
+        // Freezing the test clock after the first frame makes the capture deterministic.
+        if (freezeClock) { rule.mainClock.autoAdvance = false; repeat(3) { rule.mainClock.advanceTimeByFrame() } }
         if (dialog) rule.onNode(isDialog()).captureRoboImage(out + file) else rule.onRoot().captureRoboImage(out + file)
     }
 
@@ -102,6 +105,9 @@ class UiPreviewTest {
     @Test fun editor_plan_dark() = shot("5_editor_with_live_plan.png", true, true) { editorPlan() }
     @Test fun places_light() = shot("6_places_and_alerts.png", false) { places() }
     @Test fun places_dark() = shot("6_places_and_alerts.png", true) { places() }
+    @Test fun server_dialog_light() = shot("7_server_address_dialog.png", false, dialog = true, freezeClock = true) { serverDialog() }
+    @Test fun server_dialog_dark() = shot("7_server_address_dialog.png", true, dialog = true, freezeClock = true) { serverDialog() }
+    @Composable private fun serverDialog() = ServerAddressContent("http://192.168.1.20:8000", {}, "Could not reach the server at http://192.168.1.20:8000.", {}, {}, {})
     @Composable private fun shell(route: String) {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { today() }
