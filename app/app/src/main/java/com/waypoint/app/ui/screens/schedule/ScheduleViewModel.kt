@@ -9,6 +9,8 @@ import com.waypoint.app.data.model.PlaceDto
 import com.waypoint.app.data.repository.AuthRepository
 import com.waypoint.app.data.repository.PlanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,14 +46,23 @@ class ScheduleViewModel @Inject constructor(
 
     init { refresh() }
 
+    /**
+     * Load the two-week view. The repository serves warm cached data, so
+     * re-opening the Week tab is instant and only a cold cache hits the server.
+     */
     fun refresh() = viewModelScope.launch {
-        _state.update { it.copy(loading = true, error = null) }
+        if (_state.value.events.isEmpty()) _state.update { it.copy(loading = true, error = null) }
         try {
-            val events = repo.range(14)
-            val places = repo.places()
-            val general = try { repo.profile().defaultBufferMinutes } catch (e: Exception) { _state.value.general }
-            _state.update { it.copy(loading = false, events = events, places = places, general = general) }
-            RefreshWorker.runNow(ctx)
+            coroutineScope {
+                val eventsD = async { repo.range(14) }
+                val placesD = async { repo.places() }
+                val generalD = async {
+                    try { repo.profile().defaultBufferMinutes } catch (e: Exception) { _state.value.general }
+                }
+                _state.update {
+                    it.copy(loading = false, events = eventsD.await(), places = placesD.await(), general = generalD.await())
+                }
+            }
         } catch (e: Exception) {
             _state.update { it.copy(loading = false, error = e.message ?: "Could not load your schedule.") }
         }
@@ -103,13 +114,35 @@ class ScheduleViewModel @Inject constructor(
 
     fun loadPlan(eventId: String) = viewModelScope.launch {
         _state.update { it.copy(plan = null, planError = null, planLoading = true) }
+        val ev = _state.value.events.firstOrNull { it.id == eventId }
+        if (ev != null && ev.lat == null) {
+            // No place on the event: the backend would answer 422, so don't call it.
+            _state.update { it.copy(planLoading = false, planError = "Add a place to get a live leave time.") }
+            return@launch
+        }
         try {
             _state.update { it.copy(plan = repo.plan(eventId), planLoading = false) }
+        } catch (e: HttpException) {
+            _state.update {
+                it.copy(planLoading = false, planError = when (e.code()) {
+                    422 -> httpDetail(e) ?: "This event can't get a leave time yet."
+                    404 -> "The server doesn't know this event. Sync the calendar once."
+                    503 -> "Live traffic is unavailable right now, so there is no leave time to show."
+                    else -> "Could not get a leave time (${e.code()})."
+                })
+            }
         } catch (e: Exception) {
             // Never show a cached estimate as if it were live.
             _state.update { it.copy(planLoading = false, planError = "Live traffic is unavailable right now, so there is no leave time to show.") }
         }
     }
+
+    /** FastAPI puts the reason in a {"detail": "..."} body. */
+    private fun httpDetail(e: HttpException): String? = try {
+        Regex("\"detail\"\\s*:\\s*\"([^\"]+)\"")
+            .find(e.response()?.errorBody()?.string() ?: "")
+            ?.groupValues?.get(1)
+    } catch (_: Exception) { null }
 
     fun clearMessage() = _state.update { it.copy(message = null, error = null) }
 

@@ -22,6 +22,8 @@ data class PlacesState(
     val places: List<PlaceDto> = emptyList(),
     val results: List<GeocodeResultDto> = emptyList(),
     val searching: Boolean = false,
+    /** A search was submitted, so an empty result list can say "no matches". */
+    val searchAttempted: Boolean = false,
     val error: String? = null,
 )
 
@@ -42,12 +44,12 @@ class PlacesViewModel @Inject constructor(
 
     fun search(q: String) = viewModelScope.launch {
         if (q.trim().length < 3) return@launch
-        _s.update { it.copy(searching = true, results = emptyList(), error = null) }
+        _s.update { it.copy(searching = true, results = emptyList(), error = null, searchAttempted = true) }
         try { _s.update { it.copy(results = repo.search(q.trim()), searching = false) } }
         catch (e: Exception) { _s.update { it.copy(searching = false, error = "Search failed. Try again.") } }
     }
 
-    fun clearResults() = _s.update { it.copy(results = emptyList()) }
+    fun clearResults() = _s.update { it.copy(results = emptyList(), searchAttempted = false, error = null) }
 
     fun setHome(r: GeocodeResultDto, name: String) = viewModelScope.launch {
         try { _s.update { it.copy(profile = repo.setHome(name, r.displayName, r.lat, r.lng), results = emptyList()) }; RefreshWorker.runNow(ctx) }

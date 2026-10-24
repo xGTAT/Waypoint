@@ -65,7 +65,7 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
     )
 
     target?.let { t ->
-        SearchDialog(t, st.results, st.searching, onSearch = vm::search, onDismiss = { target = null; vm.clearResults() }) { r, name ->
+        SearchDialog(t, st.results, st.searching, st.searchAttempted, st.error, onSearch = vm::search, onDismiss = { target = null; vm.clearResults() }) { r, name ->
             if (t == Target.HOME) vm.setHome(r, name.ifBlank { "Home" }) else vm.addPlace(r, name.ifBlank { r.displayName.substringBefore(",") })
             target = null
         }
@@ -166,7 +166,7 @@ fun PlacesBody(
 
 @Composable
 internal fun SearchDialog(
-    t: Target, results: List<GeocodeResultDto>, searching: Boolean,
+    t: Target, results: List<GeocodeResultDto>, searching: Boolean, attempted: Boolean, error: String?,
     onSearch: (String) -> Unit, onDismiss: () -> Unit, onPick: (GeocodeResultDto, String) -> Unit,
 ) {
     var q by remember { mutableStateOf("") }
@@ -180,6 +180,9 @@ internal fun SearchDialog(
                 OutlinedTextField(q, { q = it }, label = { Text("Search address") }, singleLine = true,
                     trailingIcon = { TextButton(onClick = { onSearch(q) }) { Text("Search") } })
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                if (!searching && error == null && attempted && results.isEmpty())
+                    Text("No matches. Try a fuller address.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
                     items(results) { r ->
                         Text(r.displayName, Modifier.fillMaxWidth().clickable { onPick(r, name) }.padding(vertical = 10.dp),

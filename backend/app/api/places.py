@@ -3,16 +3,19 @@ app/api/places.py - profile (home + general buffer), saved places, geocode searc
 """
 
 import asyncio
+import urllib.parse
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.core.config import Settings, get_settings
 from app.core.database import get_service_client
 from app.core.security import CurrentUser
 from app.models.waypoint import (
     BufferIn, GeocodeResult, HomeIn, PlaceIn, PlaceOut, ProfileOut,
 )
+from app.services import usage
 
 router = APIRouter(tags=["Places"])
 
@@ -72,8 +75,56 @@ async def delete_place(place_id: UUID, user: CurrentUser):
 
 
 @router.get("/places/search", response_model=list[GeocodeResult])
-async def search_address(user: CurrentUser, q: str = Query(min_length=3, max_length=200)):
-    """Address search for the 'add place' / 'set home' screens (OpenStreetMap Nominatim)."""
+async def search_address(
+    user: CurrentUser,
+    q: str = Query(min_length=3, max_length=200),
+    settings: Settings = Depends(get_settings),
+):
+    """Address search for the 'add place' / 'set home' screens.
+
+    TomTom Search is the primary source (fast, no rate lock). OpenStreetMap
+    Nominatim is the fallback when TomTom is not configured, over budget or down.
+    """
+    results = await _tomtom_search(q, settings)
+    if results is not None:
+        return results
+    return await _nominatim_search(q)
+
+
+async def _tomtom_search(q: str, settings: Settings) -> list[GeocodeResult] | None:
+    """Fuzzy place search via TomTom. None means 'could not serve': caller falls back."""
+    if not settings.tomtom_api_key:
+        return None
+    try:
+        if not usage.reserve_call(get_service_client(), settings.tomtom_monthly_limit):
+            return None  # monthly budget used up: fall back to the free geocoder
+    except usage.BudgetUnavailable:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.get(
+                "https://api.tomtom.com/search/2/search/" + urllib.parse.quote(q) + ".json",
+                params={"key": settings.tomtom_api_key, "limit": 5, "typeahead": "true"},
+            )
+    except httpx.HTTPError:
+        return None
+    if resp.status_code != 200:
+        return None
+    try:
+        hits = resp.json().get("results", [])
+        return [
+            GeocodeResult(
+                display_name=h["address"]["freeformAddress"],
+                lat=float(h["position"]["lat"]), lng=float(h["position"]["lon"]),
+            )
+            for h in hits
+            if h.get("address", {}).get("freeformAddress") and h.get("position")
+        ]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+async def _nominatim_search(q: str) -> list[GeocodeResult]:
     async with _geocode_lock:  # Nominatim allows 1 request per second
         async with httpx.AsyncClient(timeout=15) as client:
             resp = await client.get(
@@ -84,7 +135,11 @@ async def search_address(user: CurrentUser, q: str = Query(min_length=3, max_len
         await asyncio.sleep(1.1)
     if resp.status_code != 200:
         raise HTTPException(502, "Address search is unavailable right now.")
+    try:
+        data = resp.json()
+    except ValueError:
+        raise HTTPException(502, "Address search is unavailable right now.")
     return [
         GeocodeResult(display_name=r["display_name"], lat=float(r["lat"]), lng=float(r["lon"]))
-        for r in resp.json()
+        for r in data
     ]
