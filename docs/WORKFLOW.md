@@ -18,6 +18,8 @@ Status: agreed with the owner on 2026-10-27. The runner script and templates are
 5. Finish all independent scenarios first. A scenario that depends on a failed step is marked blocked, never retried against an old APK.
 6. Back on the development side: fix the collected issues together, add a regression test for each, push, and repeat from step 3.
 
+Full-pass rule (owner instruction, applies to every cycle): test everything in the batch first, then debug. Every cycle is a full-app pass over all implemented features, not only the fixes just made. All findings are collected before any fixing starts. Only a blocker that stops the remaining tests interrupts a pass. Do not add scenarios or fixes one at a time. Navigate inside the running app; restart it only for a startup or recovery test. After a fix batch, check that synthetic test artifacts (stored entry, registry entry, notification, alarm) are gone.
+
 ## What the batch command does
 
 - Gate first: it stops before running anything unless HEAD matches `-ExpectCommit` and the working tree is clean (`-AllowDirty` overrides and the report says so). It changes nothing in the repo.

@@ -103,7 +103,7 @@ fun PlacesBody(
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
         ScreenHeader("Setup", "Places and alerts")
-        if (!st.loaded && st.error == null) com.waypoint.app.ui.screens.home.components.DelayedListSkeleton(3)
+        if (!st.loaded && st.error == null) com.waypoint.app.ui.screens.home.components.PlacesSkeleton()
         st.error?.let { Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error); if (!st.loaded) androidx.compose.material3.TextButton(onClick = onRetry) { Text("Retry") } } }
         if (st.loaded) SetupCard {
             SetupRow(Icons.Outlined.Home, st.profile.homeName ?: "Home", st.profile.homeAddress ?: (if (st.loaded) "Not set. Needed to estimate your trips." else if (st.error != null) "Could not load your places." else "Loading..."),

@@ -73,7 +73,7 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
             factory = {
                 mapView.getMapAsync { map ->
                     mapRef.value = map
-                    map.setStyle(Style.Builder().fromUri(if (dark) "https://tiles.openfreemap.org/styles/dark" else "https://tiles.openfreemap.org/styles/liberty"))
+                    map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { st -> if (dark) darkenMapStyle(st) }
                     map.uiSettings.isAttributionEnabled = false
                     map.uiSettings.isLogoEnabled = false
                     map.cameraPosition = CameraPosition.Builder()
@@ -89,7 +89,7 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
         Text(
             "OpenFreeMap  OpenMapTiles  OpenStreetMap contributors",
             Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 4.dp),
-            style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, color = Color(0xFF444444),
+            style = MaterialTheme.typography.labelSmall, fontSize = 9.sp, color = if (dark) Color(0xFFB0B0B0) else Color(0xFF444444),
         )
     }
 }
@@ -102,7 +102,7 @@ fun ErrorWithMap(content: @Composable () -> Unit) {
         androidx.compose.material3.Surface(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = (if (androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF1C1A26) else androidx.compose.ui.graphics.Color(0xFFFAF6F0)),
+            color = (if (androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF0D0D0D) else androidx.compose.ui.graphics.Color(0xFFFAF6F0)),
         ) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() } }
     }
 }

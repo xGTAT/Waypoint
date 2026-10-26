@@ -122,7 +122,7 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
             }
         }
                 Spacer(Modifier.height(sheetTop.value.dp))
-    androidx.compose.material3.Surface(Modifier.fillMaxWidth().heightIn(min = (boxHpx / dens).dp - sheetTop.value.dp), color = if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.ui.graphics.Color(0xFF1C1A26) else androidx.compose.ui.graphics.Color(0xFFFAF6F0), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth().heightIn(min = (boxHpx / dens).dp - sheetTop.value.dp), color = if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.ui.graphics.Color(0xFF0D0D0D) else androidx.compose.ui.graphics.Color(0xFFFAF6F0), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
     Column {
                     androidx.compose.foundation.layout.Box(
                         Modifier.fillMaxWidth().height(48.dp)

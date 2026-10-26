@@ -295,4 +295,4 @@ private fun AddCategoryDialog(
 }
 
 @androidx.compose.runtime.Composable
-internal fun CategoriesLoading() = com.waypoint.app.ui.screens.home.components.DelayedListSkeleton(3)
+internal fun CategoriesLoading() = com.waypoint.app.ui.screens.home.components.CategoriesSkeleton()
