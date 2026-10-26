@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.waypoint.app.BuildConfig
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -71,6 +72,18 @@ fun rememberUserFix(): State<UserFix?> {
         }
     }
     DisposableEffect(ctx) {
+        // DEBUG BUILDS ONLY (BuildConfig.DEBUG is a compile-time false in release): a synthetic fix for renderer tests.
+        // Set via run-as into the wp_debug_fixture prefs ("fix" = "lat,lng,accuracyM,delayMs"). Never stored as last-seen, never touches OS location.
+        if (BuildConfig.DEBUG) {
+            val raw = ctx.getSharedPreferences("wp_debug_fixture", Context.MODE_PRIVATE).getString("fix", null)
+            val parts = raw?.split(",")?.map { it.trim().toDoubleOrNull() }
+            if (parts != null && parts.size == 4 && parts.all { it != null }) {
+                val h = android.os.Handler(Looper.getMainLooper())
+                val run = Runnable { state.value = UserFix(parts[0]!!, parts[1]!!, true, parts[2]!!.toFloat()) }
+                h.postDelayed(run, parts[3]!!.toLong())
+                return@DisposableEffect onDispose { h.removeCallbacks(run) }
+            }
+        }
         val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val granted = fine || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!granted) { state.value = stored(ctx); return@DisposableEffect onDispose {} }
