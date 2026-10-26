@@ -11,24 +11,24 @@ import org.maplibre.android.style.layers.SymbolLayer
 
 /** Colour for one layer id in the dark map. Pure so the mapping can be unit tested. Keeps terrain hues (water blue, parks green), black base. */
 internal fun darkFillColor(id: String): String = when {
-    id == "water" -> "#0B2A44"
-    id == "building" -> "#1C1C1C"
+    id == "water" -> "#14456F"
+    id == "building" -> "#2A2A2A"
     id == "park" || id.startsWith("landcover_wood") || id.startsWith("landcover_grass") ||
-        id.startsWith("landcover_wetland") || id == "landuse_pitch" || id == "landuse_cemetery" -> "#0F2B18"
+        id.startsWith("landcover_wetland") || id == "landuse_pitch" || id == "landuse_cemetery" -> "#1B4D28"
     id == "landcover_sand" -> "#2A2414"
-    id == "landuse_residential" -> "#0A0A0A"
+    id == "landuse_residential" -> "#0D0D0D"
     else -> "#101010"
 }
 
 internal fun darkLineColor(id: String): String = when {
-    id.startsWith("waterway") -> "#14507F"
+    id.startsWith("waterway") -> "#1F6AA8"
     id.contains("casing") -> "#000000"
     id.contains("motorway") || id.contains("trunk_primary") -> "#B8863B"
     id.contains("secondary_tertiary") -> "#7A6A4A"
     id.contains("rail") -> "#444444"
     id.startsWith("boundary") -> "#555555"
-    id.startsWith("park_outline") -> "#1E4A2A"
-    else -> "#3D3D3D"
+    id.startsWith("park_outline") -> "#2A6A3A"
+    else -> "#4A4A4A"
 }
 
 /** Restyles the Liberty map for dark mode: black base, same terrain colours darkened, light labels with a dark halo. */

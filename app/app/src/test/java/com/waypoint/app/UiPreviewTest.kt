@@ -144,6 +144,8 @@ class UiPreviewTest {
     @Test fun settings_loading_light() = shot("23_settings_loading.png", false, freezeClock = true, advanceMs = 500) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 120.dp)) { com.waypoint.app.ui.screens.settings.CategoriesLoading() } }
     @Test fun home_skeleton_light() = shot("24_home_skeleton.png", false, freezeClock = true, advanceMs = 500) { com.waypoint.app.ui.screens.home.components.HomeSkeleton() }
     @Test fun home_skeleton_dark() = shot("24_home_skeleton.png", true, freezeClock = true, advanceMs = 500) { com.waypoint.app.ui.screens.home.components.HomeSkeleton() }
+    @Test fun home_skeleton_shell_light() = shot("25_home_skeleton_shell.png", false, freezeClock = true, advanceMs = 500) { shell("home") { com.waypoint.app.ui.screens.home.components.HomeSkeleton() } }
+    @Test fun home_skeleton_shell_dark() = shot("25_home_skeleton_shell.png", true, freezeClock = true, advanceMs = 500) { shell("home") { com.waypoint.app.ui.screens.home.components.HomeSkeleton() } }
     @Test fun settings_loading_dark() = shot("23_settings_loading.png", true, freezeClock = true, advanceMs = 500) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 120.dp)) { com.waypoint.app.ui.screens.settings.CategoriesLoading() } }
 
     @Test fun today_light() = shot("1_today.png", false) { shell("home") { today() } }

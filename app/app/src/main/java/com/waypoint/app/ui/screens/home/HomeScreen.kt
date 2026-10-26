@@ -89,7 +89,7 @@ fun TodayContent(
 ) {
     val mapEv = events.firstOrNull { it.lat != null && it.lng != null }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-val sheetStart = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 480f).coerceIn(260f, 560f)
+val sheetStart = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetStart(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     val scrollSt = androidx.compose.foundation.rememberScrollState()
 val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(sheetStart) }
     com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = (leave as? LeavePlanState.Live)?.plan?.usual?.polyline.orEmpty(), alt = (leave as? LeavePlanState.Live)?.plan?.alternative?.polyline.orEmpty())
@@ -122,10 +122,10 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
             }
         }
                 Spacer(Modifier.height(sheetTop.value.dp))
-    androidx.compose.material3.Surface(Modifier.fillMaxWidth().heightIn(min = (boxHpx / dens).dp - sheetTop.value.dp), color = if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.ui.graphics.Color(0xFF0D0D0D) else androidx.compose.ui.graphics.Color(0xFFFAF6F0), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth().heightIn(min = (boxHpx / dens).dp - sheetTop.value.dp), color = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetColor(androidx.compose.foundation.isSystemInDarkTheme()), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp, topEnd = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp)) {
     Column {
                     androidx.compose.foundation.layout.Box(
-                        Modifier.fillMaxWidth().height(48.dp)
+                        Modifier.fillMaxWidth().height(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_ROW_DP.dp)
                             .draggable(
                                 orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
                                 state = androidx.compose.foundation.gestures.rememberDraggableState { d ->
@@ -144,7 +144,7 @@ androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the map") 
                         contentAlignment = androidx.compose.ui.Alignment.Center
                     ) {
                         androidx.compose.foundation.layout.Box(
-                            Modifier.width(40.dp).height(4.dp).background(
+                            Modifier.width(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_WIDTH_DP.dp).height(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_HEIGHT_DP.dp).background(
                                 androidx.compose.ui.graphics.Color(0x332A2640),
                                 androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
                     }

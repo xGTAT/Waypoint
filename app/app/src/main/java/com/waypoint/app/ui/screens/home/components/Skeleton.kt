@@ -54,25 +54,34 @@ fun SkeletonBar(width: Float, height: Dp, modifier: Modifier = Modifier) {
 /** Today first-load layout, same structure as the loaded screen: map area on top, rounded sheet below with date, title, two header buttons and the first card. */
 @Composable
 fun HomeSkeleton() {
+    val sheetStart = HomeLayout.sheetStart(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-        SkeletonBlock(Modifier.fillMaxWidth().weight(0.53f), corner = 0.dp, alphaScale = 0.6f)
+        SkeletonBlock(Modifier.fillMaxWidth().height(sheetStart.dp), corner = 0.dp, alphaScale = 0.6f)
         androidx.compose.material3.Surface(
-            Modifier.fillMaxWidth().weight(0.47f),
-            color = androidx.compose.material3.MaterialTheme.colorScheme.background,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            Modifier.fillMaxWidth().weight(1f),
+            color = HomeLayout.sheetColor(androidx.compose.foundation.isSystemInDarkTheme()),
+            shape = RoundedCornerShape(topStart = HomeLayout.SHEET_CORNER_DP.dp, topEnd = HomeLayout.SHEET_CORNER_DP.dp),
         ) {
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 20.dp)) {
-                SkeletonBar(0.3f, 12.dp)
-                androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    SkeletonBar(0.3f, 28.dp)
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                    SkeletonBlock(Modifier.size(32.dp), corner = 16.dp)
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
-                    SkeletonBlock(Modifier.size(32.dp), corner = 16.dp)
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(HomeLayout.HANDLE_ROW_DP.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.width(HomeLayout.HANDLE_WIDTH_DP.dp).height(HomeLayout.HANDLE_HEIGHT_DP.dp)
+                            .background(androidx.compose.ui.graphics.Color(0x332A2640), RoundedCornerShape(2.dp)),
+                    )
                 }
-                androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
-                SkeletonBlock(Modifier.fillMaxWidth().height(174.dp), corner = 20.dp)
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    SkeletonBar(0.3f, 12.dp)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        SkeletonBar(0.3f, 28.dp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        SkeletonBlock(Modifier.size(32.dp), corner = 16.dp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                        SkeletonBlock(Modifier.size(32.dp), corner = 16.dp)
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth().height(174.dp), corner = 20.dp)
+                }
             }
         }
     }
@@ -139,16 +148,17 @@ fun PlacesSkeleton() {
                 }
             }
             PlacesSkeletonCard { repeat(3) { PlacesSkeletonRow() } }
+            PlacesSkeletonCard { PlacesSkeletonRow() }
         }
     }
 }
 
 /** Settings categories loading layout: outlined cards with name, buffer line, delete button and slider. */
 @Composable
-fun CategoriesSkeleton(cards: Int = 2) {
+fun CategoriesSkeleton(knownCount: Int = 0) {
     if (rememberAfterDelay()) {
-        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(cards) {
+        if (knownCount <= 0) SkeletonBar(0.6f, 20.dp) else androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(knownCount) {
                 androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth(), shape = androidx.compose.material3.MaterialTheme.shapes.large) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
                         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
