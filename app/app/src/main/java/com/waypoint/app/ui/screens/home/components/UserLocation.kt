@@ -28,6 +28,14 @@ import org.maplibre.geojson.Point
 /** Where the user is on the map. live = a current reading with the location permission on. Not live = the last place we saw them, kept on this device only. */
 data class UserFix(val lat: Double, val lng: Double, val live: Boolean)
 
+/** A reading counts as current only when it is recent and reasonably precise. */
+private const val MAX_AGE_MS = 120_000L
+private const val MAX_ACCURACY_M = 3000f
+private fun isCurrent(l: Location): Boolean {
+    val age = (android.os.SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000L
+    return age in 0..MAX_AGE_MS && (!l.hasAccuracy() || l.accuracy <= MAX_ACCURACY_M)
+}
+
 private const val PREFS = "wp_map_last_seen"
 
 private fun stored(ctx: Context): UserFix? {
@@ -51,7 +59,7 @@ fun rememberUserFix(): State<UserFix?> {
         if (!granted) { state.value = stored(ctx); return@DisposableEffect onDispose {} }
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val providers = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-        fun push(l: Location) { val f = UserFix(l.latitude, l.longitude, true); state.value = f; store(ctx, f) }
+        fun push(l: Location) { val f = UserFix(l.latitude, l.longitude, isCurrent(l)); state.value = f; if (f.live) store(ctx, f) }
         providers.mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }.maxByOrNull { it.time }?.let(::push)
         val listener = LocationListener { push(it) }
         providers.forEach { p -> runCatching { if (lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, 15_000L, 25f, listener, Looper.getMainLooper()) } }

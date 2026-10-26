@@ -131,24 +131,29 @@ private fun PlacesSkeletonCard(content: @Composable () -> Unit) {
     ) { androidx.compose.foundation.layout.Column { content() } }
 }
 
-/** Places loading layout: the three cards of the loaded screen (places list, arrive-early slider, alert settings). */
+/** Places list card while loading: Home row and the Add row are always there, so only two rows are shown. Same card, tile and spacing as the loaded card. */
 @Composable
-fun PlacesSkeleton() {
-    if (rememberAfterDelay()) {
-        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            PlacesSkeletonCard { repeat(3) { PlacesSkeletonRow() } }
-            PlacesSkeletonCard {
-                androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        SkeletonBar(0.3f, 14.dp)
-                        SkeletonBar(0.15f, 14.dp)
-                    }
-                    SkeletonBar(1f, 8.dp)
-                    SkeletonBar(0.5f, 12.dp)
+fun PlacesListSkeleton() {
+    val show = rememberAfterDelay()
+    androidx.compose.foundation.layout.Box(Modifier.alpha(if (show) 1f else 0f)) {
+        PlacesSkeletonCard { repeat(2) { PlacesSkeletonRow() } }
+    }
+}
+
+/** Arrive-early card while loading: title and value line, slider track, hint. Persistent cards below stay at their loaded positions. */
+@Composable
+fun ArriveEarlySkeleton() {
+    val show = rememberAfterDelay()
+    androidx.compose.foundation.layout.Box(Modifier.alpha(if (show) 1f else 0f)) {
+        PlacesSkeletonCard {
+            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SkeletonBar(0.3f, 14.dp)
+                    SkeletonBar(0.15f, 14.dp)
                 }
+                SkeletonBar(1f, 8.dp)
+                SkeletonBar(0.5f, 12.dp)
             }
-            PlacesSkeletonCard { repeat(3) { PlacesSkeletonRow() } }
-            PlacesSkeletonCard { PlacesSkeletonRow() }
         }
     }
 }

@@ -107,7 +107,7 @@ fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Lucide.LuMapPin, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(6.dp))
-                    Text((ev.locationName ?: "Location set") + (ev.bufferOverrideMinutes?.let { " Â· $it min early" } ?: ""),
+                    Text((ev.locationName ?: "Location set") + (ev.bufferOverrideMinutes?.let { " \u00B7 $it min early" } ?: ""),
                         style = WpType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else WhereChip()
