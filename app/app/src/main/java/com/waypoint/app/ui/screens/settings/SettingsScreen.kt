@@ -55,6 +55,12 @@ fun SettingsScreen(
 ) {
     val realState by viewModel.uiState.collectAsState()
     val uiState = debugSettingsState(realState)
+    // Remember how many categories the user had, so the next load can reserve the same room. Synthetic debug state is never stored.
+    val hintPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("wp_ui_hints", android.content.Context.MODE_PRIVATE)
+    val lastCategoryCount = remember { hintPrefs.getInt("categories_count", -1) }
+    androidx.compose.runtime.LaunchedEffect(realState.isLoading, realState.categories.size, realState.errorMessage, realState.loadFailed) {
+        if (uiState === realState && !realState.isLoading && realState.errorMessage == null && !realState.loadFailed) hintPrefs.edit().putInt("categories_count", realState.categories.size).apply()
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAddDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var submitted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -105,7 +111,7 @@ fun SettingsScreen(
 
             if (!showAddDialog) { uiState.errorMessage?.let { msg -> item { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } } }
             if (!showAddDialog && uiState.loadFailed) { item { TextButton(onClick = { viewModel.loadCategories() }) { Text("Retry") } } }
-            if (uiState.isLoading && uiState.errorMessage == null && uiState.categories.isEmpty()) { item { CategoriesLoading() } }
+            if (uiState.isLoading && uiState.errorMessage == null && uiState.categories.isEmpty()) { item { com.waypoint.app.ui.screens.home.components.CategoriesSkeleton(lastCategoryCount) } }
 
 if (!uiState.isLoading && uiState.errorMessage == null && uiState.categories.isEmpty()) { item { Text("No categories yet. Tap + to add one.", style = MaterialTheme.typography.bodyMedium) } }
 

@@ -172,9 +172,10 @@ fun ArriveEarlySkeleton() {
 
 /** Settings categories loading layout: outlined cards with name, buffer line, delete button and slider. */
 @Composable
-fun CategoriesSkeleton(knownCount: Int = 0) {
+fun CategoriesSkeleton(knownCount: Int = -1) {
     if (rememberAfterDelay()) {
-        if (knownCount <= 0) SkeletonBar(0.6f, 20.dp) else androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // knownCount < 0: unknown, one honest low-height bar. 0: nothing (the empty text follows). N > 0: N cards with the real row geometry.
+        if (knownCount < 0) SkeletonBar(0.6f, 20.dp) else if (knownCount > 0) androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(knownCount) {
                 androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth(), shape = androidx.compose.material3.MaterialTheme.shapes.large) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
