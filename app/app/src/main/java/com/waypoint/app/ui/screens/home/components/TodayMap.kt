@@ -52,13 +52,15 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
         m?.getStyle { st -> drawMePin(ctx, st, fix, dark) }
     }
     val cameraDone = remember { androidx.compose.runtime.mutableStateOf(false) }
+    val cameraLive = remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(fix, mapRef.value) {
         val m = mapRef.value ?: return@LaunchedEffect
-        if (lat == null && fix != null && !cameraDone.value) {
+        if (lat == null && fix != null && (!cameraDone.value || (fix.live && !cameraLive.value))) {
             cameraDone.value = true
+            if (fix.live) cameraLive.value = true
             val dn = ctx.resources.displayMetrics.density
             m.setPadding(0, 0, 0, (sheetTopDp.coerceAtLeast(0f) * dn).toInt())
-            m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lng), if (fix.live) 15.0 else 12.5))
+            m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lng), fixZoom(fix)))
         }
     }
     val mapView = remember { MapLibre.getInstance(ctx); MapView(ctx) }
@@ -95,7 +97,7 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
                     map.uiSettings.isLogoEnabled = false
                     map.cameraPosition = CameraPosition.Builder()
                         .target(LatLng(lat ?: fix?.lat ?: 18.5204, lng ?: fix?.lng ?: 73.8567))
-                        .zoom(if (lat != null) 14.0 else if (fix != null) (if (fix.live) 15.0 else 12.5) else 11.5).build()
+                        .zoom(if (lat != null) 14.0 else if (fix != null) fixZoom(fix) else 11.5).build()
                 }
                 mapView as View
             },
@@ -122,4 +124,12 @@ fun ErrorWithMap(content: @Composable () -> Unit) {
             color = (if (androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF0D0D0D) else androidx.compose.ui.graphics.Color(0xFFFAF6F0)),
         ) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() } }
     }
+}
+
+
+/** Street level only for a precise live fix; an approximate or last-seen place is shown wider. */
+private fun fixZoom(f: UserFix): Double = when {
+    f.precise -> 15.0
+    f.live -> 13.0
+    else -> 12.5
 }

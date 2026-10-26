@@ -69,18 +69,30 @@ fun HomeSkeleton() {
                             .background(androidx.compose.ui.graphics.Color(0x332A2640), RoundedCornerShape(2.dp)),
                     )
                 }
-                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    SkeletonBar(0.3f, 12.dp)
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                // Same paddings as ScreenHeader, the banner card, SectionHeader and event rows on the loaded screen.
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.Top,
+                ) {
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                        SkeletonBar(0.3f, 12.dp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
                         SkeletonBar(0.3f, 28.dp)
-                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                        SkeletonBlock(Modifier.size(32.dp), corner = 16.dp)
-                        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
-                        SkeletonBlock(Modifier.size(32.dp), corner = 16.dp)
                     }
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
-                    SkeletonBlock(Modifier.fillMaxWidth().height(174.dp), corner = 20.dp)
+                    androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { SkeletonBlock(Modifier.size(24.dp), corner = 12.dp) }
+                    androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { SkeletonBlock(Modifier.size(24.dp), corner = 12.dp) }
+                }
+                SkeletonBlock(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(112.dp), corner = 12.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(20.dp))
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    SkeletonBar(0.25f, 16.dp)
+                }
+                repeat(2) {
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        SkeletonBlock(Modifier.width(44.dp).height(16.dp), corner = 6.dp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                        SkeletonBar(0.5f, 16.dp)
+                    }
                 }
             }
         }
