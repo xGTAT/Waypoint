@@ -1,5 +1,6 @@
 package com.waypoint.app
 
+import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
@@ -10,6 +11,7 @@ import com.waypoint.app.alerts.StoredAlert
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,5 +46,13 @@ class DebugAlertTriggerTest {
     @Test @Config(application = Application::class, sdk = [32]) fun clear_when_nothing_scheduled_is_harmless() {
         DebugAlertTrigger().onReceive(app, Intent(DebugAlertTrigger.ACTION_CLEAR))
         assertNull(LeaveAlertStore.get(app, DebugAlertTrigger.TEST_ID))
+    }
+
+    @Test @Config(application = Application::class, sdk = [32]) fun clear_cancels_the_scheduled_alarm() {
+        val am = shadowOf(app.getSystemService(AlarmManager::class.java))
+        DebugAlertTrigger().onReceive(app, Intent("com.waypoint.app.DEBUG_SCHEDULE_TEST").putExtra("secs", 300))
+        assertTrue("alarm was scheduled", am.scheduledAlarms.isNotEmpty())
+        DebugAlertTrigger().onReceive(app, Intent(DebugAlertTrigger.ACTION_CLEAR))
+        assertEquals(0, am.scheduledAlarms.size)
     }
 }
