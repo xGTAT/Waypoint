@@ -1,11 +1,17 @@
 package com.waypoint.app.ui.screens.home
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Car as LuCar
+import com.composables.icons.lucide.ChevronRight as LuChevronRight
+import com.composables.icons.lucide.ChevronUp as LuChevronUp
+import com.composables.icons.lucide.Clock as LuClock
+import com.composables.icons.lucide.ExternalLink as LuExternalLink
+
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import androidx.compose.animation.animateContentSize
@@ -14,11 +20,6 @@ import com.waypoint.app.ui.design.HeroArc
 import com.waypoint.app.ui.design.enterRise
 import com.waypoint.app.ui.design.WpType
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material.icons.outlined.OpenInNew
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -106,13 +106,13 @@ ExactAlarmNote(MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(18.dp), tint = ink)
+                            Icon(Lucide.LuCar, null, Modifier.size(18.dp), tint = ink)
                             Spacer(Modifier.width(8.dp))
                             Text("${p.usual.travelMinutes} min, " + if (stale) "as of ${checked.format(timeFmt)}" else if (p.usual.trafficDelayMinutes >= 3) "+${p.usual.trafficDelayMinutes} min traffic" else "light traffic",
                                 style = WpType.rowSub.copy(fontFeatureSettings = "tnum"), color = ink)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = ink)
+                            Icon(Lucide.LuClock, null, Modifier.size(18.dp), tint = ink)
                             Spacer(Modifier.width(8.dp))
                             Text("${p.bufferMinutes} min early", style = WpType.rowSub.copy(fontFeatureSettings = "tnum"), color = ink)
                         }
@@ -131,7 +131,7 @@ ExactAlarmNote(MaterialTheme.colorScheme.onSurfaceVariant)
                                 else "Details and traffic check",
                                 Modifier.weight(1f), style = WpType.rowSub, maxLines = 2,
                             )
-                            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ChevronRight, null)
+                            Icon(if (open) Lucide.LuChevronUp else Lucide.LuChevronRight, null)
                         }
                     }
                     p.usual.mapsUrl?.let { url ->
@@ -140,7 +140,7 @@ ExactAlarmNote(MaterialTheme.colorScheme.onSurfaceVariant)
                             onClick = { openMaps(url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC94A1B), contentColor = Color.White),
                         ) {
-                            Icon(Icons.Outlined.OpenInNew, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                            Icon(Lucide.LuExternalLink, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                             Text("Open in Google Maps", style = WpType.rowTitle.copy(fontSize = 16.sp))
                         }
                     }

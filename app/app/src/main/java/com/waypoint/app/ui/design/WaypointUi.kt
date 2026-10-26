@@ -1,5 +1,16 @@
 package com.waypoint.app.ui.design
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.CalendarDays as LuCalendarDays
+import com.composables.icons.lucide.Car as LuCar
+import com.composables.icons.lucide.Check as LuCheck
+import com.composables.icons.lucide.ChevronDown as LuChevronDown
+import com.composables.icons.lucide.ChevronRight as LuChevronRight
+import com.composables.icons.lucide.Clock as LuClock
+import com.composables.icons.lucide.MapPin as LuMapPin
+import com.composables.icons.lucide.Minus as LuMinus
+import com.composables.icons.lucide.Plus as LuPlus
+
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.verticalScroll
@@ -11,16 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -104,7 +105,7 @@ fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0) {
             Spacer(Modifier.height(6.dp))
             if (ev.lat != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Lucide.LuMapPin, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(6.dp))
                     Text((ev.locationName ?: "Location set") + (ev.bufferOverrideMinutes?.let { " Â· $it min early" } ?: ""),
                         style = WpType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -118,7 +119,7 @@ fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0) {
 fun WhereChip() {
     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.primary) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Place, null, Modifier.size(16.dp))
+            Icon(Lucide.LuMapPin, null, Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text("Where is this?", style = WpType.rowSub.copy(fontWeight = FontWeight.Medium))
         }
@@ -186,7 +187,7 @@ fun SetupRow(
 }
 
 @Composable
-fun Chevron() = Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurface)
+fun Chevron() = Icon(Lucide.LuChevronRight, null, tint = MaterialTheme.colorScheme.onSurface)
 
 /** Pill switch as drawn in the mockups: accent track with a dark knob when on. */
 @Composable
@@ -232,13 +233,13 @@ fun EventSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        SheetRow(Icons.Outlined.Place, "Choose a place", chosenName ?: "Pick one you saved, or search", onClick = { pickOpen = !pickOpen }) { Chevron() }
+        SheetRow(Lucide.LuMapPin, "Choose a place", chosenName ?: "Pick one you saved, or search", onClick = { pickOpen = !pickOpen }) { Chevron() }
         androidx.compose.animation.AnimatedVisibility(pickOpen, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
             Column(Modifier.padding(start = 58.dp, bottom = 6.dp)) {
                 places.forEach { p ->
                     Row(Modifier.fillMaxWidth().clickable { chosen = p.id; pickOpen = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(p.name, Modifier.weight(1f), style = WpType.rowSub.copy(fontWeight = if (chosen == p.id) FontWeight.SemiBold else FontWeight.Normal))
-                        if (chosen == p.id) Icon(Icons.Outlined.Check, "Selected", tint = MaterialTheme.colorScheme.primary)
+                        if (chosen == p.id) Icon(Lucide.LuCheck, "Selected", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
                 Text("Add a place", Modifier.clickable(onClick = onAddPlace).padding(vertical = 10.dp), style = WpType.rowSub.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
@@ -247,15 +248,15 @@ fun EventSheetContent(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         if (title.isNotBlank()) {
-            SheetRow(Icons.Outlined.CalendarMonth, "Same for every \"$title\"", "Applies to all days") { WpSwitch(applyAll) { applyAll = it } }
+            SheetRow(Lucide.LuCalendarDays, "Same for every \"$title\"", "Applies to all days") { WpSwitch(applyAll) { applyAll = it } }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        SheetRow(Icons.Outlined.Schedule, "Arrive early", "General is $general min") {
+        SheetRow(Lucide.LuClock, "Arrive early", "General is $general min") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundStep(Icons.Outlined.Remove, "Less") { buffer = (buffer - 5).coerceAtLeast(0) }
+                RoundStep(Lucide.LuMinus, "Less") { buffer = (buffer - 5).coerceAtLeast(0) }
                 Text("$buffer", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.Center, style = WpType.section.copy(fontSize = 22.sp))
-                RoundStep(Icons.Outlined.Add, "More") { buffer = (buffer + 5).coerceAtMost(60) }
+                RoundStep(Lucide.LuPlus, "More") { buffer = (buffer + 5).coerceAtMost(60) }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -267,8 +268,8 @@ fun EventSheetContent(
             ev.lat != null -> "Not checked yet"
             else -> "Shown once a place is set"
         }
-        SheetRow(Icons.Outlined.DirectionsCar, "Route and traffic", routeSub, onClick = { routeOpen = !routeOpen }) {
-            Icon(Icons.Outlined.ExpandMore, null)
+        SheetRow(Lucide.LuCar, "Route and traffic", routeSub, onClick = { routeOpen = !routeOpen }) {
+            Icon(Lucide.LuChevronDown, null)
         }
         if (ev.lat != null) Text(if (plan == null) "Check live traffic" else "Check again", Modifier.clickable(enabled = !planLoading, onClick = { routeOpen = true; onCheckTraffic() }).padding(start = 58.dp, top = 2.dp, bottom = 10.dp), style = WpType.rowSub.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
         androidx.compose.animation.AnimatedVisibility(routeOpen && plan != null, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {

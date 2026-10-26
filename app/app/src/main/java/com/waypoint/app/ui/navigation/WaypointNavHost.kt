@@ -1,13 +1,14 @@
 package com.waypoint.app.ui.navigation
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Calendar as LuCalendar
+import com.composables.icons.lucide.CalendarDays as LuCalendarDays
+import com.composables.icons.lucide.MapPin as LuMapPin
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -137,9 +138,9 @@ fun WaypointNavHost(
 }
 
 internal val bottomTabs = listOf(
-    Triple(Screen.Home.route, "Today", Icons.Outlined.Today),
-    Triple(Screen.Schedule.route, "Week", Icons.Outlined.CalendarMonth),
-    Triple(Screen.Places.route, "Places", Icons.Outlined.Place),
+    Triple(Screen.Home.route, "Today", Lucide.LuCalendar),
+    Triple(Screen.Schedule.route, "Week", Lucide.LuCalendarDays),
+    Triple(Screen.Places.route, "Places", Lucide.LuMapPin),
 )
 
 @Composable

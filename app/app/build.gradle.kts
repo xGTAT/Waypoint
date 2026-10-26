@@ -88,6 +88,7 @@ android {
 
 dependencies {
     implementation("org.maplibre.gl:android-sdk:11.5.2")
+    implementation("com.composables:icons-lucide-android:1.1.0")
     // Core Android
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

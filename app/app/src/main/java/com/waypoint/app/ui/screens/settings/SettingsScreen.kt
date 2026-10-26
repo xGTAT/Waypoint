@@ -1,5 +1,11 @@
 package com.waypoint.app.ui.screens.settings
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ArrowLeft as LuArrowLeft
+import com.composables.icons.lucide.LogOut as LuLogOut
+import com.composables.icons.lucide.Plus as LuPlus
+import com.composables.icons.lucide.Trash2 as LuTrash2
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,11 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -70,7 +71,7 @@ fun SettingsScreen(
                 title = { Text("Settings") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Lucide.LuArrowLeft, "Back")
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -96,7 +97,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Outlined.Add, "Add Category")
+                        Icon(Lucide.LuPlus, "Add Category")
                     }
                 }
             }
@@ -136,7 +137,7 @@ if (!uiState.isLoading && uiState.errorMessage == null && uiState.categories.isE
                     onClick = { viewModel.signOut() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Outlined.Logout, contentDescription = null)
+                    Icon(Lucide.LuLogOut, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Sign Out")
                 }
@@ -223,7 +224,7 @@ private fun CategoryItem(
                 if (!category.isDefault) {
                     IconButton(onClick = onDelete) {
                         Icon(
-                            Icons.Outlined.Delete,
+                            Lucide.LuTrash2,
                             contentDescription = "Delete",
                             tint = MaterialTheme.colorScheme.error,
                         )

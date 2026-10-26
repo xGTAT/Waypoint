@@ -1,5 +1,8 @@
 package com.waypoint.app.ui.screens.home.components
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Footprints as LuFootprints
+
 import androidx.compose.ui.platform.LocalContext
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -19,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -97,7 +98,7 @@ fun DepartureCountdown(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.DirectionsWalk,
+                imageVector = Lucide.LuFootprints,
                 contentDescription = "Departure",
                 modifier = Modifier.size(36.dp),
                 tint = Color.White,

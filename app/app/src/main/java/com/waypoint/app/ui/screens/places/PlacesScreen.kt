@@ -1,5 +1,18 @@
 package com.waypoint.app.ui.screens.places
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Bell as LuBell
+import com.composables.icons.lucide.Check as LuCheck
+import com.composables.icons.lucide.Clock as LuClock
+import com.composables.icons.lucide.House as LuHouse
+import com.composables.icons.lucide.LocateFixed as LuLocateFixed
+import com.composables.icons.lucide.MapPin as LuMapPin
+import com.composables.icons.lucide.Plus as LuPlus
+import com.composables.icons.lucide.Server as LuServer
+import com.composables.icons.lucide.Tag as LuTag
+import com.composables.icons.lucide.Trash2 as LuTrash2
+import com.composables.icons.lucide.TriangleAlert as LuTriangleAlert
+
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -15,15 +28,11 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.outlined.*
 import com.waypoint.app.ui.design.*
 import androidx.compose.foundation.background
 import androidx.compose.runtime.*
@@ -82,7 +91,7 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
 private fun ServerCard() {
     var showServer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     SetupCard(Modifier.padding(0.dp)) {
-        SetupRow(Icons.Outlined.Dns, "Server", "Waypoint backend on your computer", divider = false, onClick = { showServer = true }) { Chevron() }
+        SetupRow(Lucide.LuServer, "Server", "Waypoint backend on your computer", divider = false, onClick = { showServer = true }) { Chevron() }
     }
     if (showServer) com.waypoint.app.ui.screens.common.ServerAddressDialog(onDismiss = { showServer = false })
 }
@@ -106,15 +115,15 @@ fun PlacesBody(
         if (!st.loaded && st.error == null) com.waypoint.app.ui.screens.home.components.PlacesSkeleton()
         st.error?.let { Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error); if (!st.loaded) androidx.compose.material3.TextButton(onClick = onRetry) { Text("Retry") } } }
         if (st.loaded) SetupCard {
-            SetupRow(Icons.Outlined.Home, st.profile.homeName ?: "Home", st.profile.homeAddress ?: (if (st.loaded) "Not set. Needed to estimate your trips." else if (st.error != null) "Could not load your places." else "Loading..."),
+            SetupRow(Lucide.LuHouse, st.profile.homeName ?: "Home", st.profile.homeAddress ?: (if (st.loaded) "Not set. Needed to estimate your trips." else if (st.error != null) "Could not load your places." else "Loading..."),
                 onClick = onChangeHome) { Chevron() }
             st.places.forEach { p ->
-                SetupRow(Icons.Outlined.Place, p.name, p.address ?: "${p.lat}, ${p.lng}", onClick = { onDelete(p.id) }) {
-                    Icon(Icons.Outlined.Delete, "Delete ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                SetupRow(Lucide.LuMapPin, p.name, p.address ?: "${p.lat}, ${p.lng}", onClick = { onDelete(p.id) }) {
+                    Icon(Lucide.LuTrash2, "Delete ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(Modifier.fillMaxWidth().clickable(onClick = onAddPlace).padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconTile(Icons.Outlined.Add)
+                IconTile(Lucide.LuPlus)
                 Spacer(Modifier.width(14.dp))
                 Text("Add a place", style = WpType.rowTitle, color = MaterialTheme.colorScheme.primary)
             }
@@ -140,23 +149,23 @@ fun PlacesBody(
         }
         Spacer(Modifier.height(14.dp))
         SetupCard {
-            SetupRow(Icons.Outlined.Notifications, "Notifications", if (notifOk) "On" else "Off, so you will not be told when to leave",
+            SetupRow(Lucide.LuBell, "Notifications", if (notifOk) "On" else "Off, so you will not be told when to leave",
                 onClick = if (notifOk) null else onAskNotif) {
-                if (notifOk) Icon(Icons.Outlined.Check, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
-                else Icon(Icons.Outlined.WarningAmber, "Off", tint = MaterialTheme.colorScheme.primary)
+                if (notifOk) Icon(Lucide.LuCheck, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
+                else Icon(Lucide.LuTriangleAlert, "Off", tint = MaterialTheme.colorScheme.primary)
             }
-            SetupRow(Icons.Outlined.Schedule, "Exact timing", if (exactOk) "Allowed. Alerts are scheduled for the exact time." else "Not allowed. Alerts may arrive later than planned. Tap to change.",
+            SetupRow(Lucide.LuClock, "Exact timing", if (exactOk) "Allowed. Alerts are scheduled for the exact time." else "Not allowed. Alerts may arrive later than planned. Tap to change.",
                 onClick = if (exactOk) null else onAskExact) {
-                if (exactOk) Icon(Icons.Outlined.Check, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
-                else Icon(Icons.Outlined.WarningAmber, "Off", tint = MaterialTheme.colorScheme.primary)
+                if (exactOk) Icon(Lucide.LuCheck, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
+                else Icon(Lucide.LuTriangleAlert, "Off", tint = MaterialTheme.colorScheme.primary)
             }
-            SetupRow(Icons.Outlined.MyLocation, "Start from my location", "Otherwise trips start from home", divider = false) {
+            SetupRow(Lucide.LuLocateFixed, "Start from my location", "Otherwise trips start from home", divider = false) {
                 WpSwitch(locationOk) { if (it) onAskLocation() }
             }
         }
         Spacer(Modifier.height(14.dp))
         SetupCard {
-            SetupRow(Icons.Outlined.Category, "Event categories and account", "Category buffers, sign out", divider = false, onClick = onOpenSettings) { Chevron() }
+            SetupRow(Lucide.LuTag, "Event categories and account", "Category buffers, sign out", divider = false, onClick = onOpenSettings) { Chevron() }
         }
         Spacer(Modifier.height(14.dp))
         if (com.waypoint.app.BuildConfig.DEBUG) Box(Modifier.padding(horizontal = 16.dp)) { serverCard() }

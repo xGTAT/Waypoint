@@ -1,5 +1,8 @@
 package com.waypoint.app.ui.screens.login
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Compass as LuCompass
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -12,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,7 +80,7 @@ fun LoginScreen(
                 ) {
                     // App icon
                     Icon(
-                        imageVector = Icons.Rounded.Explore,
+                        imageVector = Lucide.LuCompass,
                         contentDescription = "Waypoint logo",
                         modifier = Modifier.size(80.dp),
                         tint = MaterialTheme.colorScheme.primary,

@@ -1,15 +1,15 @@
 package com.waypoint.app.ui.screens.schedule
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Car as LuCar
+import com.composables.icons.lucide.RefreshCw as LuRefreshCw
+
 import androidx.compose.foundation.layout.height
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,9 +40,8 @@ fun WeekContent(
     val missing = dayEvents.count { it.lat == null }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenHeader(selected.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH), "Next 14 days") {
-            IconButton(onClick = onSync, enabled = !syncing) { Icon(Icons.Outlined.Refresh, "Sync calendar") }
+            IconButton(onClick = onSync, enabled = !syncing) { Icon(Lucide.LuRefreshCw, "Sync calendar") }
         }
-        if (syncing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp))
         if (calendarProblem) Card(
             Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -66,7 +65,7 @@ fun WeekContent(
             },
         )
         if (dayEvents.any { it.lat != null }) Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Icon(Icons.Outlined.DirectionsCar, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.material3.Icon(Lucide.LuCar, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(8.dp))
             Text(
                 if (selected == today) "Live leave time is on the Today tab" else "Leave time is checked live on the day, not guessed ahead",

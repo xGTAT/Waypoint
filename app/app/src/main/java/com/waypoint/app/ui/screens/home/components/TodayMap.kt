@@ -45,6 +45,19 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
         m?.getStyle { st -> drawRoutes(m, st, usual, alt, sheetTopDp, dark) }
     }
     val ctx: Context = LocalContext.current
+    val fix = rememberUserFix().value
+    androidx.compose.runtime.LaunchedEffect(fix, mapRef.value, dark) {
+        val m = mapRef.value
+        m?.getStyle { st -> drawMePin(ctx, st, fix, dark) }
+    }
+    val cameraDone = remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(fix, mapRef.value) {
+        val m = mapRef.value ?: return@LaunchedEffect
+        if (lat == null && fix != null && !cameraDone.value) {
+            cameraDone.value = true
+            m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lng), if (fix.live) 15.0 else 12.5))
+        }
+    }
     val mapView = remember { MapLibre.getInstance(ctx); MapView(ctx) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, mapView) {
@@ -77,8 +90,8 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
                     map.uiSettings.isAttributionEnabled = false
                     map.uiSettings.isLogoEnabled = false
                     map.cameraPosition = CameraPosition.Builder()
-                        .target(LatLng(lat ?: 18.5204, lng ?: 73.8567))
-                        .zoom(if (lat != null) 14.0 else 11.5).build()
+                        .target(LatLng(lat ?: fix?.lat ?: 18.5204, lng ?: fix?.lng ?: 73.8567))
+                        .zoom(if (lat != null) 14.0 else if (fix != null) (if (fix.live) 15.0 else 12.5) else 11.5).build()
                 }
                 mapView as View
             },

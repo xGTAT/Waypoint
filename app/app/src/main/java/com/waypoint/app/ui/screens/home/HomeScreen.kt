@@ -1,5 +1,9 @@
 package com.waypoint.app.ui.screens.home
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw as LuRefreshCw
+import com.composables.icons.lucide.Settings as LuSettings
+
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.clickable
@@ -32,10 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -151,9 +151,9 @@ androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the map") 
         ScreenHeader(today.format(kickerFormatter), "Today") {
             IconButton(onClick = onSync, enabled = !isSyncing) {
                 if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Outlined.Sync, "Sync calendar")
+                else Icon(Lucide.LuRefreshCw, "Sync calendar")
             }
-            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
+            IconButton(onClick = onSettings) { Icon(Lucide.LuSettings, "Settings") }
         }
         if (leave !is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
         Spacer(Modifier.height(20.dp))

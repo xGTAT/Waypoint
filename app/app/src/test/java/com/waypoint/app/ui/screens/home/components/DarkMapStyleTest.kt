@@ -7,8 +7,8 @@ import org.junit.Test
 class DarkMapStyleTest {
     @Test fun water_stays_blue_and_parks_stay_green() {
         assertEquals("#14456F", darkFillColor("water"))
-        assertEquals("#236B35", darkFillColor("park"))
-        assertEquals("#236B35", darkFillColor("landcover_wood"))
+        assertEquals("#1B4D28", darkFillColor("park"))
+        assertEquals("#1B4D28", darkFillColor("landcover_wood"))
     }
     @Test fun roads_are_distinct_from_the_black_base() {
         assertNotEquals("#000000", darkLineColor("road_minor"))
