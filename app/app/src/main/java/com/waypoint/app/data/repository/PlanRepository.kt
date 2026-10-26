@@ -16,14 +16,20 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
 
     private companion object { const val TTL_MS = 60_000L }
 
+    /** Bumped by invalidate(); a read that began before it must not refill the cache. */
+    @Volatile private var generation = 0
     private val rangeCache = HashMap<Int, Pair<Long, List<CalendarEventDto>>>()
     private var placesCache: Pair<Long, List<PlaceDto>>? = null
     private var profileCache: Pair<Long, ProfileDto>? = null
 
     private fun fresh(ts: Long) = System.currentTimeMillis() - ts < TTL_MS
 
+    /** Atomic server-side delete of saved places and categories. Cached reads are dropped by the caller. */
+    suspend fun deleteSavedData(confirm: String) = api.deleteSavedData(confirm)
+
     /** Drop cached reads after anything changes events, places or the profile. */
     fun invalidate() {
+        generation++
         rangeCache.clear()
         placesCache = null
         profileCache = null
@@ -31,22 +37,22 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
 
     suspend fun range(days: Int = 14, force: Boolean = false): List<CalendarEventDto> {
         if (!force) rangeCache[days]?.let { if (fresh(it.first)) return it.second }
-        val r = api.getRange(days)
-        rangeCache[days] = System.currentTimeMillis() to r
+        val gen0 = generation; val r = api.getRange(days)
+        if (gen0 == generation) { rangeCache[days] = System.currentTimeMillis() to r }
         return r
     }
 
     suspend fun profile(force: Boolean = false): ProfileDto {
         if (!force) profileCache?.let { if (fresh(it.first)) return it.second }
-        val r = api.getProfile()
-        profileCache = System.currentTimeMillis() to r
+        val gen0 = generation; val r = api.getProfile()
+        if (gen0 == generation) { profileCache = System.currentTimeMillis() to r }
         return r
     }
 
     suspend fun places(force: Boolean = false): List<PlaceDto> {
         if (!force) placesCache?.let { if (fresh(it.first)) return it.second }
-        val r = api.getPlaces()
-        placesCache = System.currentTimeMillis() to r
+        val gen0 = generation; val r = api.getPlaces()
+        if (gen0 == generation) { placesCache = System.currentTimeMillis() to r }
         return r
     }
 
@@ -58,8 +64,8 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
     suspend fun setDefaultBuffer(min: Int) =
         api.setDefaultBuffer(BufferRequest(min)).also { invalidate() }
 
-    suspend fun addPlace(name: String, address: String?, lat: Double, lng: Double) =
-        api.createPlace(PlaceRequest(name, address, lat, lng)).also { invalidate() }
+    suspend fun addPlace(key: String, name: String, address: String?, lat: Double, lng: Double) =
+        api.createPlace(key, PlaceRequest(name, address, lat, lng)).also { invalidate() }
 
     suspend fun deletePlace(id: String) = api.deletePlace(id).also { invalidate() }
 
@@ -69,6 +75,8 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
     suspend fun assignAllWithTitle(placeId: String, title: String, onlyMissing: Boolean) =
         api.assignPlace(BulkAssignRequest(placeId, titleContains = title, onlyMissingLocation = onlyMissing))
             .also { invalidate() }.updated
+
+    suspend fun clearPlace(eventId: String) = api.clearEventLocation(eventId).also { invalidate() }
 
     suspend fun setBuffer(eventId: String, minutes: Int?) =
         api.setEventBuffer(eventId, BufferOverrideRequest(minutes)).also { invalidate() }

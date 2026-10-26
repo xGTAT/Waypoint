@@ -1,5 +1,7 @@
 package com.waypoint.app.ui.screens.schedule
 
+import androidx.compose.foundation.layout.height
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +32,7 @@ private fun day(s: String) = OffsetDateTime.parse(s).atZoneSameInstant(ZoneId.sy
 fun WeekContent(
     today: LocalDate, events: List<CalendarEventDto>, selected: LocalDate, onSelect: (LocalDate) -> Unit,
     onEvent: (CalendarEventDto) -> Unit, onSync: () -> Unit, syncing: Boolean, calendarProblem: Boolean, onReconnect: () -> Unit,
+    loading: Boolean = false, loadError: String? = null, onRetry: () -> Unit = onSync,
 ) {
     val days = remember(today) { List(14) { today.plusDays(it.toLong()) } }
     val byDay = remember(events) { events.groupBy { day(it.startTime) } }
@@ -56,8 +59,9 @@ fun WeekContent(
         SectionHeader(
             selected.format(DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH)),
             when {
-                dayEvents.isEmpty() -> "No events"
-                missing > 0 -> "${dayEvents.size} event${if (dayEvents.size == 1) "" else "s"} · $missing needs a place"
+                (loading || loadError != null) && events.isEmpty() -> ""
+            dayEvents.isEmpty() -> "No events"
+                missing > 0 -> "${dayEvents.size} event${if (dayEvents.size == 1) "" else "s"} \u00B7 $missing needs a place"
                 else -> "${dayEvents.size} event${if (dayEvents.size == 1) "" else "s"}"
             },
         )
@@ -69,7 +73,20 @@ fun WeekContent(
                 style = WpType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (events.isEmpty()) Text("No events yet. Tap the sync button to import your Google Calendar.", Modifier.padding(horizontal = 20.dp))
+        when {
+            loading && events.isEmpty() -> repeat(3) { val showSk = com.waypoint.app.ui.screens.home.components.rememberAfterDelay()
+                androidx.compose.material3.Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).height(64.dp).then(com.waypoint.app.ui.screens.home.components.hiddenUntil(showSk)),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                ) {}
+            }
+            loadError != null && events.isEmpty() -> Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(loadError)
+                androidx.compose.material3.TextButton(onClick = onRetry) { Text("Retry") }
+            }
+            events.isEmpty() -> Text("Nothing scheduled this week. If something is missing, tap sync.", Modifier.padding(horizontal = 20.dp))
+        }
         dayEvents.forEachIndexed { i, e -> key(e.id) { EventRow(e, { onEvent(e) }, i) } }
         Spacer(Modifier.height(24.dp))
     }
@@ -82,16 +99,19 @@ fun ScheduleScreen(
 ) {
     val st by vm.state.collectAsState()
     var selectedEvent by remember { mutableStateOf<CalendarEventDto?>(null) }
-    var selectedDay by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDay by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(LocalDate.now()) }
     val snack = remember { SnackbarHostState() }
+    var lastError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(st.error, st.loading) { if (st.error != null) lastError = st.error else if (st.loading) lastError = null }
     LaunchedEffect(st.message, st.error) {
-        (st.message ?: st.error)?.let { snack.showSnackbar(it); vm.clearMessage() }
+        (st.message ?: st.error.takeIf { st.events.isNotEmpty() })?.let { snack.showSnackbar(it); vm.clearMessage() }
     }
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         WeekContent(
             LocalDate.now(), st.events, selectedDay, { selectedDay = it },
-            onEvent = { selectedEvent = it; vm.loadPlan(it.id) },
+            onEvent = { selectedEvent = it; vm.resetPlan() },
             onSync = { vm.syncCalendar() }, syncing = st.loading || st.syncing,
+            loading = st.loading, loadError = lastError, onRetry = { vm.refresh() },
             calendarProblem = st.calendarAccessProblem, onReconnect = { vm.reconnectGoogle() },
         )
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
@@ -120,6 +140,8 @@ fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, o
                 onClose()
             },
             onAddPlace = { onClose(); onOpenPlaces() },
+            onCheckTraffic = { vm.loadPlan(ev.id) },
+            onClearPlace = { vm.clearPlace(ev.id); onClose() },
             modifier = Modifier.navigationBarsPadding(),
         )
     }

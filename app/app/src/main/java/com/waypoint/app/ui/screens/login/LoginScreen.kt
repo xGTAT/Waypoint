@@ -70,7 +70,7 @@ fun LoginScreen(
         ) {
             AnimatedVisibility(
                 visible = true,
-                enter = fadeIn() + slideInVertically { it / 2 },
+                enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else fadeIn() + slideInVertically { it / 2 },
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -133,8 +133,8 @@ fun LoginScreen(
                             )
                         }
                     }
-                    val showServer = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                    androidx.compose.material3.TextButton(onClick = { showServer.value = true }) { Text("Server address") }
+                    val showServer = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+                    if (com.waypoint.app.BuildConfig.DEBUG) androidx.compose.material3.TextButton(onClick = { showServer.value = true }) { Text("Server address") }
                     if (showServer.value) com.waypoint.app.ui.screens.common.ServerAddressDialog(onDismiss = { showServer.value = false })
                 }
             }

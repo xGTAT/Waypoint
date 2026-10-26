@@ -9,6 +9,7 @@ import com.waypoint.app.data.model.GoogleTokenResponse
 import com.waypoint.app.data.model.SyncResponse
 import com.waypoint.app.data.model.*
 import retrofit2.http.Body
+import retrofit2.http.Header
 import retrofit2.http.PUT
 import retrofit2.http.Query
 import retrofit2.http.DELETE
@@ -36,12 +37,13 @@ interface WaypointApi {
     suspend fun syncCalendar(): SyncResponse
 
     @GET("/calendar/events")
-    suspend fun getTodaysEvents(): List<CalendarEventDto>
+    suspend fun getTodaysEvents(@Query("tz_offset_min") tzOffsetMin: Int = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000): List<CalendarEventDto>
 
     @GET("/calendar/range")
     suspend fun getRange(
         @Query("days") days: Int = 14,
         @Query("needs_location") needsLocation: Boolean = false,
+        @Query("tz_offset_min") tzOffsetMin: Int = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000,
     ): List<CalendarEventDto>
 
     @PUT("/calendar/events/{id}/location")
@@ -49,6 +51,9 @@ interface WaypointApi {
 
     @POST("/calendar/events/assign-place")
     suspend fun assignPlace(@Body body: BulkAssignRequest): AssignResultDto
+
+    @DELETE("/calendar/events/{id}/location")
+    suspend fun clearEventLocation(@Path("id") id: String)
 
     @PUT("/calendar/events/{id}/buffer")
     suspend fun setEventBuffer(@Path("id") id: String, @Body body: BufferOverrideRequest)
@@ -67,7 +72,10 @@ interface WaypointApi {
     suspend fun getPlaces(): List<PlaceDto>
 
     @POST("/places")
-    suspend fun createPlace(@Body body: PlaceRequest): PlaceDto
+    suspend fun createPlace(@Header("Idempotency-Key") key: String, @Body body: PlaceRequest): PlaceDto
+
+    @DELETE("/data/saved")
+    suspend fun deleteSavedData(@Header("X-Confirm-Delete") confirm: String)
 
     @DELETE("/places/{id}")
     suspend fun deletePlace(@Path("id") id: String)
@@ -88,6 +96,7 @@ interface WaypointApi {
 
     @POST("/preferences/categories")
     suspend fun createCategory(
+        @Header("Idempotency-Key") key: String? = null,
         @Body body: CategoryCreateRequest,
     ): CategoryDto
 
@@ -106,3 +115,4 @@ interface WaypointApi {
     @GET("/health")
     suspend fun healthCheck(): Map<String, String>
 }
+

@@ -1,5 +1,7 @@
 package com.waypoint.app.ui.screens.home.components
 
+import androidx.compose.ui.platform.LocalContext
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -53,8 +55,10 @@ fun DepartureCountdown(
     LaunchedEffect(Unit) { isVisible = true }
 
     // Pulsing when urgent
+    val reducedMotion = Settings.Global.getFloat(
+        LocalContext.current.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
+    val animatedAlpha by infiniteTransition.animateFloat(
         initialValue = 0.7f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -63,6 +67,7 @@ fun DepartureCountdown(
         ),
         label = "pulseAlpha",
     )
+    val pulseAlpha = if (reducedMotion) 1f else animatedAlpha
 
     val isUrgent = minutesUntilDeparture < 15
 
@@ -104,7 +109,7 @@ fun DepartureCountdown(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = "$minutesUntilDeparture",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         lineHeight = 36.sp,

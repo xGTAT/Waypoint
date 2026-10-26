@@ -11,6 +11,7 @@ import dagger.hilt.android.HiltAndroidApp
 class WaypointApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.waypoint.app.alerts.AlertScheduler.recoverIfInterrupted(this)
         com.waypoint.app.alerts.Notifier.ensureChannel(this)
         com.waypoint.app.alerts.RefreshWorker.schedulePeriodic(this)
     }

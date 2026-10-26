@@ -147,13 +147,13 @@ class CalendarSyncService:
 
         return synced_count
 
-    async def get_events_today(self, user_id: str) -> list[dict]:
+    async def get_events_today(self, user_id: str, start_of_day: datetime | None = None) -> list[dict]:
         """
         Fetch today's events from the database for the given user.
         Returns them sorted by start_time.
         """
-        now = datetime.now(timezone.utc)
-        start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        if start_of_day is None:
+            start_of_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
         end_of_day = start_of_day + timedelta(days=1)
 
         result = (
@@ -194,7 +194,7 @@ class CalendarSyncService:
         prior = getattr(self, "_prior", {}).get(gcal_id)
 
         # A place the user assigned in the app wins over the calendar text.
-        keep_user_place = bool(prior and prior.get("location_source") == "user")
+        keep_user_place = bool(prior and prior.get("location_source") in ("user", "cleared"))
         if keep_user_place:
             lat = lng = None
         elif prior and location_str and prior.get("location_name") == location_str \
@@ -274,3 +274,4 @@ class CalendarSyncService:
             lat = float(data[0]["lat"])
             lng = float(data[0]["lon"])
             return lat, lng
+

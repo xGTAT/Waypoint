@@ -35,6 +35,7 @@ class HomeViewModel @Inject constructor(
     private val calendarRepository: CalendarRepository,
     private val planRepository: PlanRepository,
     private val authRepository: com.waypoint.app.data.repository.AuthRepository,
+    private val preferencesRepository: com.waypoint.app.data.repository.PreferencesRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
 ) : ViewModel() {
 
@@ -51,16 +52,16 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _leave.value = LeavePlanState.Loading
             _leave.value = try {
-                LeavePlanState.Live(planRepository.plan(next.id))
+                LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(next.id) })
             } catch (e: HttpException) {
                 LeavePlanState.Unavailable(title, when (e.code()) {
-                    503 -> if (e.response()?.errorBody()?.string()?.contains("traffic_quota") == true)
-                        "Live traffic is paused for now to stay inside the free monthly limit."
-                    else "Live traffic is unavailable right now."
-                    400, 422 -> "Set your home location to get a leave time."
+                    503 -> (e.response()?.errorBody()?.string() ?: "").let { b -> if (b.contains("traffic_paused")) "Live traffic is switched off for now." else if (b.contains("traffic_quota")) "Live traffic is paused for now to stay inside the free monthly limit." else "Live traffic is unavailable right now." }
+                    400, 422 -> "We could not work out a leave time for this event. Check its location and try again."
                     else -> "Could not get a leave time (${e.code()})."
                 })
-            } catch (e: Exception) {
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+ LeavePlanState.Unavailable(title, "This is taking too long. Try again in a moment.")
+ } catch (e: Exception) {
                 LeavePlanState.Unavailable(title, "No connection to the Waypoint server.")
             }
         }
@@ -88,8 +89,10 @@ class HomeViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             _uiState.value = HomeUiState.Loading
             try {
-                val events = calendarRepository.getTodaysEvents()
+                val events = kotlinx.coroutines.withTimeout(20000) { calendarRepository.getTodaysEvents() }
                 _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                _uiState.value = HomeUiState.Error("Waypoint is taking too long to respond. Check your connection and try again.", false)
             } catch (e: Exception) {
                 _uiState.value = errorState(e, "Failed to load events.")
             }
@@ -106,7 +109,7 @@ class HomeViewModel @Inject constructor(
     /** Reconnect Google: sign out (works offline), which sends the user to the login screen. */
     fun reconnectGoogle() {
         viewModelScope.launch {
-            try { authRepository.signOut() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            try { com.waypoint.app.ui.screens.places.PlaceDeleteQueue.onSignOut(); planRepository.invalidate(); preferencesRepository.onSignOut(); authRepository.signOut() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 _uiState.value = HomeUiState.Error("Couldn't sign out: " + (e.message ?: "unknown error"))
             }
         }
@@ -124,7 +127,7 @@ class HomeViewModel @Inject constructor(
                 com.waypoint.app.alerts.RefreshWorker.runNow(ctx)
                 // Reload events after sync without showing loading state
                 try {
-                    val events = calendarRepository.getTodaysEvents()
+                    val events = kotlinx.coroutines.withTimeout(20000) { calendarRepository.getTodaysEvents() }
                     _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
                 } catch (e: Exception) {
                     _uiState.value = errorState(e, "Failed to load events.")

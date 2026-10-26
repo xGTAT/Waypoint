@@ -23,8 +23,23 @@ router = APIRouter(prefix="/dispatch", tags=["Dispatch"])
 LIVE_WINDOW_MINUTES = 60
 
 
-def _summary(r: d.RouteOption, congested: bool, with_polyline: bool) -> RouteSummary:
+def maps_url(origin: tuple[float, float], dest: tuple[float, float], route: d.RouteOption, *, via: bool) -> str:
+    """Google Maps directions link. For an alternative route, a few points sampled along it are
+    passed as waypoints so Google starts from that path. Google may still adjust the route."""
+    url = (
+        "https://www.google.com/maps/dir/?api=1&travelmode=driving"
+        f"&origin={origin[0]:.6f},{origin[1]:.6f}&destination={dest[0]:.6f},{dest[1]:.6f}"
+    )
+    pts = route.points
+    if via and len(pts) >= 8:
+        picks = [pts[len(pts) * k // 4] for k in (1, 2, 3)]
+        url += "&waypoints=" + "%7C".join(f"{la:.6f},{lo:.6f}" for la, lo in picks)
+    return url
+
+
+def _summary(r: d.RouteOption, congested: bool, with_polyline: bool, url: str | None = None) -> RouteSummary:
     return RouteSummary(
+        maps_url=url,
         label=r.label, distance_m=r.distance_m,
         travel_minutes=round(r.travel_s / 60), free_flow_minutes=round(r.free_flow_s / 60),
         traffic_delay_minutes=round(r.delay_s / 60), congested=congested,
@@ -41,7 +56,7 @@ def _parse_dt(v: str) -> datetime:
     return datetime.fromisoformat(v)
 
 
-async def build_plan(
+async def _build_plan(
     user_id: str, event_id: str, settings: Settings,
     *, now: datetime | None = None, fetch=fetch_routes, polyline: bool = False,
 ) -> DispatchPlan:
@@ -89,6 +104,8 @@ async def build_plan(
     start = _parse_dt(ev["start_time"])
     minutes_to_start = (start - now).total_seconds() / 60
     arrive_at = start if minutes_to_start > LIVE_WINDOW_MINUTES + buffer_min else None
+    if not settings.traffic_enabled:
+        raise HTTPException(503, {"code": "traffic_paused", "message": "Live traffic is switched off for now."})
     try:
         allowed = usage.reserve_call(db, settings.tomtom_monthly_limit)
     except usage.BudgetUnavailable:
@@ -118,11 +135,62 @@ async def build_plan(
     return DispatchPlan(
         event_id=ev["id"], title=ev.get("title"), event_start=start, origin=origin_kind,
         buffer_minutes=buffer_min, buffer_source=d.buffer_source(ev.get("buffer_override_minutes"), cat_buffer), leave_at=leave, state=state,
-        usual=_summary(usual, d.is_congested(usual), polyline),
-        alternative=_summary(alt, False, polyline) if alt else None,
+        usual=_summary(usual, d.is_congested(usual), polyline, maps_url(origin, (ev["lat"], ev["lng"]), usual, via=False)),
+        alternative=_summary(alt, False, polyline, maps_url(origin, (ev["lat"], ev["lng"]), alt, via=True)) if alt else None,
         message=msg, computed_at=now,
     )
 
+
+
+# Short-lived plan cache: one TomTom request per event per window, so UI refreshes,
+# retries and tests do not multiply paid calls. Plans carry their own check time.
+_PLAN_CACHE: dict = {}
+_PLAN_TTL_S = 600
+_PLAN_LOCKS: dict = {}
+_PLAN_LOCKS: dict = {}
+
+
+async def build_plan(*args, **kwargs):
+    import asyncio
+    import hashlib
+    import inspect
+    import json
+    import time
+
+    bound = inspect.signature(_build_plan).bind(*args, **kwargs)
+    bound.apply_defaults()
+    a = bound.arguments
+    custom = a.get("fetch") is not fetch_routes or a.get("now") is not None
+    if custom:
+        return await _build_plan(*args, **kwargs)
+    # Key covers everything the result depends on: the event row (place, time,
+    # buffer override), its category buffer, and the profile (home, fresh phone
+    # location, preferences). Any edit changes the key, so a stale plan is never reused.
+    db, user_id, event_id = (a.get("db") or get_service_client()), a["user_id"], a["event_id"]
+    ev = db.table("calendar_events").select("*").eq("id", event_id).eq("user_id", user_id).execute().data
+    prof = db.table("users").select("*").eq("id", user_id).execute().data
+    cat = []
+    if ev and ev[0].get("category_id") is not None:
+        cat = db.table("event_categories").select("*").eq("id", ev[0]["category_id"]).eq("user_id", user_id).execute().data
+    prof0 = dict(prof[0]) if prof else {}
+    fresh = False
+    if prof0.get("last_lat") is not None and prof0.get("last_location_at"):
+        fresh = (datetime.now(timezone.utc) - _parse_dt(prof0["last_location_at"])).total_seconds() < 900
+    for k in ("last_location_at", "updated_at"):
+        prof0.pop(k, None)
+    if prof0.get("last_lat") is not None:
+        prof0["last_lat"] = round(float(prof0["last_lat"]), 3)
+        prof0["last_lng"] = round(float(prof0["last_lng"]), 3)
+    blob = json.dumps([ev, cat, prof0, fresh, bool(a.get("polyline"))], sort_keys=True, default=str)
+    key = (str(user_id), str(event_id), hashlib.sha256(blob.encode()).hexdigest())
+    lock = _PLAN_LOCKS.setdefault(key, asyncio.Lock())
+    async with lock:
+        hit = _PLAN_CACHE.get(key)
+        if hit and time.monotonic() - hit[0] < _PLAN_TTL_S:
+            return hit[1]
+        plan = await _build_plan(*args, **kwargs)
+        _PLAN_CACHE[key] = (time.monotonic(), plan)
+        return plan
 
 @router.get("/plan/{event_id}", response_model=DispatchPlan)
 async def plan_for_event(
@@ -140,3 +208,4 @@ async def update_location(lat: float, lng: float, user: CurrentUser):
         "last_lat": lat, "last_lng": lng,
         "last_location_at": datetime.now(timezone.utc).isoformat(),
     }).eq("id", user["sub"]).execute()
+

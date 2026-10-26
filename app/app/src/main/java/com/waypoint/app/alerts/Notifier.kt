@@ -56,6 +56,11 @@ object Notifier {
         val open = PendingIntent.getActivity(
             c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val snooze = PendingIntent.getBroadcast(
+            c, a.eventId.hashCode(),
+            Intent(c, AlertReceiver::class.java).setAction(AlertReceiver.ACTION_SNOOZE).putExtra(AlertScheduler.EXTRA_EVENT_ID, a.eventId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val text = body(a, nowMs)
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -64,7 +69,15 @@ object Notifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setContentIntent(open).setAutoCancel(true).build()
-        NotificationManagerCompat.from(c).notify(a.eventId.hashCode(), n)
+            .addAction(0, "Snooze 5 min", snooze).setContentIntent(open).setAutoCancel(true)
+        val url = AlertPolicy.mapsUrl(a.destLat, a.destLng)
+        if (url != null) {
+            val maps = PendingIntent.getActivity(
+                c, a.eventId.hashCode() + 1, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            n.addAction(0, "Open in Maps", maps)
+        }
+        NotificationManagerCompat.from(c).notify(a.eventId.hashCode(), n.build())
     }
 }

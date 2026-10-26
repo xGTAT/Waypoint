@@ -110,7 +110,7 @@ fun TimelineEventChip(
 
                 Text(
                     text = "$startTime – $endTime",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
@@ -126,7 +126,7 @@ fun TimelineEventChip(
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
                             text = event.locationName,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

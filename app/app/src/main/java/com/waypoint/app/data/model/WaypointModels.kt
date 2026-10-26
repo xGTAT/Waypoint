@@ -47,12 +47,14 @@ data class AssignResultDto(val updated: Int)
 
 @JsonClass(generateAdapter = true)
 data class RouteSummaryDto(
+    val polyline: List<List<Double>>? = null,
     val label: String,
     @Json(name = "distance_m") val distanceM: Int,
     @Json(name = "travel_minutes") val travelMinutes: Int,
     @Json(name = "free_flow_minutes") val freeFlowMinutes: Int,
     @Json(name = "traffic_delay_minutes") val trafficDelayMinutes: Int,
     val congested: Boolean,
+    @Json(name = "maps_url") val mapsUrl: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -70,3 +72,4 @@ data class DispatchPlanDto(
     val message: String,
     @Json(name = "computed_at") val computedAt: String,
 )
+

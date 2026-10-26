@@ -1,5 +1,19 @@
 package com.waypoint.app.ui.screens.home
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.clickable
+
+import androidx.compose.ui.draw.alpha
+
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,6 +60,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.waypoint.app.data.model.CalendarEventDto
 import com.waypoint.app.ui.design.EventRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onSizeChanged
 import com.waypoint.app.ui.design.ScreenHeader
 import com.waypoint.app.ui.design.SectionHeader
 import com.waypoint.app.ui.screens.schedule.EventSheet
@@ -71,7 +87,67 @@ fun TodayContent(
     now: ZonedDateTime = ZonedDateTime.now(),
     onSync: () -> Unit = {}, isSyncing: Boolean = false,
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val mapEv = events.firstOrNull { it.lat != null && it.lng != null }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+val sheetStart = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - 480f).coerceIn(260f, 560f)
+    val scrollSt = androidx.compose.foundation.rememberScrollState()
+val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(sheetStart) }
+    com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = (leave as? LeavePlanState.Live)?.plan?.usual?.polyline.orEmpty(), alt = (leave as? LeavePlanState.Live)?.plan?.alternative?.polyline.orEmpty())
+        var pillOpen by remember { mutableStateOf(false) }
+        (leave as? LeavePlanState.Live)?.let { lv ->
+            val t = java.time.OffsetDateTime.parse(lv.plan.leaveAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+            androidx.compose.material3.Surface(
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 48.dp).clickable { pillOpen = !pillOpen }.minimumInteractiveComponentSize().zIndex(10f).alpha(if (scrollSt.value > 40) 0f else 1f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = androidx.compose.ui.graphics.Color(0xFF2A2640),
+                shadowElevation = 6.dp
+            ) {
+                androidx.compose.material3.Text((if (java.time.Duration.between(java.time.OffsetDateTime.parse(lv.plan.computedAt).toInstant(), java.time.Instant.now()).toMinutes() >= 10) "Was $t" else "Leave at $t"), color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        }
+    if (pillOpen && leave is LeavePlanState.Live && scrollSt.value <= 40) { Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 96.dp, start = 12.dp, end = 12.dp).zIndex(11f)) { LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier, now = now) } }
+    var boxHpx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        Column(Modifier.fillMaxSize().onSizeChanged { boxHpx = it.height }.verticalScroll(scrollSt)) {
+                val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
+                val dens = androidx.compose.ui.platform.LocalDensity.current.density
+        val reducedMotionOn = com.waypoint.app.ui.design.rememberReducedMotion()
+        androidx.activity.compose.PredictiveBackHandler(enabled = sheetTop.value < sheetStart - 1f) { backEvents ->
+            val backFrom = sheetTop.value
+            try {
+                backEvents.collect { ev -> if (!reducedMotionOn) sheetTop.snapTo(backFrom + (sheetStart - backFrom) * ev.progress * 0.4f) }
+                sheetTop.animateTo(sheetStart)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                sheetTop.animateTo(backFrom)
+                throw e
+            }
+        }
+                Spacer(Modifier.height(sheetTop.value.dp))
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth().heightIn(min = (boxHpx / dens).dp - sheetTop.value.dp), color = if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.ui.graphics.Color(0xFF1C1A26) else androidx.compose.ui.graphics.Color(0xFFFAF6F0), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+    Column {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth().height(48.dp)
+                            .draggable(
+                                orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                                state = androidx.compose.foundation.gestures.rememberDraggableState { d ->
+                                    sheetScope.launch { sheetTop.snapTo((sheetTop.value + d / dens).coerceIn(130f, 560f)) }
+                                },
+                                onDragStopped = {
+                                    sheetScope.launch {
+                                        val a = listOf(130f, 260f, sheetStart, 560f).minByOrNull { kotlin.math.abs(it - sheetTop.value) }!!
+                                        sheetTop.animateTo(a)
+                                    }
+                                }
+                            )
+                            .semantics { contentDescription = "Drag handle"; customActions = listOf(
+androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the list") { sheetScope.launch { sheetTop.animateTo(130f) }; true },
+androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the map") { sheetScope.launch { sheetTop.animateTo(560f) }; true }) },
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.width(40.dp).height(4.dp).background(
+                                androidx.compose.ui.graphics.Color(0x332A2640),
+                                androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                    }
         ScreenHeader(today.format(kickerFormatter), "Today") {
             IconButton(onClick = onSync, enabled = !isSyncing) {
                 if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -79,11 +155,14 @@ fun TodayContent(
             }
             IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
         }
-        LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
+        if (leave !is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
         Spacer(Modifier.height(20.dp))
         SectionHeader("Your day", if (events.size == 1) "1 event" else "${events.size} events")
-        events.forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
+        upcomingFirst(events).forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
         Spacer(Modifier.height(24.dp))
+    }
+    }
+    }
     }
 }
 
@@ -93,7 +172,7 @@ fun SyncErrorBody(message: String, isSyncing: Boolean, onRetry: () -> Unit, onSy
     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
         androidx.compose.material3.Button(onClick = onRetry, enabled = !isSyncing) { Text("Retry") }
-        androidx.compose.material3.OutlinedButton(onClick = onSync, enabled = !isSyncing) {
+        if (onReconnect != null) androidx.compose.material3.OutlinedButton(onClick = onSync, enabled = !isSyncing) {
             if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             else Text("Sync calendar")
         }
@@ -123,14 +202,13 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
     ) {
         when (val state = uiState) {
-            is HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is HomeUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            is HomeUiState.Loading -> com.waypoint.app.ui.screens.home.components.DelayedHomeSkeleton()
+            is HomeUiState.Error -> com.waypoint.app.ui.screens.home.components.ErrorWithMap {
                 SyncErrorBody(state.message, isSyncing, onRetry = { viewModel.loadEvents() }, onSync = { viewModel.syncCalendar() },
                     onReconnect = if (state.needsReconnect) ({ viewModel.reconnectGoogle() }) else null)
             }
             is HomeUiState.Success ->
-                if (state.events.isEmpty()) EmptyState(onSyncClick = { viewModel.syncCalendar() })
-                else TodayContent(
+                TodayContent(
                     LocalDate.now(), leave, state.events,
                     onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
                     onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing,
@@ -152,4 +230,14 @@ fun HomeScreen(
     selected?.let { ev ->
         EventSheet(ev, sched, schedule, onClose = { selected = null; viewModel.loadEvents() }, onOpenPlaces = onOpenPlaces)
     }
+}
+
+
+// Upcoming events first so past ones never displace the next two; past events stay listed below.
+private fun upcomingFirst(events: List<com.waypoint.app.data.model.CalendarEventDto>): List<com.waypoint.app.data.model.CalendarEventDto> {
+    val now = java.time.OffsetDateTime.now()
+    fun ended(e: com.waypoint.app.data.model.CalendarEventDto): Boolean =
+        try { java.time.OffsetDateTime.parse(e.endTime).isBefore(now) } catch (_: Exception) { false }
+    val (past, upcoming) = events.partition { ended(it) }
+    return upcoming + past
 }

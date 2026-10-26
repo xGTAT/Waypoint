@@ -1,3 +1,4 @@
+import logging
 """
 app/api/places.py - profile (home + general buffer), saved places, geocode search.
 """
@@ -7,15 +8,17 @@ import urllib.parse
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 
 from app.core.config import Settings, get_settings
 from app.core.database import get_service_client
+from app.core.idempotency import run_once
 from app.core.security import CurrentUser
 from app.models.waypoint import (
     BufferIn, GeocodeResult, HomeIn, PlaceIn, PlaceOut, ProfileOut,
 )
 from app.services import usage
+from app.services.saved_data import CapabilityOff, delete_saved_data_atomic
 
 router = APIRouter(tags=["Places"])
 
@@ -61,17 +64,79 @@ async def list_places(user: CurrentUser):
 
 
 @router.post("/places", response_model=PlaceOut, status_code=201)
-async def create_place(body: PlaceIn, user: CurrentUser):
-    res = get_service_client().table("places").insert(
-        {"user_id": user["sub"], **body.model_dump()}
-    ).execute()
-    return res.data[0]
+async def create_place(
+    body: PlaceIn,
+    user: CurrentUser,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=64),
+):
+    async def handler():
+        res = get_service_client().table("places").insert(
+            {"user_id": user["sub"], **body.model_dump()}
+        ).execute()
+        return res.data[0]
 
+    return await run_once(user["sub"], "places", idempotency_key, body.model_dump(), handler)
+
+
+CONFIRM_PHRASE = "DELETE SAVED DATA"
+
+
+@router.delete("/data/saved")
+async def delete_saved_data(
+    user: CurrentUser,
+    x_confirm: str | None = Header(default=None, alias="X-Confirm-Delete"),
+):
+    """Deletes only the caller's saved places and category settings, atomically.
+
+    Needs the exact confirmation phrase in X-Confirm-Delete. Uses the
+    owner-scoped delete_saved_data database function (migration 003), so both
+    tables change together or not at all. Home address, synced calendar events,
+    the Google calendar connection and the sign-in account are not touched.
+    """
+    if x_confirm != CONFIRM_PHRASE:
+        raise HTTPException(status_code=400, detail="Confirmation phrase missing or wrong.")
+    logging.getLogger(__name__).warning("saved data deletion requested by an authenticated user")
+    try:
+        await asyncio.to_thread(delete_saved_data_atomic, get_service_client(), user["sub"])
+    except CapabilityOff:
+        raise HTTPException(status_code=503, detail="Deleting saved data is not available yet.")
+    except Exception:
+        raise HTTPException(status_code=500, detail="Could not delete saved data. Nothing was changed. Try again.")
+    return {"deleted": True}
+
+async def delete_saved_places_and_categories(user: CurrentUser):
+    """Deletes only this user's saved places and category settings.
+
+    Two separate deletes, no transaction: if the second fails, places stay deleted and the error says so.
+    Events keep their rows but lose their saved-place link (places FK is ON DELETE SET NULL).
+    Not touched: the Home address, synced calendar events, Google calendar connection, and the sign-in account.
+    """
+    db = get_service_client()
+    uid = user["sub"]
+    db.table("places").delete().eq("user_id", uid).execute()
+    try:
+        db.table("event_categories").delete().eq("user_id", uid).execute()
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Saved places were deleted, but category settings were not. Try again.",
+        )
 
 @router.delete("/places/{place_id}", status_code=204)
 async def delete_place(place_id: UUID, user: CurrentUser):
-    get_service_client().table("places").delete() \
-        .eq("id", str(place_id)).eq("user_id", user["sub"]).execute()
+    try:
+        get_service_client().table("places").delete() \
+            .eq("id", str(place_id)).eq("user_id", user["sub"]).execute()
+    except Exception as exc:  # classify only the known FK case, re-raise the rest
+        if getattr(exc, "code", None) == "23503":
+            logging.getLogger(__name__).warning(
+                "place delete blocked by foreign key (code 23503), place_id=%s", place_id)
+            raise HTTPException(
+                status_code=409,
+                detail="This place is still used by other saved data.") from exc
+        logging.getLogger(__name__).error(
+            "place delete failed: %s code=%s", type(exc).__name__, getattr(exc, "code", None))
+        raise
 
 
 @router.get("/places/search", response_model=list[GeocodeResult])

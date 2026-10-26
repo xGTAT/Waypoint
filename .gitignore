@@ -17,3 +17,5 @@ app/local.properties
 # misc
 .DS_Store
 .kotlin/
+keystore.properties
+app/keystore.properties

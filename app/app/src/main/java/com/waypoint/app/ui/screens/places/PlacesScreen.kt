@@ -1,5 +1,8 @@
 package com.waypoint.app.ui.screens.places
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -8,6 +11,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,8 +44,10 @@ internal enum class Target { HOME, PLACE }
 @Composable
 fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltViewModel()) {
     val st by vm.state.collectAsState()
+    val pend by vm.pendingIds.collectAsState()
+    val started by vm.startedIds.collectAsState()
     val ctx = LocalContext.current
-    var target by remember { mutableStateOf<Target?>(null) }
+    var target by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Target?>(null) }
     var notifOk by remember { mutableStateOf(Notifier.canNotify(ctx)) }
     var exactOk by remember { mutableStateOf(AlertScheduler.exactAllowed(ctx)) }
     LifecycleResumeEffect(Unit) {
@@ -52,7 +58,7 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { locOk = it }
 
     PlacesBody(
-        st = st, notifOk = notifOk, exactOk = exactOk, locationOk = locOk, onOpenSettings = onOpenSettings,
+        st = st.copy(places = st.places.filter { it.id !in pend }), removed = st.places.filter { it.id in pend && it.id !in started }, onUndo = vm::undoDelete, notifOk = notifOk, exactOk = exactOk, locationOk = locOk, onOpenSettings = onOpenSettings,
         onAskNotif = { if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
         onAskExact = {
             if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
@@ -61,7 +67,7 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
         onBufferChosen = vm::setDefaultBuffer, onDelete = vm::deletePlace,
         onChangeHome = { target = Target.HOME; vm.clearResults() },
         onAddPlace = { target = Target.PLACE; vm.clearResults() },
-        serverCard = { ServerCard() },
+        onRetry = { vm.load() }, serverCard = { ServerCard() },
     )
 
     target?.let { t ->
@@ -74,7 +80,7 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
 
 @Composable
 private fun ServerCard() {
-    var showServer by remember { mutableStateOf(false) }
+    var showServer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     SetupCard(Modifier.padding(0.dp)) {
         SetupRow(Icons.Outlined.Dns, "Server", "Waypoint backend on your computer", divider = false, onClick = { showServer = true }) { Chevron() }
     }
@@ -87,31 +93,34 @@ private fun ServerCard() {
 fun PlacesBody(
     st: PlacesState, notifOk: Boolean, exactOk: Boolean, locationOk: Boolean = false,
     onAskNotif: () -> Unit, onAskExact: () -> Unit, onAskLocation: () -> Unit,
-    onBufferChosen: (Int) -> Unit, onDelete: (String) -> Unit, onChangeHome: () -> Unit, onAddPlace: () -> Unit,
+    onBufferChosen: (Int) -> Unit, onDelete: (String) -> Unit, removed: List<com.waypoint.app.data.model.PlaceDto> = emptyList(), onUndo: (String) -> Unit = {}, onChangeHome: () -> Unit, onAddPlace: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onRetry: () -> Unit = {},
     serverCard: @Composable () -> Unit,
 ) {
     var buf by remember(st.profile.defaultBufferMinutes) { mutableFloatStateOf(st.profile.defaultBufferMinutes.toFloat()) }
-    var deleting by remember { mutableStateOf<com.waypoint.app.data.model.PlaceDto?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
         ScreenHeader("Setup", "Places and alerts")
-        st.error?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error) }
-        SetupCard {
-            SetupRow(Icons.Outlined.Home, st.profile.homeName ?: "Home", st.profile.homeAddress ?: "Not set. Needed to estimate your trips.",
+        if (!st.loaded && st.error == null) com.waypoint.app.ui.screens.home.components.DelayedListSkeleton(3)
+        st.error?.let { Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error); if (!st.loaded) androidx.compose.material3.TextButton(onClick = onRetry) { Text("Retry") } } }
+        if (st.loaded) SetupCard {
+            SetupRow(Icons.Outlined.Home, st.profile.homeName ?: "Home", st.profile.homeAddress ?: (if (st.loaded) "Not set. Needed to estimate your trips." else if (st.error != null) "Could not load your places." else "Loading..."),
                 onClick = onChangeHome) { Chevron() }
             st.places.forEach { p ->
-                SetupRow(Icons.Outlined.Place, p.name, p.address ?: "${p.lat}, ${p.lng}", onClick = { deleting = p }) {
+                SetupRow(Icons.Outlined.Place, p.name, p.address ?: "${p.lat}, ${p.lng}", onClick = { onDelete(p.id) }) {
                     Icon(Icons.Outlined.Delete, "Delete ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(Modifier.fillMaxWidth().clickable(onClick = onAddPlace).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(onClick = onAddPlace).padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconTile(Icons.Outlined.Add)
                 Spacer(Modifier.width(14.dp))
                 Text("Add a place", style = WpType.rowTitle, color = MaterialTheme.colorScheme.primary)
             }
         }
         Spacer(Modifier.height(14.dp))
-        SetupCard {
+        if (st.loaded) SetupCard {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Arrive early", style = WpType.rowTitle, modifier = Modifier.weight(1f))
@@ -136,7 +145,7 @@ fun PlacesBody(
                 if (notifOk) Icon(Icons.Outlined.Check, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
                 else Icon(Icons.Outlined.WarningAmber, "Off", tint = MaterialTheme.colorScheme.primary)
             }
-            SetupRow(Icons.Outlined.Schedule, "Exact timing", if (exactOk) "Alerts fire at the exact time" else "Off, alerts can arrive a few minutes late",
+            SetupRow(Icons.Outlined.Schedule, "Exact timing", if (exactOk) "Allowed. Alerts are scheduled for the exact time." else "Not allowed. Alerts may arrive later than planned. Tap to change.",
                 onClick = if (exactOk) null else onAskExact) {
                 if (exactOk) Icon(Icons.Outlined.Check, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
                 else Icon(Icons.Outlined.WarningAmber, "Off", tint = MaterialTheme.colorScheme.primary)
@@ -150,18 +159,12 @@ fun PlacesBody(
             SetupRow(Icons.Outlined.Category, "Event categories and account", "Category buffers, sign out", divider = false, onClick = onOpenSettings) { Chevron() }
         }
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.padding(horizontal = 16.dp)) { serverCard() }
+        if (com.waypoint.app.BuildConfig.DEBUG) Box(Modifier.padding(horizontal = 16.dp)) { serverCard() }
         Spacer(Modifier.height(24.dp))
     }
-    deleting?.let { p ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete ${p.name}?") },
-            text = { Text("Events using this place keep no location until you assign another.") },
-            confirmButton = { TextButton(onClick = { onDelete(p.id); deleting = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
-        )
+        removed.lastOrNull()?.let { p -> Snackbar(modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, action = { TextButton(onClick = { onUndo(p.id) }) { Text("Undo") } }) { Text("Removed ${p.name}") } }
     }
+    
 }
 
 @Composable
@@ -169,8 +172,8 @@ internal fun SearchDialog(
     t: Target, results: List<GeocodeResultDto>, searching: Boolean, attempted: Boolean, error: String?,
     onSearch: (String) -> Unit, onDismiss: () -> Unit, onPick: (GeocodeResultDto, String) -> Unit,
 ) {
-    var q by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf(if (t == Target.HOME) "Home" else "") }
+    var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (t == Target.HOME) "Home" else "") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (t == Target.HOME) "Set home" else "Add a place") },
@@ -185,7 +188,7 @@ internal fun SearchDialog(
                     Text("No matches. Try a fuller address.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
                     items(results) { r ->
-                        Text(r.displayName, Modifier.fillMaxWidth().clickable { onPick(r, name) }.padding(vertical = 10.dp),
+                        Text(r.displayName, Modifier.fillMaxWidth().clickable { onPick(r, name) }.minimumInteractiveComponentSize(),
                             style = MaterialTheme.typography.bodyMedium)
                         HorizontalDivider()
                     }

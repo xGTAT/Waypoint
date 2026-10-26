@@ -15,11 +15,21 @@ class PreferencesRepository @Inject constructor(
         return api.getCategories()
     }
 
+    /** One key per create intent: a retry of the same category reuses it, so the server returns the first result. */
+    private val intent = com.waypoint.app.ui.screens.places.IntentKey()
+
     suspend fun createCategory(name: String, bufferMinutes: Int = 10): CategoryDto {
-        return api.createCategory(
+        val key = synchronized(this) { intent.keyFor("$name|$bufferMinutes") }
+        val made = api.createCategory(
+            key = key,
             body = CategoryCreateRequest(name = name, bufferMinutes = bufferMinutes),
         )
+        synchronized(this) { intent.clear() }
+        return made
     }
+
+    /** Sign-out: an unfinished create key must not carry over to the next account. */
+    fun onSignOut() { synchronized(this) { intent.clear() } }
 
     suspend fun updateCategory(categoryId: Int, bufferMinutes: Int): CategoryDto {
         return api.updateCategory(

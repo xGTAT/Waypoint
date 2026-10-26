@@ -1,5 +1,6 @@
 package com.waypoint.app.ui.design
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
@@ -94,7 +95,7 @@ fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0) {
         verticalAlignment = Alignment.Top,
     ) {
         Text(localTime(ev.startTime).format(time24), style = WpType.time, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(56.dp).padding(top = 2.dp))
+            modifier = Modifier.widthIn(min = 56.dp).padding(top = 2.dp), maxLines = 1, softWrap = false)
         Box(Modifier.width(4.dp).height(52.dp).clip(RoundedCornerShape(2.dp)).background(
             if (ev.lat != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
         Spacer(Modifier.width(14.dp))
@@ -105,7 +106,7 @@ fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(6.dp))
-                    Text((ev.locationName ?: "Location set") + (ev.bufferOverrideMinutes?.let { " · $it min early" } ?: ""),
+                    Text((ev.locationName ?: "Location set") + (ev.bufferOverrideMinutes?.let { " Â· $it min early" } ?: ""),
                         style = WpType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else WhereChip()
@@ -136,8 +137,8 @@ fun DayStrip(days: List<LocalDate>, withEvents: Set<LocalDate>, selected: LocalD
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(days, key = { it.toString() }) { d ->
             val on = d == selected
-            val chipBg by androidx.compose.animation.animateColorAsState(if (on) MaterialTheme.colorScheme.primary else Color.Transparent, androidx.compose.animation.core.tween(WpFastMs), label = "chip")
-            val fg by androidx.compose.animation.animateColorAsState(if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, androidx.compose.animation.core.tween(WpFastMs), label = "chipFg")
+            val chipBg by androidx.compose.animation.animateColorAsState(if (on) MaterialTheme.colorScheme.primary else Color.Transparent, if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(WpFastMs), label = "chip")
+            val fg by androidx.compose.animation.animateColorAsState(if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(WpFastMs), label = "chipFg")
             Column(
                 Modifier.width(60.dp).clip(RoundedCornerShape(18.dp))
                     .background(chipBg)
@@ -215,7 +216,7 @@ private fun RoundStep(icon: ImageVector, desc: String, onClick: () -> Unit) {
 @Composable
 fun EventSheetContent(
     ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean, general: Int,
-    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?) -> Unit, onAddPlace: () -> Unit, modifier: Modifier = Modifier,
+    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier,
 ) {
     var chosen by remember { mutableStateOf(ev.placeId) }
     var pickOpen by remember { mutableStateOf(false) }
@@ -225,14 +226,14 @@ fun EventSheetContent(
     val title = ev.title ?: ""
     val start = localTime(ev.startTime)
     val chosenName = places.firstOrNull { it.id == chosen }?.name ?: ev.locationName
-    Column(modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).animateContentSize(androidx.compose.animation.core.tween(WpFastMs))) {
+    Column(modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).wpContentSize()) {
         Text(title.ifBlank { "Event" }, style = WpType.title.copy(fontSize = 26.sp))
-        Text(start.format(DateTimeFormatter.ofPattern("EEE d MMM · h:mm a", Locale.ENGLISH)), style = WpType.rowSub,
+        Text(start.format(DateTimeFormatter.ofPattern("EEE d MMM \u00B7 h:mm a", Locale.ENGLISH)), style = WpType.rowSub,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         SheetRow(Icons.Outlined.Place, "Choose a place", chosenName ?: "Pick one you saved, or search", onClick = { pickOpen = !pickOpen }) { Chevron() }
-        androidx.compose.animation.AnimatedVisibility(pickOpen, enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
+        androidx.compose.animation.AnimatedVisibility(pickOpen, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
             Column(Modifier.padding(start = 58.dp, bottom = 6.dp)) {
                 places.forEach { p ->
                     Row(Modifier.fillMaxWidth().clickable { chosen = p.id; pickOpen = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,12 +264,14 @@ fun EventSheetContent(
             planLoading -> "Checking live traffic..."
             plan != null -> "Leave at ${localTime(plan.leaveAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}"
             planError != null -> planError
+            ev.lat != null -> "Not checked yet"
             else -> "Shown once a place is set"
         }
         SheetRow(Icons.Outlined.DirectionsCar, "Route and traffic", routeSub, onClick = { routeOpen = !routeOpen }) {
             Icon(Icons.Outlined.ExpandMore, null)
         }
-        androidx.compose.animation.AnimatedVisibility(routeOpen && plan != null, enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
+        if (ev.lat != null) Text(if (plan == null) "Check live traffic" else "Check again", Modifier.clickable(enabled = !planLoading, onClick = { routeOpen = true; onCheckTraffic() }).padding(start = 58.dp, top = 2.dp, bottom = 10.dp), style = WpType.rowSub.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
+        androidx.compose.animation.AnimatedVisibility(routeOpen && plan != null, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
             if (plan != null) Column(Modifier.padding(start = 58.dp, bottom = 8.dp)) {
                 Text(plan.message, style = WpType.rowSub)
                 Text("Traffic checked ${localTime(plan.computedAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}", style = WpType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -284,13 +287,14 @@ fun EventSheetContent(
             Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
         ) { Text("Save", style = WpType.rowTitle) }
+        if (ev.lat != null) Text("No place", Modifier.fillMaxWidth().clickable(onClick = onClearPlace).minimumInteractiveComponentSize(), textAlign = TextAlign.Center, style = WpType.rowSub.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
     }
 }
 
 @Composable
 private fun SheetRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(vertical = 12.dp).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconTile(icon, size = 38)

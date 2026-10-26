@@ -9,15 +9,15 @@
     <!-- Leave alerts are the app's core function. Not pre-granted on Android 13+, user can revoke; we fall back to inexact alarms. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
-    <application
+    <application android:enableOnBackInvokedCallback="true"
         android:name=".WaypointApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="Waypoint"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Waypoint"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="${usesCleartext}"
         tools:targetApi="35">
 
         <activity

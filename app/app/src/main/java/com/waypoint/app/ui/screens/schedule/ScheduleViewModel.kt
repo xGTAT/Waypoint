@@ -33,6 +33,7 @@ data class ScheduleState(
     val planLoading: Boolean = false,
     /** The user's general early-arrival minutes. */
     val general: Int = 10,
+    val loaded: Boolean = false,
 )
 
 @HiltViewModel
@@ -64,7 +65,7 @@ class ScheduleViewModel @Inject constructor(
                 }
             }
         } catch (e: Exception) {
-            _state.update { it.copy(loading = false, error = e.message ?: "Could not load your schedule.") }
+            _state.update { it.copy(loading = false, error = friendly(e, "Could not load your schedule.")) }
         }
     }
 
@@ -73,7 +74,7 @@ class ScheduleViewModel @Inject constructor(
         try {
             repo.sync()
             val events = repo.range(14)
-            _state.update { it.copy(syncing = false, events = events, message = "Calendar synced.") }
+            _state.update { it.copy(syncing = false, events = events, loaded = true, message = "Calendar synced.") }
             RefreshWorker.runNow(ctx)
         } catch (e: HttpException) {
             val problem = e.code() == 409
@@ -84,14 +85,14 @@ class ScheduleViewModel @Inject constructor(
                 )
             }
         } catch (e: Exception) {
-            _state.update { it.copy(syncing = false, error = e.message ?: "Sync failed.") }
+            _state.update { it.copy(syncing = false, error = friendly(e, "Sync failed.")) }
         }
     }
 
     /** Re-run Google sign-in so the user can tick the Calendar permission. */
     fun reconnectGoogle() = viewModelScope.launch {
         try { auth.signInWithGoogle() } catch (e: Exception) {
-            _state.update { it.copy(error = e.message ?: "Could not open Google sign-in.") }
+            _state.update { it.copy(error = friendly(e, "Could not open Google sign-in.")) }
         }
     }
 
@@ -103,7 +104,7 @@ class ScheduleViewModel @Inject constructor(
         try {
             val n = repo.assignAllWithTitle(placeId, title, onlyMissing)
             reload("Location set on $n events.")
-        } catch (e: Exception) { _state.update { it.copy(error = e.message ?: "Could not save.") } }
+        } catch (e: Exception) { _state.update { it.copy(error = friendly(e, "Could not save.")) } }
     }
 
     fun setBuffer(eventId: String, minutes: Int?) = viewModelScope.launch {
@@ -112,6 +113,10 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
+    fun resetPlan() { _state.update { it.copy(plan = null, planError = null, planLoading = false) } }
+    fun clearPlace(eventId: String) = viewModelScope.launch {
+        run("Place removed.") { repo.clearPlace(eventId) }
+    }
     fun loadPlan(eventId: String) = viewModelScope.launch {
         _state.update { it.copy(plan = null, planError = null, planLoading = true) }
         val ev = _state.value.events.firstOrNull { it.id == eventId }
@@ -137,7 +142,16 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
-    /** FastAPI puts the reason in a {"detail": "..."} body. */
+    /** Plain-language failure text; never shows a raw exception message such as "HTTP 500". */
+    private fun friendly(e: Exception, fallback: String): String = when (e) {
+        is HttpException -> (if (e.code() == 401 || e.code() == 403) null else httpDetail(e)) ?: when (e.code()) {
+            401, 403 -> "Your session ended. Sign in again."
+            in 500..599 -> "The server had a problem. Try again in a moment."
+            else -> "$fallback (${e.code()})"
+        }
+        is java.io.IOException -> "No connection. Check your internet and try again."
+        else -> fallback
+    }    /** FastAPI puts the reason in a {"detail": "..."} body. */
     private fun httpDetail(e: HttpException): String? = try {
         Regex("\"detail\"\\s*:\\s*\"([^\"]+)\"")
             .find(e.response()?.errorBody()?.string() ?: "")
@@ -148,13 +162,13 @@ class ScheduleViewModel @Inject constructor(
 
     private suspend fun run(msg: String, block: suspend () -> Unit) {
         try { block(); reload(msg) } catch (e: Exception) {
-            _state.update { it.copy(error = e.message ?: "Could not save.") }
+            _state.update { it.copy(error = friendly(e, "Could not save.")) }
         }
     }
 
     private suspend fun reload(msg: String) {
         val events = repo.range(14)
-        _state.update { it.copy(events = events, message = msg) }
+        _state.update { it.copy(events = events, loaded = true, message = msg) }
         RefreshWorker.runNow(ctx)   // re-arm leave alarms with the new place or buffer
     }
 }

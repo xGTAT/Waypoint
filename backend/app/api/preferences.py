@@ -6,7 +6,8 @@ Each category has a custom buffer_minutes value that feeds into the
 departure time calculation.
 """
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Header, HTTPException, Depends
+from app.core.idempotency import run_once
 from pydantic import BaseModel
 
 from app.core.database import get_service_client
@@ -47,19 +48,27 @@ async def list_categories(user: CurrentUser):
 
 
 @router.post("/categories", response_model=CategoryOut, status_code=201)
-async def create_category(body: CategoryCreate, user: CurrentUser):
-    """Create a new event category."""
-    client = get_service_client()
-    result = (
-        client.table("event_categories")
-        .insert({
-            "user_id": user["sub"],
-            "name": body.name,
-            "buffer_minutes": body.buffer_minutes,
-        })
-        .execute()
-    )
-    return result.data[0]
+async def create_category(
+    body: CategoryCreate,
+    user: CurrentUser,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=64),
+):
+    """Create a new event category. An Idempotency-Key makes retries return the first result."""
+
+    async def handler():
+        client = get_service_client()
+        result = (
+            client.table("event_categories")
+            .insert({
+                "user_id": user["sub"],
+                "name": body.name,
+                "buffer_minutes": body.buffer_minutes,
+            })
+            .execute()
+        )
+        return result.data[0]
+
+    return await run_once(user["sub"], "categories", idempotency_key, body.model_dump(), handler)
 
 
 @router.patch("/categories/{category_id}", response_model=CategoryOut)

@@ -75,6 +75,7 @@ class RouteSummary(BaseModel):
     traffic_delay_minutes: int
     congested: bool
     polyline: list[tuple[float, float]] = []
+    maps_url: str | None = None
 
 
 class DispatchPlan(BaseModel):
@@ -90,3 +91,4 @@ class DispatchPlan(BaseModel):
     alternative: RouteSummary | None = None
     message: str
     computed_at: datetime
+

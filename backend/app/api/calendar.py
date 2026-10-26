@@ -17,6 +17,19 @@ from app.services.calendar_sync import CalendarAccessError, CalendarSyncService
 router = APIRouter(prefix="/calendar", tags=["Calendar"])
 
 
+def local_midnight_utc(tz_offset_min: int | None) -> datetime:
+    """Start of the user's current day as a UTC instant. `tz_offset_min` is the phone's
+    UTC offset in minutes east of UTC (IST = 330). Without it, the UTC day is used."""
+    now = datetime.now(timezone.utc)
+    if tz_offset_min is None:
+        return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if not -14 * 60 <= tz_offset_min <= 14 * 60:
+        raise HTTPException(422, "Invalid time zone offset.")
+    zone = timezone(timedelta(minutes=tz_offset_min))
+    local = now.astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
+    return local.astimezone(timezone.utc)
+
+
 @router.post("/sync", response_model=SyncResponse)
 async def sync_calendar(
     user: CurrentUser,
@@ -45,6 +58,7 @@ async def sync_calendar(
 @router.get("/events", response_model=list[CalendarEventOut])
 async def get_todays_events(
     user: CurrentUser,
+    tz_offset_min: int | None = Query(None, description="Phone UTC offset in minutes, e.g. 330"),
     settings: Settings = Depends(get_settings),
 ):
     """
@@ -55,7 +69,7 @@ async def get_todays_events(
     """
     user_id = user["sub"]
     service = CalendarSyncService(settings)
-    events = await service.get_events_today(user_id)
+    events = await service.get_events_today(user_id, local_midnight_utc(tz_offset_min))
     return events
 
 
@@ -71,10 +85,11 @@ async def events_in_range(
     days: int = Query(14, ge=1, le=60),
     start: datetime | None = None,
     needs_location: bool = False,
+    tz_offset_min: int | None = Query(None, description="Phone UTC offset in minutes, e.g. 330"),
 ):
     """Events from `start` (default: start of today UTC) for `days` days. Use
     needs_location=true to list the events that still need a place assigned."""
-    start = start or datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    start = start or local_midnight_utc(tz_offset_min)
     q = (
         get_service_client().table("calendar_events").select(EVENT_COLS)
         .eq("user_id", user["sub"])
@@ -146,6 +161,17 @@ async def bulk_assign_place(body: BulkAssignIn, user: CurrentUser):
     return AssignResult(updated=len(ids))
 
 
+@router.delete("/events/{event_id}/location")
+async def clear_event_location(event_id: UUID, user: CurrentUser):
+    """Remove the place from one event. Saved places and other events are untouched."""
+    res = get_service_client().table("calendar_events") \
+        .update({"place_id": None, "location_name": None, "lat": None, "lng": None, "location_source": "cleared"}) \
+        .eq("id", str(event_id)).eq("user_id", user["sub"]).execute()
+    if not res.data:
+        raise HTTPException(404, "Event not found.")
+    return {"cleared": True}
+
+
 @router.put("/events/{event_id}/buffer")
 async def set_event_buffer(event_id: UUID, body: BufferOverrideIn, user: CurrentUser):
     """Per-event arrival buffer. Send null to fall back to category / general default."""
@@ -155,3 +181,4 @@ async def set_event_buffer(event_id: UUID, body: BufferOverrideIn, user: Current
     if not res.data:
         raise HTTPException(404, "Event not found.")
     return res.data[0]
+

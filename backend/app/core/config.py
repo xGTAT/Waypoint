@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     tomtom_api_key: str = ""
     # Routing free tier is 20K requests a month (docs.tomtom.com/pricing); stop at 90% so we never go over.
     tomtom_monthly_limit: int = 18000
+    # Set TRAFFIC_ENABLED=false to serve every other endpoint with live traffic switched off.
+    traffic_enabled: bool = True
 
     # ── App ────────────────────────────────────────────────
     allowed_origins: str = "http://localhost:3000"

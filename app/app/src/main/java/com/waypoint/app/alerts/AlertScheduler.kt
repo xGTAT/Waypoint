@@ -30,7 +30,51 @@ object AlertScheduler {
         )
     }
 
+    private fun reg(c: Context) = c.getSharedPreferences("alert_registry", Context.MODE_PRIVATE)
+
+    /** Every event id that has (or had) an alarm registered; removed only after its alarms are cancelled. */
+    fun registered(c: Context): Set<String> = reg(c).all.keys
+
+    /** One-time reset: API 34+ cancelAll() clears only THIS app's alarms (orphans from before the registry); the refresh worker then re-arms from the store and the live plan. */
+    fun resetOnce(c: Context) {
+        val meta = c.getSharedPreferences("alert_registry_meta", Context.MODE_PRIVATE)
+        val state = object : CleanupState {
+            override fun epochDone() = meta.getInt("cleanup_epoch", 0)
+            override fun pending() = meta.getBoolean("cleanup_pending", false)
+            override fun setPending(v: Boolean) = meta.edit().putBoolean("cleanup_pending", v).commit()
+            override fun setEpochDone(e: Int) = meta.edit().putInt("cleanup_epoch", e).commit()
+        }
+        LegacyAlarmCleanup.run(
+            state, Build.VERSION.SDK_INT,
+            { (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancelAll() },
+            {
+                val now = System.currentTimeMillis()
+                for (id in LeaveAlertStore.ids(c)) LeaveAlertStore.get(c, id)?.let {
+                    rearmEntry(c, it, now)
+                }
+            },
+        )
+    }
+
+    /**
+     * An interrupted epoch cleanup leaves its pending marker set. On the next process start, ask the
+     * refresh worker to run now: it repeats the cleanup (API 34+) and re-arms every stored alert.
+     * Android cannot guarantee when that worker runs, and a process that never restarts is not helped.
+     */
+    fun rearmEntry(c: Context, a: StoredAlert, now: Long) {
+        for (arm in AlertPolicy.rearmPlan(a, now)) when (arm.kind) {
+            AlarmKind.LEAVE -> scheduleLeave(c, arm.eventId, arm.atMs)
+            AlarmKind.RECHECK -> scheduleRecheck(c, arm.eventId, arm.atMs)
+        }
+    }
+
+    fun recoverIfInterrupted(c: Context) {
+        val meta = c.getSharedPreferences("alert_registry_meta", Context.MODE_PRIVATE)
+        AlertPolicy.recoverIfInterrupted(meta.getBoolean("cleanup_pending", false)) { RefreshWorker.runNow(c) }
+    }
+
     fun scheduleLeave(c: Context, eventId: String, atMs: Long) {
+        reg(c).edit().putString(eventId, "1").commit()
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val p = pi(c, ACTION_LEAVE, eventId)
         if (exactAllowed(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
@@ -39,15 +83,17 @@ object AlertScheduler {
 
     /** Inexact wake-up shortly before the alert to refresh traffic. */
     fun scheduleRecheck(c: Context, eventId: String, atMs: Long) {
+        reg(c).edit().putString(eventId, "1").commit()
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi(c, ACTION_RECHECK, eventId))
     }
 
-    fun cancelAll(c: Context) { for (id in LeaveAlertStore.ids(c).toList()) cancel(c, id) }
+    fun cancelAll(c: Context) { for (id in (LeaveAlertStore.ids(c) + registered(c)).toList()) cancel(c, id) }
 
     fun cancel(c: Context, eventId: String) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.cancel(pi(c, ACTION_LEAVE, eventId)); am.cancel(pi(c, ACTION_RECHECK, eventId))
         LeaveAlertStore.remove(c, eventId)
+        reg(c).edit().remove(eventId).commit()
     }
 }

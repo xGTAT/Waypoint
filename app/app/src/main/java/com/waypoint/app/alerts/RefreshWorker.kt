@@ -48,9 +48,10 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val repo = EntryPointAccessors.fromApplication(ctx, RefreshEntryPoint::class.java).planRepository()
         val now = System.currentTimeMillis()
+        AlertScheduler.resetOnce(ctx)
         // Re-arm from the local store first: alarms are lost on reboot and the network may be down.
         for (id in LeaveAlertStore.ids(ctx)) LeaveAlertStore.get(ctx, id)?.let {
-            if (it.leaveAtMs > now) AlertScheduler.scheduleLeave(ctx, id, it.leaveAtMs)
+            AlertScheduler.rearmEntry(ctx, it, now)
         }
         val events = try { repo.range(2) } catch (e: retrofit2.HttpException) {
             if (e.code() == 401) { AlertScheduler.cancelAll(ctx); return Result.success() }   // signed out
@@ -69,9 +70,9 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
                 ev.id, p.title ?: "your event", leave, start,
                 OffsetDateTime.parse(p.computedAt).toInstant().toEpochMilli(),
                 p.bufferMinutes, p.usual.travelMinutes, p.usual.trafficDelayMinutes,
-                if (alt != null) p.usual.travelMinutes - alt.travelMinutes else 0, alt?.label, p.origin,
+                if (alt != null) p.usual.travelMinutes - alt.travelMinutes else 0, alt?.label, p.origin, ev.lat, ev.lng,
             )
-            LeaveAlertStore.put(ctx, a)
+            if (!AlertPolicy.persisted { LeaveAlertStore.put(ctx, a) }) continue   // not durable: never arm an alarm the receiver could not validate; retry next run
             if (leave > now) {
                 AlertScheduler.scheduleLeave(ctx, ev.id, leave)
                 val recheck = leave - 10 * 60_000L
@@ -81,7 +82,7 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
                 Notifier.leaveNow(ctx, a)
             }
         }
-        for (id in LeaveAlertStore.ids(ctx) - live) AlertScheduler.cancel(ctx, id)
+        for (id in (LeaveAlertStore.ids(ctx) + AlertScheduler.registered(ctx)) - live) AlertScheduler.cancel(ctx, id)
         return Result.success()
     }
 
