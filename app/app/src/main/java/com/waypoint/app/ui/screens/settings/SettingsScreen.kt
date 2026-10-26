@@ -53,7 +53,8 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val realState by viewModel.uiState.collectAsState()
+    val uiState = debugSettingsState(realState)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAddDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var submitted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
