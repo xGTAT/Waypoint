@@ -59,7 +59,7 @@ fun HomeSkeleton() {
         SkeletonBlock(Modifier.fillMaxWidth().height(sheetStart.dp), corner = 0.dp, alphaScale = 0.6f)
         androidx.compose.material3.Surface(
             Modifier.fillMaxWidth().weight(1f),
-            color = HomeLayout.sheetColor(androidx.compose.foundation.isSystemInDarkTheme()),
+            color = HomeLayout.sheetColor(),
             shape = RoundedCornerShape(topStart = HomeLayout.SHEET_CORNER_DP.dp, topEnd = HomeLayout.SHEET_CORNER_DP.dp),
         ) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
