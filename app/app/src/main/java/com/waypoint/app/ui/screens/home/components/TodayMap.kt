@@ -47,9 +47,6 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
     val ctx: Context = LocalContext.current
     val fix = rememberUserFix().value
     val styleTick = remember { androidx.compose.runtime.mutableStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(mapRef.value) {
-        mapRef.value?.addOnDidFinishLoadingStyleListener { styleTick.value = styleTick.value + 1 }
-    }
     androidx.compose.runtime.LaunchedEffect(fix, mapRef.value, dark, styleTick.value) {
         val m = mapRef.value
         m?.getStyle { st -> drawMePin(ctx, st, fix, dark) }
@@ -59,11 +56,9 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
         val m = mapRef.value ?: return@LaunchedEffect
         if (lat == null && fix != null && !cameraDone.value) {
             cameraDone.value = true
-            m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lng), if (fix.live) 15.0 else 12.5))
-            // Centre on the part of the map above the sheet, not on the full-screen map centre.
             val dn = ctx.resources.displayMetrics.density
-            val shift = (m.height / 2f - sheetTopDp * dn / 2f)
-            if (shift > 0f) m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.scrollBy(0f, shift))
+            m.setPadding(0, 0, 0, (sheetTopDp.coerceAtLeast(0f) * dn).toInt())
+            m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lng), if (fix.live) 15.0 else 12.5))
         }
     }
     val mapView = remember { MapLibre.getInstance(ctx); MapView(ctx) }
@@ -94,6 +89,7 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
             factory = {
                 mapView.getMapAsync { map ->
                     mapRef.value = map
+                    mapView.addOnDidFinishLoadingStyleListener { styleTick.value = styleTick.value + 1 }
                     map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { st -> if (dark) darkenMapStyle(st) }
                     map.uiSettings.isAttributionEnabled = false
                     map.uiSettings.isLogoEnabled = false
