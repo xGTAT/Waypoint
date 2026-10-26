@@ -178,3 +178,30 @@ fun CategoriesSkeleton(knownCount: Int = 0) {
         }
     }
 }
+
+/** One Week event placeholder, same row geometry as EventRow: time column, accent bar, title line, then a chip-sized pill. */
+@Composable
+fun WeekSkeletonRow() {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.Top,
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.width(56.dp).padding(top = 2.dp)) {
+            SkeletonBlock(Modifier.width(36.dp).height(14.dp), corner = 4.dp)
+        }
+        SkeletonBlock(Modifier.width(4.dp).height(52.dp), corner = 2.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(18.dp), corner = 6.dp)
+            Spacer(Modifier.height(6.dp))
+            SkeletonBlock(Modifier.width(120.dp).height(28.dp), corner = 14.dp)
+        }
+    }
+}
+
+/** Week loading list: three event rows. */
+@Composable
+fun WeekSkeleton() {
+    val show = rememberAfterDelay()
+    Column(Modifier.then(hiddenUntil(show))) { repeat(3) { WeekSkeletonRow() } }
+}

@@ -14,7 +14,7 @@ internal fun darkFillColor(id: String): String = when {
     id == "water" -> "#14456F"
     id == "building" -> "#2A2A2A"
     id == "park" || id.startsWith("landcover_wood") || id.startsWith("landcover_grass") ||
-        id.startsWith("landcover_wetland") || id == "landuse_pitch" || id == "landuse_cemetery" -> "#1B4D28"
+        id.startsWith("landcover_wetland") || id == "landuse_pitch" || id == "landuse_cemetery" -> "#236B35"
     id == "landcover_sand" -> "#2A2414"
     id == "landuse_residential" -> "#0D0D0D"
     else -> "#101010"
@@ -27,7 +27,7 @@ internal fun darkLineColor(id: String): String = when {
     id.contains("secondary_tertiary") -> "#7A6A4A"
     id.contains("rail") -> "#444444"
     id.startsWith("boundary") -> "#555555"
-    id.startsWith("park_outline") -> "#2A6A3A"
+    id.startsWith("park_outline") -> "#3A8A4D"
     else -> "#4A4A4A"
 }
 

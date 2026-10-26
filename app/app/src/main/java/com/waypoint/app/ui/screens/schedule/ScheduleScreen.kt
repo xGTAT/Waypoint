@@ -74,13 +74,7 @@ fun WeekContent(
             )
         }
         when {
-            loading && events.isEmpty() -> repeat(3) { val showSk = com.waypoint.app.ui.screens.home.components.rememberAfterDelay()
-                androidx.compose.material3.Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).height(64.dp).then(com.waypoint.app.ui.screens.home.components.hiddenUntil(showSk)),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                ) {}
-            }
+            loading && events.isEmpty() -> com.waypoint.app.ui.screens.home.components.WeekSkeleton()
             loadError != null && events.isEmpty() -> Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text(loadError)
                 androidx.compose.material3.TextButton(onClick = onRetry) { Text("Retry") }

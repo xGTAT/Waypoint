@@ -137,6 +137,11 @@ class UiPreviewTest {
         notifOk = false, exactOk = true, locationOk = false, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
         onBufferChosen = {}, onDelete = {}, onChangeHome = {}, onAddPlace = {}, serverCard = {},
     )
+    @Composable private fun weekLoading() = com.waypoint.app.ui.screens.schedule.WeekContent(
+        today0, emptyList(), today0, {}, {}, {}, false, false, {}, loading = true,
+    )
+    @Test fun week_skeleton_light() = shot("26_week_skeleton.png", false, freezeClock = true, advanceMs = 500) { shell("schedule") { weekLoading() } }
+    @Test fun week_skeleton_dark() = shot("26_week_skeleton.png", true, freezeClock = true, advanceMs = 500) { shell("schedule") { weekLoading() } }
     @Test fun places_loading_light() = shot("21_places_loading.png", false, freezeClock = true) { shell("places") { placesLoading() } }
     @Test fun places_loading_dark() = shot("21_places_loading.png", true, freezeClock = true) { shell("places") { placesLoading() } }
     @Test fun places_skeleton_light() = shot("22_places_skeleton.png", false, freezeClock = true, advanceMs = 500) { shell("places") { placesLoading() } }
