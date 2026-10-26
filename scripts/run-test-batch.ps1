@@ -50,7 +50,7 @@ function Run-Stage([string]$name, [string]$file, [string[]]$arguments, [string]$
   $sw.Stop()
   $code = $p.ExitCode
   $script:stages += [pscustomobject]@{ stage = $name; exit = $code; seconds = [math]::Round($sw.Elapsed.TotalSeconds, 1); log = $log }
-  "{0,-16} exit={1} {2}s" -f $name, $code, [math]::Round($sw.Elapsed.TotalSeconds, 1)
+  ("{0,-16} exit={1} {2}s" -f $name, $code, [math]::Round($sw.Elapsed.TotalSeconds, 1)) | Out-Host
   return $code
 }
 
@@ -61,7 +61,7 @@ $null = Run-Stage 'backend-pytest' $ps @('-NoProfile', '-File', (Join-Path $repo
 # 3. Gradle build and unit tests (laptop). Each suite runs even if an earlier one failed.
 $gw = Join-Path $repo 'app\gradlew.bat'
 $build = Run-Stage 'android-build' $gw @(':app:assembleDebug', '--console=plain') (Join-Path $repo 'app')
-$null = Run-Stage 'android-unit' $gw @(':app:testDebugUnitTest', '--console=plain') (Join-Path $repo 'app')
+$null = Run-Stage 'android-unit' $gw @(':app:cleanTestDebugUnitTest', ':app:testDebugUnitTest', '--console=plain') (Join-Path $repo 'app')
 
 # 4. Install only when the build succeeded. Data is kept (-r). No uninstall, no pm clear.
 $apk = Join-Path $repo 'app\app\build\outputs\apk\debug\app-debug.apk'
