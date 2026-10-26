@@ -63,8 +63,8 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
         notifOk = Notifier.canNotify(ctx); exactOk = AlertScheduler.exactAllowed(ctx); onPauseOrDispose { }
     }
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = it }
-    var locOk by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
-    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { locOk = it }
+    var locOk by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED || androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
+    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> locOk = r.values.any { it } }
 
     PlacesBody(
         st = st.copy(places = st.places.filter { it.id !in pend }), removed = st.places.filter { it.id in pend && it.id !in started }, onUndo = vm::undoDelete, notifOk = notifOk, exactOk = exactOk, locationOk = locOk, onOpenSettings = onOpenSettings,
@@ -72,7 +72,7 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
         onAskExact = {
             if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
         },
-        onAskLocation = { askLoc.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+        onAskLocation = { askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
         onBufferChosen = vm::setDefaultBuffer, onDelete = vm::deletePlace,
         onChangeHome = { target = Target.HOME; vm.clearResults() },
         onAddPlace = { target = Target.PLACE; vm.clearResults() },

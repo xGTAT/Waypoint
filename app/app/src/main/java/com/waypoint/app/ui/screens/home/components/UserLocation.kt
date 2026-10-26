@@ -71,10 +71,11 @@ fun rememberUserFix(): State<UserFix?> {
         }
     }
     DisposableEffect(ctx) {
-        val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val granted = fine || ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!granted) { state.value = stored(ctx); return@DisposableEffect onDispose {} }
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val providers = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        val providers = listOfNotNull("fused", LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, if (fine) LocationManager.GPS_PROVIDER else null)
         // A reading the OS handed us that is not current is never shown as "last seen": only a place we saw live ourselves is.
         fun push(l: Location) {
             if (isCurrent(l)) {
