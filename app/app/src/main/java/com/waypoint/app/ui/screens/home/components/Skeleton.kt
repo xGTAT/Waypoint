@@ -1,5 +1,6 @@
 package com.waypoint.app.ui.screens.home.components
 
+import androidx.compose.foundation.layout.heightIn
 import android.provider.Settings
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -180,7 +181,7 @@ fun CategoriesSkeleton(knownCount: Int = -1) {
             repeat(knownCount) {
                 androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth(), shape = androidx.compose.material3.MaterialTheme.shapes.large) {
                     androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
-                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SkeletonBlock(Modifier.width(120.dp).height(16.dp), corner = 6.dp)
                                 SkeletonBlock(Modifier.width(80.dp).height(12.dp), corner = 6.dp)
@@ -188,9 +189,8 @@ fun CategoriesSkeleton(knownCount: Int = -1) {
                             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                             SkeletonBlock(Modifier.size(40.dp), corner = 20.dp)
                         }
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
-                        SkeletonBar(1f, 8.dp)
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                        // Same 48dp row the loaded slider takes, so the stack height matches the loaded cards.
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = androidx.compose.ui.Alignment.CenterStart) { SkeletonBar(1f, 8.dp) }
                     }
                 }
             }
