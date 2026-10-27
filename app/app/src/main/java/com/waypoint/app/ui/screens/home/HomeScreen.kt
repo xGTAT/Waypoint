@@ -189,7 +189,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     schedule: ScheduleViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val realUiState by viewModel.uiState.collectAsState()
+    val uiState = debugHomeState(realUiState)
     val isSyncing by viewModel.isSyncing.collectAsState()
     val leave by viewModel.leave.collectAsState()
     val sched by schedule.state.collectAsState()
