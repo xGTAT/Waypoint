@@ -55,7 +55,7 @@ fun SkeletonBar(width: Float, height: Dp, modifier: Modifier = Modifier) {
 
 /** Today first-load layout, same structure as the loaded screen: map area on top, rounded sheet below with date, title, two header buttons and the first card. */
 @Composable
-fun HomeSkeleton() {
+fun HomeSkeleton(shape: HomeShape? = null) {
     val sheetStart = HomeLayout.sheetStart(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
         SkeletonBlock(Modifier.fillMaxWidth().height(sheetStart.dp), corner = 0.dp, alphaScale = 0.6f)
@@ -84,12 +84,14 @@ fun HomeSkeleton() {
                     androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { SkeletonBlock(Modifier.size(24.dp), corner = 12.dp) }
                     androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { SkeletonBlock(Modifier.size(24.dp), corner = 12.dp) }
                 }
-                SkeletonBlock(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(112.dp), corner = 12.dp)
+                // Banner height and event count come from the last real load on this device and account; unknown draws neither.
+                val bannerDp = shape?.bannerDp ?: 0f
+                if (bannerDp > 0f) SkeletonBlock(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(bannerDp.dp), corner = 12.dp)
                 androidx.compose.foundation.layout.Spacer(Modifier.height(20.dp))
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     SkeletonBar(0.25f, 16.dp)
                 }
-                repeat(2) {
+                repeat(shape?.events ?: 0) {
                     androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         SkeletonBlock(Modifier.width(44.dp).height(16.dp), corner = 6.dp)
                         androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
@@ -103,8 +105,8 @@ fun HomeSkeleton() {
 
 /** Shows nothing for the first 300 ms so quick loads never flash placeholders; the layout is identical to the loaded screen. */
 @Composable
-fun DelayedHomeSkeleton() {
-    if (rememberAfterDelay()) HomeSkeleton()
+fun DelayedHomeSkeleton(shape: HomeShape? = null) {
+    if (rememberAfterDelay()) HomeSkeleton(shape)
 }
 
 /** True once 300 ms have passed, so quick loads never flash placeholders. */

@@ -5,6 +5,7 @@ import com.composables.icons.lucide.RefreshCw as LuRefreshCw
 import com.composables.icons.lucide.Settings as LuSettings
 
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.clickable
 
@@ -85,7 +86,7 @@ fun TodayContent(
     today: LocalDate, leave: LeavePlanState, events: List<CalendarEventDto>,
     onSettings: () -> Unit, onRefreshLeave: () -> Unit, onSetPlace: () -> Unit, onEvent: (CalendarEventDto) -> Unit,
     now: ZonedDateTime = ZonedDateTime.now(),
-    onSync: () -> Unit = {}, isSyncing: Boolean = false,
+    onSync: () -> Unit = {}, isSyncing: Boolean = false, onBannerDp: (Float) -> Unit = {},
 ) {
     val mapEv = events.firstOrNull { it.lat != null && it.lng != null }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
@@ -155,7 +156,10 @@ androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the map") 
             }
             IconButton(onClick = onSettings) { Icon(Lucide.LuSettings, "Settings") }
         }
-        if (leave !is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
+        val bannerDensity = androidx.compose.ui.platform.LocalDensity.current.density
+        Box(Modifier.fillMaxWidth().onSizeChanged { onBannerDp(it.height / bannerDensity) }) {
+            if (leave !is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
+        }
         Spacer(Modifier.height(20.dp))
         SectionHeader("Your day", if (events.size == 1) "1 event" else "${events.size} events")
         upcomingFirst(events).forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
@@ -191,6 +195,17 @@ fun HomeScreen(
 ) {
     val realUiState by viewModel.uiState.collectAsState()
     val uiState = debugHomeState(realUiState)
+    val shapeCtx = androidx.compose.ui.platform.LocalContext.current
+    val shapeKey = remember { com.waypoint.app.ui.screens.home.components.HomeShapeCache.key(shapeCtx, viewModel.accountId()) }
+    val skeletonShape = remember { debugHomeShape(shapeCtx) ?: shapeKey?.let { com.waypoint.app.ui.screens.home.components.HomeShapeCache.read(shapeCtx, it) } }
+    var bannerDp by remember { mutableStateOf<Float?>(null) }
+    val loadedCount = (uiState as? HomeUiState.Success)?.events?.size
+    androidx.compose.runtime.LaunchedEffect(bannerDp, loadedCount) {
+        val b = bannerDp
+        if (shapeKey != null && b != null && loadedCount != null && !debugHomeActive(shapeCtx)) {
+            com.waypoint.app.ui.screens.home.components.HomeShapeCache.write(shapeCtx, shapeKey, com.waypoint.app.ui.screens.home.components.HomeShape(b, loadedCount))
+        }
+    }
     val isSyncing by viewModel.isSyncing.collectAsState()
     val leave by viewModel.leave.collectAsState()
     val sched by schedule.state.collectAsState()
@@ -203,7 +218,7 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
     ) {
         when (val state = uiState) {
-            is HomeUiState.Loading -> com.waypoint.app.ui.screens.home.components.DelayedHomeSkeleton()
+            is HomeUiState.Loading -> com.waypoint.app.ui.screens.home.components.DelayedHomeSkeleton(skeletonShape)
             is HomeUiState.Error -> com.waypoint.app.ui.screens.home.components.ErrorWithMap {
                 SyncErrorBody(state.message, isSyncing, onRetry = { viewModel.loadEvents() }, onSync = { viewModel.syncCalendar() },
                     onReconnect = if (state.needsReconnect) ({ viewModel.reconnectGoogle() }) else null)
@@ -212,7 +227,7 @@ fun HomeScreen(
                 TodayContent(
                     LocalDate.now(), leave, state.events,
                     onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
-                    onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing,
+                    onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing, onBannerDp = { bannerDp = it },
                     onEvent = { selected = it; schedule.loadPlan(it.id) },
                 )
         }

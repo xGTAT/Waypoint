@@ -39,6 +39,8 @@ class HomeViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context,
 ) : ViewModel() {
 
+    fun accountId(): String? = authRepository.currentUserId
+
     private val _leave = MutableStateFlow<LeavePlanState>(LeavePlanState.None)
     val leave: StateFlow<LeavePlanState> = _leave.asStateFlow()
 
