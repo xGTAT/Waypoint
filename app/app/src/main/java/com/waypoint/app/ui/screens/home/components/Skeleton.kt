@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,7 @@ fun SkeletonBlock(modifier: Modifier, corner: Dp = 10.dp, alphaScale: Float = 1f
     ).value
     Spacer(
         modifier.alpha(a)
-            .background(androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f * alphaScale), RoundedCornerShape(corner))
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = (if (androidx.compose.material3.MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.20f else 0.10f) * alphaScale), RoundedCornerShape(corner))
     )
 }
 
