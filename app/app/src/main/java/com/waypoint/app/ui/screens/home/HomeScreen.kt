@@ -46,7 +46,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -87,26 +86,41 @@ fun TodayContent(
     onSettings: () -> Unit, onRefreshLeave: () -> Unit, onSetPlace: () -> Unit, onEvent: (CalendarEventDto) -> Unit,
     now: ZonedDateTime = ZonedDateTime.now(),
     onSync: () -> Unit = {}, isSyncing: Boolean = false, onBannerDp: (Float) -> Unit = {},
+    later: List<LaterPlan> = emptyList(),
 ) {
     val mapEv = events.firstOrNull { it.lat != null && it.lng != null }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
 val sheetStart = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetStart(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     val scrollSt = androidx.compose.foundation.rememberScrollState()
 val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(sheetStart) }
-    com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = (leave as? LeavePlanState.Live)?.plan?.usual?.polyline.orEmpty(), alt = (leave as? LeavePlanState.Live)?.plan?.alternative?.polyline.orEmpty())
+    com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = (leave as? LeavePlanState.Live)?.plan?.usual?.polyline.orEmpty(), alt = (leave as? LeavePlanState.Live)?.plan?.alternative?.polyline.orEmpty(), more = later.mapNotNull { (it.state as? LeavePlanState.Live)?.plan?.usual?.polyline })
         var pillOpen by remember { mutableStateOf(false) }
-        (leave as? LeavePlanState.Live)?.let { lv ->
-            val t = java.time.OffsetDateTime.parse(lv.plan.leaveAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+        // The pill leads with the first event's plan, or the first later plan when the first event has no place.
+        val pillPlan = LaterSelection.pillPlan(leave, later)
+        pillPlan?.let { pp ->
+            val t = java.time.OffsetDateTime.parse(pp.leaveAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
             androidx.compose.material3.Surface(
                 modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 48.dp).clickable { pillOpen = !pillOpen }.minimumInteractiveComponentSize().zIndex(10f).alpha(if (scrollSt.value > 40) 0f else 1f),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                color = androidx.compose.ui.graphics.Color(0xFF2A2640),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shadowElevation = 6.dp
             ) {
-                androidx.compose.material3.Text((if (java.time.Duration.between(java.time.OffsetDateTime.parse(lv.plan.computedAt).toInstant(), java.time.Instant.now()).toMinutes() >= 10) "Was $t" else "Leave at $t"), color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                androidx.compose.material3.Text((if (java.time.Duration.between(java.time.OffsetDateTime.parse(pp.computedAt).toInstant(), java.time.Instant.now()).toMinutes() >= 10) "Was $t" else "Leave at $t"), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
-    if (pillOpen && leave is LeavePlanState.Live && scrollSt.value <= 40) { Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 96.dp, start = 12.dp, end = 12.dp).zIndex(11f)) { LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier, now = now) } }
+    if (pillOpen && pillPlan != null && scrollSt.value <= 40) { Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 96.dp, start = 12.dp, end = 12.dp).zIndex(11f)) {
+        // Bounded height + scroll so every row (and its Maps button) is reachable at any font size or viewport; the pill above stays put and tapping it collapses the card.
+        val firstId = (leave as? LeavePlanState.Live)?.plan?.eventId
+        val firstEv = events.firstOrNull { it.id == firstId }
+        // Available height = the measured height of this screen's content box (the nav host already ends above the bottom bar and the status bar is padded)
+        // minus the 96dp top offset applied to the Box above. No bottom margin: a gap there showed the list text under the card. No forced minimum, so a very small viewport scrolls instead of overflowing.
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
+                if (leave is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier, now = now)
+                LaterToday(later, now = now, first = firstEv?.let { LaterPlan(it.id, it.title ?: "First event", LeavePlanState.None, it.lat, it.lng) })
+            }
+        } } }
     var boxHpx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         Column(Modifier.fillMaxSize().onSizeChanged { boxHpx = it.height }.verticalScroll(scrollSt)) {
                 val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -146,7 +160,7 @@ androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the map") 
                     ) {
                         androidx.compose.foundation.layout.Box(
                             Modifier.width(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_WIDTH_DP.dp).height(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_HEIGHT_DP.dp).background(
-                                androidx.compose.ui.graphics.Color(0x332A2640),
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
                                 androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
                     }
         ScreenHeader(today.format(kickerFormatter), "Today") {
@@ -208,15 +222,12 @@ fun HomeScreen(
     }
     val isSyncing by viewModel.isSyncing.collectAsState()
     val leave by viewModel.leave.collectAsState()
+    val later by viewModel.later.collectAsState()
     val sched by schedule.state.collectAsState()
     var selected by remember { mutableStateOf<CalendarEventDto?>(null) }
     val notice by viewModel.notice.collectAsState()
 
-    PullToRefreshBox(
-        isRefreshing = isSyncing,
-        onRefresh = { viewModel.syncCalendar() },
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-    ) {
+    Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         when (val state = uiState) {
             is HomeUiState.Loading -> com.waypoint.app.ui.screens.home.components.DelayedHomeSkeleton(skeletonShape)
             is HomeUiState.Error -> com.waypoint.app.ui.screens.home.components.ErrorWithMap {
@@ -228,6 +239,7 @@ fun HomeScreen(
                     LocalDate.now(), leave, state.events,
                     onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
                     onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing, onBannerDp = { bannerDp = it },
+                    later = later,
                     onEvent = { selected = it; schedule.loadPlan(it.id) },
                 )
         }

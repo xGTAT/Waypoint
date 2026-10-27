@@ -32,8 +32,8 @@ def _run(prior_source):
     ev = {"id": "g1", "summary": "Class", "location": "VIT Pune",
           "start": {"dateTime": "2026-10-27T10:00:00+05:30"},
           "end": {"dateTime": "2026-10-27T11:00:00+05:30"}}
-    asyncio.run(svc._process_event(ev, "u1"))
-    return svc.db.rows[0]
+    # _process_event builds the row; the caller (sync_user_events) upserts the batch.
+    return asyncio.run(svc._process_event(ev, "u1"))
 
 
 def test_sync_keeps_cleared_place():
@@ -58,5 +58,27 @@ def test_sync_applies_calendar_location_when_not_cleared():
     ev = {"id": "g1", "summary": "Class", "location": "VIT Pune",
           "start": {"dateTime": "2026-10-27T10:00:00+05:30"},
           "end": {"dateTime": "2026-10-27T11:00:00+05:30"}}
-    asyncio.run(svc._process_event(ev, "u1"))
-    assert svc.db.rows[0]["location_source"] == "calendar"
+    row = asyncio.run(svc._process_event(ev, "u1"))
+    assert row["location_source"] == "calendar"
+
+
+def test_keep_rows_flagged_for_separate_upsert():
+    assert _run("user").get("_keep_user_place") is True
+    assert _run("cleared").get("_keep_user_place") is True
+
+
+def test_geo_rows_carry_all_place_keys():
+    # Rows in the geocoded upsert batch must share one uniform shape: PostgREST
+    # fills keys missing in some rows of a batch with NULL, wiping saved places.
+    svc = calendar_sync.CalendarSyncService.__new__(calendar_sync.CalendarSyncService)
+    svc.db = _DB()
+    svc._prior = {"g1": {"gcal_event_id": "g1", "location_source": None}}
+    async def geo(addr):
+        return None, None
+    svc._geocode_address = geo
+    ev = {"id": "g1", "summary": "Class", "location": "Somewhere",
+          "start": {"dateTime": "2026-10-27T10:00:00+05:30"},
+          "end": {"dateTime": "2026-10-27T11:00:00+05:30"}}
+    row = asyncio.run(svc._process_event(ev, "u1"))
+    for k in ("place_id", "location_name", "lat", "lng", "location", "location_source"):
+        assert k in row
