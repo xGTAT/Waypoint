@@ -34,6 +34,8 @@ class SettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
+    fun accountId(): String? = authRepo.currentUserId
+
     init {
         loadCategories()
     }

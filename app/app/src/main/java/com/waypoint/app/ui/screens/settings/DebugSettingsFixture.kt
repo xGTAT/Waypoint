@@ -26,3 +26,11 @@ internal fun debugSettingsState(real: SettingsUiState): SettingsUiState {
     }
     return state.value
 }
+
+/** DEBUG BUILDS ONLY: remembered-count stand-in for fixture runs ("cats_hint" in wp_debug_fixture), so no real account hint is read or written. */
+@Composable
+internal fun debugCategoryHint(): Int? {
+    if (!com.waypoint.app.BuildConfig.DEBUG) return null
+    val ctx = LocalContext.current
+    return remember { ctx.getSharedPreferences("wp_debug_fixture", android.content.Context.MODE_PRIVATE).getInt("cats_hint", -1) }
+}

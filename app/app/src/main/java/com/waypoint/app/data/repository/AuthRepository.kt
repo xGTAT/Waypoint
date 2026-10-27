@@ -28,6 +28,9 @@ class AuthRepository @Inject constructor(
 ) {
     private val prefs get() = ctx.getSharedPreferences("waypoint_auth", android.content.Context.MODE_PRIVATE)
 
+    /** Id of the signed-in account, or null when nobody is. Scopes on-device display hints to one account. */
+    val currentUserId: String? get() = supabase.auth.currentUserOrNull()?.id
+
     /**
      * Observe the current session state.
      * Emits null while Supabase is still loading the session from storage,

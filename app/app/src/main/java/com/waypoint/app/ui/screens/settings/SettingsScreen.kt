@@ -57,9 +57,12 @@ fun SettingsScreen(
     val uiState = debugSettingsState(realState)
     // Remember how many categories the user had, so the next load can reserve the same room. Synthetic debug state is never stored.
     val hintPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("wp_ui_hints", android.content.Context.MODE_PRIVATE)
-    val lastCategoryCount = remember { hintPrefs.getInt("categories_count", -1) }
+    // The hint belongs to one account: no signed-in account means no hint, and another account never sees this one.
+    val hintKey = remember { viewModel.accountId()?.let { "categories_count_$it" } }
+    val debugHint = if (uiState !== realState) debugCategoryHint() else null
+    val lastCategoryCount = remember { debugHint ?: hintKey?.let { hintPrefs.getInt(it, -1) } ?: -1 }
     androidx.compose.runtime.LaunchedEffect(realState.isLoading, realState.categories.size, realState.errorMessage, realState.loadFailed) {
-        if (uiState === realState && !realState.isLoading && realState.errorMessage == null && !realState.loadFailed) hintPrefs.edit().putInt("categories_count", realState.categories.size).apply()
+        if (hintKey != null && uiState === realState && !realState.isLoading && realState.errorMessage == null && !realState.loadFailed) hintPrefs.edit().putInt(hintKey, realState.categories.size).apply()
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAddDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
