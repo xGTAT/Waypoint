@@ -120,7 +120,7 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
                     androidx.compose.material3.Text((if (java.time.Duration.between(java.time.OffsetDateTime.parse(pp.computedAt).toInstant(), java.time.Instant.now()).toMinutes() >= 10) "Was $t" else "Leave at $t"), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = if (missingPerms.isEmpty()) 16.dp else 6.dp))
                     if (missingPerms.isNotEmpty()) {
                         // Small tappable badge: tap explains which alert permission is off. Its own clickable, so the pill does not toggle.
-                        androidx.compose.material3.Icon(LuTriangleAlert, contentDescription = "Alert permission warning", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.minimumInteractiveComponentSize().padding(end = 8.dp).size(18.dp).clickable { showPermNote = true })
+                        androidx.compose.material3.Icon(Lucide.LuTriangleAlert, contentDescription = "Alert permission warning", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.minimumInteractiveComponentSize().padding(end = 8.dp).size(18.dp).clickable { showPermNote = true })
                     }
                 }
                 if (showPermNote) {
