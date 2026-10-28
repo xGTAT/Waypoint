@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.luminance
 import android.content.Context
 import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -32,7 +35,7 @@ import org.maplibre.android.maps.Style
 
 /** Map layer for Today. Tiles come from OpenFreeMap (OpenStreetMap data); attribution is shown. */
 @Composable
-fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: List<List<Double>> = emptyList(), alt: List<List<Double>> = emptyList(), sheetTopDp: Float = 260f) {
+fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: List<List<Double>> = emptyList(), alt: List<List<Double>> = emptyList(), sheetTopDp: Float = 260f, more: List<List<List<Double>>> = emptyList()) {
     // Preview and JVM-test seam: the real MapLibre view needs native libs that only exist on device.
     if (androidx.compose.ui.platform.LocalInspectionMode.current) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFE9E4DA)))
@@ -40,29 +43,13 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
     }
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     val mapRef = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
-    androidx.compose.runtime.LaunchedEffect(usual, alt, mapRef.value, sheetTopDp, dark) {
+    // The map shows only event places and routes. It never reads or draws the phone's location (the "show my location" display was dropped).
+    androidx.compose.runtime.LaunchedEffect(usual, alt, more, lat, lng, mapRef.value, sheetTopDp, dark) {
         val m = mapRef.value
-        m?.getStyle { st -> drawRoutes(m, st, usual, alt, sheetTopDp, dark) }
+        m?.getStyle { st -> drawRoutes(m, st, usual, alt, sheetTopDp, dark, more, if (lat != null && lng != null) listOf(lat, lng) else null) }
     }
     val ctx: Context = LocalContext.current
-    val fix = rememberUserFix().value
     val styleTick = remember { androidx.compose.runtime.mutableStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(fix, mapRef.value, dark, styleTick.value) {
-        val m = mapRef.value
-        m?.getStyle { st -> drawMePin(ctx, st, fix, dark) }
-    }
-    val cameraDone = remember { androidx.compose.runtime.mutableStateOf(false) }
-    val cameraLive = remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(fix, mapRef.value) {
-        val m = mapRef.value ?: return@LaunchedEffect
-        if (lat == null && fix != null && (!cameraDone.value || (fix.live && !cameraLive.value))) {
-            cameraDone.value = true
-            if (fix.live) cameraLive.value = true
-            val dn = ctx.resources.displayMetrics.density
-            m.setPadding(0, 0, 0, (sheetTopDp.coerceAtLeast(0f) * dn).toInt())
-            m.moveCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(fix.lat, fix.lng), fixZoom(fix)))
-        }
-    }
     val mapView = remember { MapLibre.getInstance(ctx); MapView(ctx) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, mapView) {
@@ -96,14 +83,26 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
                     map.uiSettings.isAttributionEnabled = false
                     map.uiSettings.isLogoEnabled = false
                     map.cameraPosition = CameraPosition.Builder()
-                        .target(LatLng(lat ?: fix?.lat ?: 18.5204, lng ?: fix?.lng ?: 73.8567))
-                        .zoom(if (lat != null) 14.0 else if (fix != null) fixZoom(fix) else 11.5).build()
+                        .target(LatLng(lat ?: 18.5204, lng ?: 73.8567))
+                        .zoom(if (lat != null) 14.0 else 11.5).build()
                 }
                 mapView as View
             },
         )
-        if (lat != null && usual.size < 2) Box(Modifier.align(Alignment.Center).padding(bottom = 36.dp)) {
-            Text("\uD83D\uDCCD", fontSize = 30.sp)
+        // The loaded state's sheet overlay eats map gestures, so zoom also gets explicit controls.
+        Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = sheetTopDp.dp + 12.dp)) {
+            listOf("+", "−").forEach { label ->
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.padding(vertical = 3.dp).clickable {
+                        val m = mapRef.value ?: return@clickable
+                        m.animateCamera(if (label == "+") org.maplibre.android.camera.CameraUpdateFactory.zoomIn() else org.maplibre.android.camera.CameraUpdateFactory.zoomOut())
+                    },
+                ) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Text(label, fontSize = 20.sp) } }
+            }
         }
         Text(
             "OpenFreeMap  OpenMapTiles  OpenStreetMap contributors",
@@ -124,12 +123,4 @@ fun ErrorWithMap(content: @Composable () -> Unit) {
             color = (if (androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF0D0D0D) else androidx.compose.ui.graphics.Color(0xFFFAF6F0)),
         ) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() } }
     }
-}
-
-
-/** Street level only for a precise live fix; an approximate or last-seen place is shown wider. */
-private fun fixZoom(f: UserFix): Double = when {
-    f.precise -> 15.0
-    f.live -> 13.0
-    else -> 12.5
 }

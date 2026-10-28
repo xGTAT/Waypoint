@@ -122,7 +122,7 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
             }
         } } }
     var boxHpx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-        Column(Modifier.fillMaxSize().onSizeChanged { boxHpx = it.height }.verticalScroll(scrollSt)) {
+        Column(Modifier.fillMaxSize().onSizeChanged { boxHpx = it.height }) {
                 val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
                 val dens = androidx.compose.ui.platform.LocalDensity.current.density
         val reducedMotionOn = com.waypoint.app.ui.design.rememberReducedMotion()
@@ -137,8 +137,8 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
             }
         }
                 Spacer(Modifier.height(sheetTop.value.dp))
-    androidx.compose.material3.Surface(Modifier.fillMaxWidth().heightIn(min = (boxHpx / dens).dp - sheetTop.value.dp), color = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetColor(), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp, topEnd = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp)) {
-    Column {
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth().height(((boxHpx / dens) - sheetTop.value).coerceAtLeast(0f).dp), color = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetColor(), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp, topEnd = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp)) {
+    Column(Modifier.verticalScroll(scrollSt)) {
                     androidx.compose.foundation.layout.Box(
                         Modifier.fillMaxWidth().height(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_ROW_DP.dp)
                             .draggable(

@@ -178,10 +178,12 @@ fun PlacesBody(
 }
 
 @Composable
+@android.annotation.SuppressLint("MissingPermission")
 internal fun SearchDialog(
     t: Target, results: List<GeocodeResultDto>, searching: Boolean, attempted: Boolean, error: String?,
     onSearch: (String) -> Unit, onDismiss: () -> Unit, onPick: (GeocodeResultDto, String) -> Unit,
 ) {
+    val ctx = LocalContext.current
     var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (t == Target.HOME) "Home" else "") }
     AlertDialog(
@@ -192,6 +194,17 @@ internal fun SearchDialog(
                 if (t == Target.PLACE) OutlinedTextField(name, { name = it }, label = { Text("Name (e.g. College)") }, singleLine = true)
                 OutlinedTextField(q, { q = it }, label = { Text("Search address") }, singleLine = true,
                     trailingIcon = { TextButton(onClick = { onSearch(q) }) { Text("Search") } })
+                TextButton(onClick = {
+                    val fine = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val coarse = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) {
+                        val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                        val loc = lm.getProviders(true).mapNotNull { p0 -> runCatching { lm.getLastKnownLocation(p0) }.getOrNull() }.maxByOrNull { it.time }
+                        if (loc != null) {
+                            onPick(GeocodeResultDto("Current location", loc.latitude, loc.longitude), name)
+                        } else android.widget.Toast.makeText(ctx, "No location fix yet. Open Maps once, then retry.", android.widget.Toast.LENGTH_LONG).show()
+                    } else android.widget.Toast.makeText(ctx, "Location permission is off. Enable it for Waypoint in Android settings.", android.widget.Toast.LENGTH_LONG).show()
+                }) { Text("Use current location") }
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 if (!searching && error == null && attempted && results.isEmpty())

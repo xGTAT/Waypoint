@@ -35,6 +35,9 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
         profileCache = null
     }
 
+    /** Last cached list, fresh or stale, with no network call: a reopened tab draws it instantly while a stale cache refetches in the background. */
+    fun peekRange(days: Int = 14): List<CalendarEventDto>? = rangeCache[days]?.second
+
     suspend fun range(days: Int = 14, force: Boolean = false): List<CalendarEventDto> {
         if (!force) rangeCache[days]?.let { if (fresh(it.first)) return it.second }
         val gen0 = generation; val r = api.getRange(days)
@@ -81,10 +84,10 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
     suspend fun setBuffer(eventId: String, minutes: Int?) =
         api.setEventBuffer(eventId, BufferOverrideRequest(minutes)).also { invalidate() }
 
-    /** Live traffic leave time: deliberately never cached. */
-    suspend fun plan(eventId: String) = api.getPlan(eventId)
+    /** Live traffic leave time. Not cached here: the backend keeps one plan per event for a short window, so repeat reads are free. polyline = true also asks for the route geometry for the map. origin "home" plans from the saved home even when the phone location is fresh; "auto" (alerts) keeps the old rule. */
+    suspend fun plan(eventId: String, polyline: Boolean = false, origin: String = "auto") = api.getPlan(eventId, polyline, origin)
 
-    suspend fun postLocation(lat: Double, lng: Double) = api.postLocation(lat, lng)
+    suspend fun postLocation(lat: Double, lng: Double, ageSeconds: Long? = null) = api.postLocation(lat, lng, ageSeconds)
 
     suspend fun sync() = api.syncCalendar().also { invalidate() }
 }

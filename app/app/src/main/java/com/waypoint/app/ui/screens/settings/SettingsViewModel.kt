@@ -36,6 +36,8 @@ class SettingsViewModel @Inject constructor(
 
     fun accountId(): String? = authRepo.currentUserId
 
+    fun accountEmail(): String? = authRepo.currentUserEmail
+
     init {
         loadCategories()
     }
@@ -63,7 +65,7 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(deleteBusy = true, deleteMessage = null)
         viewModelScope.launch {
             val result = try {
-                SavedDataDeleter({ planRepo.deleteSavedData(it) }, { planRepo.invalidate() }).delete(typed)
+                SavedDataDeleter({ planRepo.deleteSavedData(it) }, { planRepo.invalidate(); authRepo.clearWeekHints() }).delete(typed)
             } finally { deleteGuard.finish() }
             _uiState.value = _uiState.value.copy(deleteBusy = false, deleteMessage = result.message())
             if (result != SavedDataDeleteResult.Unavailable && result != SavedDataDeleteResult.WrongPhrase) loadCategories()

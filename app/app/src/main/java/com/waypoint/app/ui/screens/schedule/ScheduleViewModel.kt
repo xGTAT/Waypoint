@@ -47,12 +47,19 @@ class ScheduleViewModel @Inject constructor(
 
     init { refresh() }
 
+    fun accountId(): String? = auth.currentUserId
+
     /**
      * Load the two-week view. The repository serves warm cached data, so
      * re-opening the Week tab is instant and only a cold cache hits the server.
      */
     fun refresh() = viewModelScope.launch {
-        if (_state.value.events.isEmpty()) _state.update { it.copy(loading = true, error = null) }
+        if (_state.value.events.isEmpty()) {
+            // Warm cache beats the skeleton: draw it now; a stale cache refetches below without blocking.
+            val warm = repo.peekRange(14)
+            if (warm != null) _state.update { it.copy(events = warm, loading = false, error = null) }
+            else _state.update { it.copy(loading = true, error = null) }
+        }
         try {
             coroutineScope {
                 val eventsD = async { repo.range(14) }

@@ -144,6 +144,14 @@ if (!uiState.isLoading && uiState.errorMessage == null && uiState.categories.isE
             }
 
             item {
+                val signedInEmail = remember { viewModel.accountEmail() }
+                if (signedInEmail != null) Column(Modifier.fillMaxWidth()) {
+                    Text("Signed in as", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(signedInEmail, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+
+            item {
                 FilledTonalButton(
                     onClick = { viewModel.signOut() },
                     modifier = Modifier.fillMaxWidth(),

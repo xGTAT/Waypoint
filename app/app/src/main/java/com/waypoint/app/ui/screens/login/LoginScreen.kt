@@ -1,7 +1,6 @@
 package com.waypoint.app.ui.screens.login
 
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Compass as LuCompass
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -29,6 +27,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -63,28 +65,47 @@ fun LoginScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
+        // The splash's settled mark glides up from screen centre into the logo spot, shared-element-style.
+        val reducedMotion = com.waypoint.app.ui.design.rememberReducedMotion()
+        val glide = remember { androidx.compose.animation.core.Animatable(if (reducedMotion) 1f else 0f) }
+        var markCenter by remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+        var boxCenter by remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+        LaunchedEffect(markCenter, boxCenter) {
+            if (!reducedMotion && markCenter != null && boxCenter != null && glide.value == 0f) {
+                kotlinx.coroutines.delay(320)  // let the nav fade settle before the glide
+                glide.animateTo(1f, androidx.compose.animation.core.tween(450, easing = com.waypoint.app.ui.design.WpEase))
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .onGloballyPositioned { c -> if (boxCenter == null) boxCenter = c.positionInRoot() + androidx.compose.ui.geometry.Offset(c.size.width / 2f, c.size.height / 2f) },
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedVisibility(
-                visible = true,
-                enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else fadeIn() + slideInVertically { it / 2 },
-            ) {
-                Column(
+            Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 ) {
-                    // App icon
-                    Icon(
-                        imageVector = Lucide.LuCompass,
-                        contentDescription = "Waypoint logo",
-                        modifier = Modifier.size(80.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                    // 0.64533 = splash mark width (MARK_W_UNITS * UNIT_DP) over 80dp, so the handoff is pixel-exact
+                    com.waypoint.app.ui.design.WaypointMark(
+                        Modifier
+                            .size(80.dp)
+                            .onGloballyPositioned { c -> if (markCenter == null) markCenter = c.positionInRoot() + androidx.compose.ui.geometry.Offset(c.size.width / 2f, c.size.height / 2f) }
+                            .graphicsLayer {
+                                val mc = markCenter; val bc = boxCenter
+                                if (mc != null && bc != null) {
+                                    val p = 1f - glide.value
+                                    translationX = (bc.x - mc.x) * p
+                                    translationY = (bc.y - mc.y) * p
+                                    val s = 0.64533f + (1f - 0.64533f) * glide.value
+                                    scaleX = s; scaleY = s
+                                } else if (!reducedMotion) alpha = 0f
+                            },
                     )
+                    // Everything below fades in as the mark lands.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = glide.value }) {
 
                     Spacer(modifier = Modifier.height(24.dp))
 
