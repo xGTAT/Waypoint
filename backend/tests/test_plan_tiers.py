@@ -62,7 +62,7 @@ def cache_setup(monkeypatch):
     built = {"n": 0}
     now = datetime.now(timezone.utc)
 
-    async def fake_build(user_id, event_id, settings, polyline=False, origin_mode="auto", now=None, prefetched=None):
+    async def fake_build(user_id, event_id, settings, polyline=False, origin_mode="auto", db=None, fetch=None, now=None, prefetched=None):
         built["n"] += 1
         from app.models.waypoint import DispatchPlan, RouteSummary
         def route(label):
