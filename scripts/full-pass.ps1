@@ -11,7 +11,9 @@ function Rec($name, $ok, $detail) {
     $line = ('{0} | {1} | {2}' -f ($(if ($ok) {'PASS'} else {'FAIL'}), $name, $detail))
     $script:results.Add($line); Write-Host $line
 }
-'=== full-pass ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ===' | Tee-Object $logFile
+$hdr = '=== full-pass ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ==='
+Write-Host $hdr
+$hdr | Out-File -Encoding utf8 $logFile
 
 # 1. Backend unit tests
 Push-Location (Join-Path $repo 'backend')
