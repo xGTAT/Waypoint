@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -32,7 +33,7 @@ private fun day(s: String) = OffsetDateTime.parse(s).atZoneSameInstant(ZoneId.sy
 fun WeekContent(
     today: LocalDate, events: List<CalendarEventDto>, selected: LocalDate, onSelect: (LocalDate) -> Unit,
     onEvent: (CalendarEventDto) -> Unit, onSync: () -> Unit, syncing: Boolean, calendarProblem: Boolean, onReconnect: () -> Unit,
-    loading: Boolean = false, loadError: String? = null, onRetry: () -> Unit = onSync,
+    loading: Boolean = false, loadError: String? = null, onRetry: () -> Unit = onSync, weekShape: WeekShape? = null,
 ) {
     val days = remember(today) { List(14) { today.plusDays(it.toLong()) } }
     val byDay = remember(events) { events.groupBy { day(it.startTime) } }
@@ -72,8 +73,15 @@ fun WeekContent(
                 style = WpType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        // The line a loaded day with places shows ("Live leave time..."), invisible, only when the last load showed it, so rows do not jump on arrival.
+        if (loading && events.isEmpty() && weekShape?.carLine == true) Row(
+            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp).alpha(0f), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.size(16.dp)); Spacer(Modifier.width(8.dp))
+            Text(if (selected == today) "Live leave time is on the Today tab" else "Leave time is checked live on the day, not guessed ahead", style = WpType.meta)
+        }
         when {
-            loading && events.isEmpty() -> com.waypoint.app.ui.screens.home.components.WeekSkeleton()
+            loading && events.isEmpty() -> com.waypoint.app.ui.screens.home.components.WeekSkeleton(weekShape)
             loadError != null && events.isEmpty() -> Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text(loadError)
                 androidx.compose.material3.TextButton(onClick = onRetry) { Text("Retry") }
@@ -91,6 +99,18 @@ fun ScheduleScreen(
     vm: ScheduleViewModel = hiltViewModel(),
 ) {
     val st by vm.state.collectAsState()
+    val dbgLoading = debugWeekLoading()
+    // DEBUG ONLY synthetic Week states (null in release and whenever no fixture is set). They replace the real state entirely, so they
+    // never read the account, the server or the cache, and nothing is written.
+    val fx = debugWeekMode()
+    // Skeleton rows follow today's list from the last real load on this device and account (times and place flags only). Under a debug fixture
+    // the loaded fixture's own shape is used so the two states can be compared. Unknown draws generic rows.
+    val shapeCtx = androidx.compose.ui.platform.LocalContext.current
+    val shapeKey = remember { WeekShapeCache.key(shapeCtx, vm.accountId()) }
+    val cachedShape = remember { if (fx != null) weekShapeOf(debugWeekEvents("loaded"), LocalDate.now()) else shapeKey?.let { WeekShapeCache.read(shapeCtx, it, LocalDate.now()) } }
+    LaunchedEffect(st.events, st.loading, st.error) {
+        if (shapeKey != null && fx == null && !dbgLoading && !st.loading && st.error == null) LocalDate.now().let { d -> WeekShapeCache.write(shapeCtx, shapeKey, weekShapeOf(st.events, d), d) }
+    }
     var selectedEvent by remember { mutableStateOf<CalendarEventDto?>(null) }
     var selectedDay by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(LocalDate.now()) }
     val snack = remember { SnackbarHostState() }
@@ -101,11 +121,14 @@ fun ScheduleScreen(
     }
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         WeekContent(
-            LocalDate.now(), st.events, selectedDay, { selectedDay = it },
+            LocalDate.now(), if (fx != null) debugWeekEvents(fx) else if (dbgLoading) emptyList() else st.events, selectedDay, { selectedDay = it },
             onEvent = { selectedEvent = it; vm.resetPlan() },
-            onSync = { vm.syncCalendar() }, syncing = st.loading || st.syncing,
-            loading = st.loading, loadError = lastError, onRetry = { vm.refresh() },
-            calendarProblem = st.calendarAccessProblem, onReconnect = { vm.reconnectGoogle() },
+            onSync = { vm.syncCalendar() }, syncing = if (fx != null) fx == "loading" else st.loading || st.syncing || dbgLoading,
+            loading = if (fx != null) fx == "loading" else st.loading || dbgLoading,
+            loadError = if (fx != null) (if (fx == "error") "Could not load your schedule. (debug fixture)" else null) else lastError,
+            onRetry = { vm.refresh() },
+            calendarProblem = if (fx != null) false else st.calendarAccessProblem, onReconnect = { vm.reconnectGoogle() },
+            weekShape = if (selectedDay == LocalDate.now()) cachedShape else null,
         )
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
     }

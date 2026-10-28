@@ -221,7 +221,7 @@ fun EventSheetContent(
 ) {
     var chosen by remember { mutableStateOf(ev.placeId) }
     var pickOpen by remember { mutableStateOf(false) }
-    var applyAll by remember { mutableStateOf(false) }
+    var applyAll by remember { mutableStateOf(true) }
     var buffer by remember { mutableIntStateOf(ev.bufferOverrideMinutes ?: general) }
     var routeOpen by remember { mutableStateOf(false) }
     val title = ev.title ?: ""

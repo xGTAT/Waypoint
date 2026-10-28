@@ -34,5 +34,5 @@ internal fun debugHomeShape(ctx: android.content.Context): com.waypoint.app.ui.s
 internal fun debugHomeActive(ctx: android.content.Context): Boolean {
     if (!com.waypoint.app.BuildConfig.DEBUG) return false
     val p = ctx.getSharedPreferences("wp_debug_fixture", android.content.Context.MODE_PRIVATE)
-    return p.contains("home_delay") || p.contains("home_shape")
+    return p.contains("home_delay") || p.contains("home_shape") || p.contains("home_routes")
 }

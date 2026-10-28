@@ -30,6 +30,9 @@ sealed interface LeavePlanState {
     data class Unavailable(val eventTitle: String, val reason: String) : LeavePlanState
 }
 
+/** Leave plan for one later event today, from the backend's own plan for that event. */
+data class LaterPlan(val eventId: String, val title: String, val state: LeavePlanState, val lat: Double? = null, val lng: Double? = null)
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val calendarRepository: CalendarRepository,
@@ -44,23 +47,27 @@ class HomeViewModel @Inject constructor(
     private val _leave = MutableStateFlow<LeavePlanState>(LeavePlanState.None)
     val leave: StateFlow<LeavePlanState> = _leave.asStateFlow()
 
+    private fun planFailure(e: HttpException): String = when (e.code()) {
+                    503 -> (e.response()?.errorBody()?.string() ?: "").let { b -> if (b.contains("traffic_paused")) "Live traffic is switched off for now." else if (b.contains("traffic_quota")) "Live traffic is paused for now to stay inside the free monthly limit." else "Live traffic is unavailable right now." }
+                    400, 422 -> (e.response()?.errorBody()?.string() ?: "").let { b -> if (b.contains("home location")) "Set your home location to see routes and leave times from home." else "We could not work out a leave time for this event. Check its location and try again." }
+                    else -> "Could not get a leave time (${e.code()})."
+    }
+
     /** Live-traffic leave time for the next upcoming event. */
     fun loadLeavePlan(events: List<CalendarEventDto>) {
+        if (DebugRouteFixture.active(ctx)) { applyRouteFixture(); return }
         val now = System.currentTimeMillis()
-        val next = events.firstOrNull { OffsetDateTime.parse(it.startTime).toInstant().toEpochMilli() > now }
-        if (next == null) { _leave.value = LeavePlanState.None; return }
+        val next = LaterSelection.next(events, now)
+        if (next == null) { _leave.value = LeavePlanState.None; clearLaterPlans(); return }
         val title = next.title ?: "your next event"
-        if (next.lat == null) { _leave.value = LeavePlanState.NeedsLocation(title); return }
+        if (next.lat == null) { _leave.value = LeavePlanState.NeedsLocation(title); loadLaterPlans(events, null); return }
+        loadLaterPlans(events, next.id)
         viewModelScope.launch {
             _leave.value = LeavePlanState.Loading
             _leave.value = try {
-                LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(next.id) })
+                LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(next.id, polyline = true, origin = "home") })
             } catch (e: HttpException) {
-                LeavePlanState.Unavailable(title, when (e.code()) {
-                    503 -> (e.response()?.errorBody()?.string() ?: "").let { b -> if (b.contains("traffic_paused")) "Live traffic is switched off for now." else if (b.contains("traffic_quota")) "Live traffic is paused for now to stay inside the free monthly limit." else "Live traffic is unavailable right now." }
-                    400, 422 -> "We could not work out a leave time for this event. Check its location and try again."
-                    else -> "Could not get a leave time (${e.code()})."
-                })
+                LeavePlanState.Unavailable(title, planFailure(e))
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
  LeavePlanState.Unavailable(title, "This is taking too long. Try again in a moment.")
  } catch (e: Exception) {
@@ -68,6 +75,41 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
+
+    private val _later = MutableStateFlow<List<LaterPlan>>(emptyList())
+    val later: StateFlow<List<LaterPlan>> = _later.asStateFlow()
+    private var laterJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Plans for the other upcoming events today that have a place: same local day, not the first event,
+     * no duplicates. One request per event, read through the backend's short-lived plan cache, so it adds
+     * no traffic lookups beyond the ones the alert refresh already makes. Nothing is derived from the first plan.
+     */
+    private fun loadLaterPlans(events: List<CalendarEventDto>, firstId: String?) {
+        laterJob?.cancel()
+        val rest = LaterSelection.later(events, firstId, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
+        if (rest.isEmpty()) { _later.value = emptyList(); return }
+        _later.value = rest.map { LaterPlan(it.id, it.title ?: "Event", LeavePlanState.Loading, it.lat, it.lng) }
+        laterJob = viewModelScope.launch {
+            for (e in rest) {
+                val title = e.title ?: "Event"
+                val st: LeavePlanState = try {
+                    LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(e.id, polyline = true, origin = "home") })
+                } catch (t: kotlinx.coroutines.TimeoutCancellationException) {
+                    LeavePlanState.Unavailable(title, "This is taking too long.")
+                } catch (h: HttpException) {
+                    LeavePlanState.Unavailable(title, planFailure(h))
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    throw c
+                } catch (t: Exception) {
+                    LeavePlanState.Unavailable(title, "No leave time right now.")
+                }
+                _later.value = _later.value.map { if (it.eventId == e.id) it.copy(state = st) else it }
+            }
+        }
+    }
+
+    fun clearLaterPlans() { laterJob?.cancel(); _later.value = emptyList() }
 
     fun refreshLeave() {
         (uiState.value as? HomeUiState.Success)?.let { loadLeavePlan(it.events) }
@@ -81,17 +123,31 @@ class HomeViewModel @Inject constructor(
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
     init {
-        loadEvents()
+        startLoad(usePrefetch = true)
     }
 
     private var loadJob: kotlinx.coroutines.Job? = null
 
-    fun loadEvents() {
+    /** Debug fixture only (see DebugRouteFixture): synthetic events and plans, no repository, network or worker. */
+    private fun applyRouteFixture() {
+        val d = DebugRouteFixture.build(DebugRouteFixture.mode(ctx) ?: return, opts = DebugRouteFixture.opts(ctx))
+        laterJob?.cancel()
+        _uiState.value = HomeUiState.Success(d.events)
+        _leave.value = d.first?.let { LeavePlanState.Live(it) } ?: LeavePlanState.NeedsLocation(d.firstTitle ?: "")
+        _later.value = d.later
+    }
+
+    fun loadEvents() = startLoad(usePrefetch = false)
+
+    /** usePrefetch is true only for the first load from init; refresh, retry and sync never reuse it. */
+    private fun startLoad(usePrefetch: Boolean) {
+        if (DebugRouteFixture.active(ctx)) { applyRouteFixture(); return }
         if (loadJob?.isActive == true) return  // ignore taps while a load is running
+        val pre = if (usePrefetch) HomePrefetch.consume(authRepository.currentUserId) else null
         loadJob = viewModelScope.launch {
             _uiState.value = HomeUiState.Loading
             try {
-                val events = kotlinx.coroutines.withTimeout(20000) { calendarRepository.getTodaysEvents() }
+                val events = pre?.await()?.getOrThrow() ?: kotlinx.coroutines.withTimeout(20000) { calendarRepository.getTodaysEvents() }
                 _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 _uiState.value = HomeUiState.Error("Waypoint is taking too long to respond. Check your connection and try again.", false)
@@ -111,6 +167,7 @@ class HomeViewModel @Inject constructor(
     /** Reconnect Google: sign out (works offline), which sends the user to the login screen. */
     fun reconnectGoogle() {
         viewModelScope.launch {
+            HomePrefetch.clear()
             try { com.waypoint.app.ui.screens.places.PlaceDeleteQueue.onSignOut(); planRepository.invalidate(); preferencesRepository.onSignOut(); authRepository.signOut() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 _uiState.value = HomeUiState.Error("Couldn't sign out: " + (e.message ?: "unknown error"))
             }
@@ -118,6 +175,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun syncCalendar() {
+        if (DebugRouteFixture.active(ctx)) return
         if (!_isSyncing.compareAndSet(false, true)) return  // a sync is already running
         viewModelScope.launch {
             try {

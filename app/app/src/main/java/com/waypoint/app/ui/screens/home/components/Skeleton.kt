@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -53,6 +54,15 @@ fun SkeletonBar(width: Float, height: Dp, modifier: Modifier = Modifier) {
     SkeletonBlock(modifier.fillMaxWidth(width).height(height))
 }
 
+/** A bar as tall as one line of [style] at the current font scale: the text is drawn transparent and the block fills its box. */
+@Composable
+private fun SkeletonTextBar(width: Float, text: String, style: androidx.compose.ui.text.TextStyle) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(width)) {
+        SkeletonBlock(Modifier.matchParentSize().padding(vertical = 2.dp), corner = 6.dp)
+        androidx.compose.material3.Text(text, style = style, color = Color.Transparent, maxLines = 1)
+    }
+}
+
 /** Today first-load layout, same structure as the loaded screen: map area on top, rounded sheet below with date, title, two header buttons and the first card. */
 @Composable
 fun HomeSkeleton(shape: HomeShape? = null) {
@@ -68,7 +78,7 @@ fun HomeSkeleton(shape: HomeShape? = null) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(HomeLayout.HANDLE_ROW_DP.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                     androidx.compose.foundation.layout.Box(
                         Modifier.width(HomeLayout.HANDLE_WIDTH_DP.dp).height(HomeLayout.HANDLE_HEIGHT_DP.dp)
-                            .background(androidx.compose.ui.graphics.Color(0x332A2640), RoundedCornerShape(2.dp)),
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
                     )
                 }
                 // Same paddings as ScreenHeader, the banner card, SectionHeader and event rows on the loaded screen.
@@ -77,9 +87,9 @@ fun HomeSkeleton(shape: HomeShape? = null) {
                     verticalAlignment = androidx.compose.ui.Alignment.Top,
                 ) {
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                        SkeletonBar(0.3f, 12.dp)
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
-                        SkeletonBar(0.3f, 28.dp)
+                        // Invisible text in the real styles sizes each bar, so heights follow the system font scale like the loaded header.
+                        SkeletonTextBar(0.3f, "KICKER", com.waypoint.app.ui.design.WpType.kicker)
+                        SkeletonTextBar(0.3f, "Title", com.waypoint.app.ui.design.WpType.title)
                     }
                     androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { SkeletonBlock(Modifier.size(24.dp), corner = 12.dp) }
                     androidx.compose.foundation.layout.Box(Modifier.size(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) { SkeletonBlock(Modifier.size(24.dp), corner = 12.dp) }
@@ -89,15 +99,10 @@ fun HomeSkeleton(shape: HomeShape? = null) {
                 if (bannerDp > 0f) SkeletonBlock(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(bannerDp.dp), corner = 12.dp)
                 androidx.compose.foundation.layout.Spacer(Modifier.height(20.dp))
                 androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    SkeletonBar(0.25f, 16.dp)
+                    SkeletonTextBar(0.25f, "Section", com.waypoint.app.ui.design.WpType.section)
                 }
-                repeat(shape?.events ?: 0) {
-                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        SkeletonBlock(Modifier.width(44.dp).height(16.dp), corner = 6.dp)
-                        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
-                        SkeletonBar(0.5f, 16.dp)
-                    }
-                }
+                // Same row geometry as the loaded EventRow (56dp time column, 4x52dp accent bar, title, chip-sized line).
+                repeat(shape?.events ?: 0) { WeekSkeletonRow() }
             }
         }
     }
@@ -200,29 +205,53 @@ fun CategoriesSkeleton(knownCount: Int = -1) {
     }
 }
 
-/** One Week event placeholder, same row geometry as EventRow: time column, accent bar, title line, then a chip-sized pill. */
+/**
+ * One Week event placeholder with the same layout as EventRow. Each bar sits on an invisible Text with the loaded text style, so line heights
+ * and the time column width follow the user's font size (a fixed dp bar did not, which shifted the stem and the row pitch). [time] is the row's
+ * real time text when known (the width of "HH:mm" differs by digits), and [placed] picks the second line: true is the pin line, anything else
+ * the "Where is this?" chip, the taller of the two. Unknown rows use the chip line, so a generic skeleton is approximate.
+ */
 @Composable
-fun WeekSkeletonRow() {
+fun WeekSkeletonRow(time: String = "00:00", placed: Boolean? = null) {
+    val clear = Color.Transparent
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = androidx.compose.ui.Alignment.Top,
     ) {
-        androidx.compose.foundation.layout.Box(Modifier.width(56.dp).padding(top = 2.dp)) {
-            SkeletonBlock(Modifier.width(36.dp).height(14.dp), corner = 4.dp)
+        androidx.compose.foundation.layout.Box(Modifier.widthIn(min = 56.dp).padding(top = 2.dp)) {
+            SkeletonBlock(Modifier.matchParentSize().padding(vertical = 2.dp), corner = 4.dp)
+            androidx.compose.material3.Text(time, style = com.waypoint.app.ui.design.WpType.time, color = clear, maxLines = 1, softWrap = false)
         }
         SkeletonBlock(Modifier.width(4.dp).height(52.dp), corner = 2.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(18.dp), corner = 6.dp)
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.5f)) {
+                SkeletonBlock(Modifier.matchParentSize().padding(vertical = 2.dp), corner = 6.dp)
+                androidx.compose.material3.Text("Event", style = com.waypoint.app.ui.design.WpType.rowTitle, color = clear, maxLines = 1)
+            }
             Spacer(Modifier.height(6.dp))
-            SkeletonBlock(Modifier.width(120.dp).height(28.dp), corner = 14.dp)
+            if (placed == true) androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Spacer(Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.6f)) {
+                    SkeletonBlock(Modifier.matchParentSize().padding(vertical = 2.dp), corner = 6.dp)
+                    androidx.compose.material3.Text("Place", style = com.waypoint.app.ui.design.WpType.rowSub, color = clear, maxLines = 1)
+                }
+            } else androidx.compose.foundation.layout.Box(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max)) {
+                SkeletonBlock(Modifier.matchParentSize(), corner = 50.dp)
+                androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Spacer(Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                    androidx.compose.material3.Text("Where is this?", style = com.waypoint.app.ui.design.WpType.rowSub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = clear, maxLines = 1)
+                }
+            }
         }
     }
 }
 
-/** Week loading list: three event rows. */
+/** Week loading list: the rows of the last real load of today when known, otherwise three generic rows (approximate, not a parity claim). */
 @Composable
-fun WeekSkeleton() {
+fun WeekSkeleton(shape: com.waypoint.app.ui.screens.schedule.WeekShape? = null) {
     val show = rememberAfterDelay()
-    Column(Modifier.then(hiddenUntil(show))) { repeat(3) { WeekSkeletonRow() } }
+    Column(Modifier.then(hiddenUntil(show))) {
+        if (shape == null) repeat(3) { WeekSkeletonRow() } else shape.rows.forEach { WeekSkeletonRow(it.time, it.placed) }
+    }
 }
