@@ -68,9 +68,10 @@ def cache_setup(monkeypatch):
         def route(label):
             return RouteSummary(label=label, distance_m=1000, travel_minutes=10, free_flow_minutes=8,
                                 traffic_delay_minutes=2, congested=False, polyline=[], maps_url="u")
-        return DispatchPlan(event_id=event_id, title="t", event_start=now, origin="home", buffer_minutes=5,
-                            leave_at=now, state="upcoming", usual=route("usual"), alternative=None,
-                            message="m", computed_at=now)
+        ts = now or datetime.now(timezone.utc)
+        return DispatchPlan(event_id=event_id, title="t", event_start=ts, origin="home", buffer_minutes=5,
+                            leave_at=ts, state="upcoming", usual=route("usual"), alternative=None,
+                            message="m", computed_at=ts)
     monkeypatch.setattr(dispatch, "_build_plan", fake_build)
     return built
 
