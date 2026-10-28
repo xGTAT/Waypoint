@@ -258,6 +258,18 @@ class CalendarSyncService:
         else:
             lat, lng = None, None
 
+        # Snap to the user's own saved places. A pin the user placed by hand is exact;
+        # a Nominatim hit for a vague calendar location is often a street or area
+        # centroid tens of meters off. A place-name match in the location text wins;
+        # otherwise a geocode result within _PLACE_SNAP_M of a saved place snaps to it.
+        # Covers old rows too: the "unchanged" branch above reuses prior geocoded
+        # coordinates, and this upgrades them to the saved pin on the next sync.
+        snapped_place = None
+        if not keep_user_place and location_str and lat is not None:
+            snapped_place = self._match_place(user_id, location_str, lat, lng)
+            if snapped_place is not None:
+                lat, lng = snapped_place["lat"], snapped_place["lng"]
+
         # New or location-less instance of an event the user has already placed by
         # title (e.g. next week's class): inherit that place instead of staying blank.
         inherited = None
@@ -290,6 +302,8 @@ class CalendarSyncService:
                 row["location_name"] = location_str or None
                 if location_str:
                     row["location_source"] = "calendar"
+                if snapped_place is not None:
+                    row["place_id"] = snapped_place["id"]
                 if lat is not None and lng is not None:
                     row["lat"], row["lng"] = lat, lng
                 elif not location_str:
@@ -307,6 +321,51 @@ class CalendarSyncService:
         # No write here: the caller upserts after the loop.
         return row
 
+
+    _PLACE_SNAP_M = 150.0  # max distance between a geocode hit and a saved place to snap
+
+    @staticmethod
+    def _dist_m(a_lat: float, a_lng: float, b_lat: float, b_lng: float) -> float:
+        from math import asin, cos, radians, sin, sqrt
+        p1, p2 = radians(a_lat), radians(b_lat)
+        dp, dl = radians(b_lat - a_lat), radians(b_lng - a_lng)
+        h = sin(dp / 2) ** 2 + cos(p1) * cos(p2) * sin(dl / 2) ** 2
+        return 2 * 6371000 * asin(sqrt(h))
+
+    def _user_places(self, user_id: str) -> list:
+        """The user's saved places, fetched once per user per sync run. Best-effort:
+        any error means no snapping this run."""
+        cache = getattr(self, "_places_cache", None)
+        if cache is None:
+            cache = self._places_cache = {}
+        if user_id not in cache:
+            try:
+                cache[user_id] = (
+                    self.db.table("places").select("id,name,lat,lng")
+                    .eq("user_id", user_id).execute().data or []
+                )
+            except Exception:
+                cache[user_id] = []
+        return cache[user_id]
+
+    def _match_place(self, user_id: str, location_str: str, lat: float, lng: float) -> dict | None:
+        """Saved place for a calendar location: a place name inside the location text
+        (nearest such place to the geocode hit), else the nearest saved place within
+        _PLACE_SNAP_M of the hit."""
+        places = [p for p in self._user_places(user_id)
+                  if p.get("lat") is not None and p.get("lng") is not None]
+        if not places:
+            return None
+        norm = " ".join((location_str or "").lower().split())
+        named = [
+            p for p in places
+            if (lambda n: len(n) >= 3 and (n in norm or norm in n))(
+                " ".join((p.get("name") or "").lower().split()))
+        ]
+        if named:
+            return min(named, key=lambda p: self._dist_m(lat, lng, p["lat"], p["lng"]))
+        near = [p for p in places if self._dist_m(lat, lng, p["lat"], p["lng"]) <= self._PLACE_SNAP_M]
+        return min(near, key=lambda p: self._dist_m(lat, lng, p["lat"], p["lng"])) if near else None
 
     @staticmethod
     def _geo_key(address: str) -> str:
