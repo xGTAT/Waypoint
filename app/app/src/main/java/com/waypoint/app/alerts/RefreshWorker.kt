@@ -57,7 +57,9 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
             if (e.code() == 401) { AlertScheduler.cancelAll(ctx); return Result.success() }   // signed out
             return Result.retry()
         } catch (e: Exception) { return Result.retry() }
-        val lastFix = reportLocation(repo)
+        val startFromLocation = OriginModeStore.get(ctx)
+        // "Start from my location" off: no location read, no location upload, plans from home.
+        val lastFix = if (startFromLocation) reportLocation(repo) else null
         val home = try { repo.profile() } catch (e: Exception) { null }
         val departure = DepartureStore.get(ctx)
         val today = java.time.LocalDate.now().toString()
@@ -67,17 +69,17 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
             val start = OffsetDateTime.parse(ev.startTime).toInstant().toEpochMilli()
             if (start <= now || start > now + HORIZON_MS || ev.lat == null) continue
             if (ev.id in skips) continue   // not going to this one: left for the cleanup below to disarm
-            val p = try { repo.plan(ev.id) } catch (e: Exception) { live.add(ev.id); continue }   // keep prior alert, it will say how old it is
+            // The user already said they left for this destination today: no alert, and no traffic
+            // call either - the check runs before the plan fetch on purpose.
+            if (departure != null && AlertPolicy.departureSuppressesDestination(
+                    departure.day, departure.destLat, departure.destLng, today, ev.lat, ev.lng,
+                )
+            ) continue
+            val p = try { repo.plan(ev.id, origin = OriginPolicy.origin(startFromLocation)) } catch (e: Exception) { live.add(ev.id); continue }   // keep prior alert, it will say how old it is
             val originLat: Double?
             val originLng: Double?
             if (p.origin == "home") { originLat = home?.homeLat; originLng = home?.homeLng }
             else { originLat = lastFix?.first; originLng = lastFix?.second }
-            // The user already said they left from this place today: no more alerts for it.
-            if (departure != null && AlertPolicy.departureSuppresses(
-                    departure.day, departure.kind, departure.lat, departure.lng,
-                    today, p.origin, originLat, originLng,
-                )
-            ) continue
             live.add(ev.id)
             val leave = OffsetDateTime.parse(p.leaveAt).toInstant().toEpochMilli()
             val alt = p.alternative
@@ -113,10 +115,42 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
     private suspend fun reportLocation(repo: PlanRepository): Pair<Double, Double>? {
         if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val loc = lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time } ?: return null
+        var loc = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+        // No usable last-known fix: ask the provider for a fresh one, so plans for a new-location
+        // event are computed from where the user is now, not from home or a stale fix.
+        if (loc == null || FixAge.usableAgeSeconds(System.currentTimeMillis(), loc.time) == null) {
+            loc = fetchCurrentFix(lm) ?: loc
+        }
+        val l = loc ?: return null
         // The backend only trusts fresh fixes. Send the fix's age so it stamps when the phone got the fix, not when this request arrives.
-        val age = FixAge.usableAgeSeconds(System.currentTimeMillis(), loc.time) ?: return null
-        try { repo.postLocation(loc.latitude, loc.longitude, age) } catch (_: Exception) {}
-        return loc.latitude to loc.longitude
+        val age = FixAge.usableAgeSeconds(System.currentTimeMillis(), l.time) ?: return null
+        try { repo.postLocation(l.latitude, l.longitude, age) } catch (_: Exception) {}
+        return l.latitude to l.longitude
+    }
+
+    /** One active location request, for when the last-known fix is missing or too old to use. */
+    @SuppressLint("MissingPermission")
+    private suspend fun fetchCurrentFix(lm: LocationManager): android.location.Location? {
+        if (android.os.Build.VERSION.SDK_INT < 30) return null
+        val providers = lm.getProviders(true)
+        val fine = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val provider = when {
+            fine && providers.contains(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            providers.contains(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> return null
+        }
+        return kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+            kotlinx.coroutines.suspendCancellableCoroutine<android.location.Location?> { cont ->
+                val signal = android.os.CancellationSignal()
+                cont.invokeOnCancellation { signal.cancel() }
+                try {
+                    lm.getCurrentLocation(provider, signal, androidx.core.content.ContextCompat.getMainExecutor(ctx)) { l ->
+                        if (cont.isActive) cont.resumeWith(kotlin.Result.success(l))
+                    }
+                } catch (_: Exception) {
+                    if (cont.isActive) cont.resumeWith(kotlin.Result.success(null))
+                }
+            }
+        }
     }
 }

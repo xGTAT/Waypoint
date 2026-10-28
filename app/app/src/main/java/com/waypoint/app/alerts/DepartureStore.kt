@@ -4,7 +4,10 @@ import android.content.Context
 import org.json.JSONObject
 
 /** Where the user said they left from, for the rest of that day. */
-data class Departure(val kind: String, val lat: Double?, val lng: Double?, val day: String)
+data class Departure(
+    val kind: String, val lat: Double?, val lng: Double?, val day: String,
+    val destLat: Double? = null, val destLng: Double? = null,
+)
 
 object DepartureStore {
     private fun prefs(c: Context) = c.getSharedPreferences("leave_departures", Context.MODE_PRIVATE)
@@ -13,7 +16,8 @@ object DepartureStore {
         "departure",
         JSONObject().put("kind", d.kind)
             .put("lat", d.lat ?: JSONObject.NULL).put("lng", d.lng ?: JSONObject.NULL)
-            .put("day", d.day).toString(),
+            .put("day", d.day)
+            .put("destLat", d.destLat ?: JSONObject.NULL).put("destLng", d.destLng ?: JSONObject.NULL).toString(),
     ).commit()
 
     fun get(c: Context): Departure? {
@@ -24,6 +28,8 @@ object DepartureStore {
             if (o.isNull("lat")) null else o.getDouble("lat"),
             if (o.isNull("lng")) null else o.getDouble("lng"),
             o.getString("day"),
+            if (o.isNull("destLat")) null else o.getDouble("destLat"),
+            if (o.isNull("destLng")) null else o.getDouble("destLng"),
         )
     }
 

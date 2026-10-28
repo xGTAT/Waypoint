@@ -61,6 +61,22 @@ object AlertPolicy {
         return kotlin.math.abs(latA - latB) <= 0.003 && kotlin.math.abs(lngA - lngB) <= 0.003
     }
 
+    /** Same place, about 300 m. Unknown coordinates never match: a new-location event must still alert. */
+    private fun nearDest(latA: Double?, lngA: Double?, latB: Double?, lngB: Double?): Boolean {
+        if (latA == null || lngA == null || latB == null || lngB == null) return false
+        return kotlin.math.abs(latA - latB) <= 0.003 && kotlin.math.abs(lngA - lngB) <= 0.003
+    }
+
+    /**
+     * "I've left" was tapped for an event at this destination: stay quiet (and skip traffic calls)
+     * for later events at the same destination today. An event at a different destination alerts
+     * normally, with its plan computed from the current location.
+     */
+    fun departureSuppressesDestination(
+        depDay: String, depDestLat: Double?, depDestLng: Double?,
+        alertDay: String, evLat: Double?, evLng: Double?,
+    ): Boolean = depDay == alertDay && nearDest(depDestLat, depDestLng, evLat, evLng)
+
     /** A departure recorded today from this alert's origin stops the alert from firing. */
     fun departureSuppresses(
         depDay: String, depKind: String, depLat: Double?, depLng: Double?,

@@ -20,11 +20,11 @@ class AlertReceiver : BroadcastReceiver() {
                 val a = LeaveAlertStore.get(context, id)
                 if (a == null) { AlertScheduler.cancel(context, id); return }
                 val now = System.currentTimeMillis()
-                // The user already said they left from this place today: stay silent and stop.
+                // The user already said they left for this destination today: stay silent and stop.
                 val dep = DepartureStore.get(context)
-                if (dep != null && AlertPolicy.departureSuppresses(
-                        dep.day, dep.kind, dep.lat, dep.lng,
-                        LocalDate.now().toString(), a.origin, a.originLat, a.originLng,
+                if (dep != null && AlertPolicy.departureSuppressesDestination(
+                        dep.day, dep.destLat, dep.destLng,
+                        LocalDate.now().toString(), a.destLat, a.destLng,
                     )
                 ) { AlertScheduler.cancel(context, id); return }
                 when (AlertPolicy.onFire(a, now)) {
@@ -62,16 +62,20 @@ class AlertReceiver : BroadcastReceiver() {
                 val id = intent.getStringExtra(AlertScheduler.EXTRA_EVENT_ID) ?: return
                 val a = LeaveAlertStore.get(context, id)
                 if (a != null) {
-                    DepartureStore.put(context, Departure(a.origin, a.originLat, a.originLng, LocalDate.now().toString()))
+                    DepartureStore.put(context, Departure(a.origin, a.originLat, a.originLng, LocalDate.now().toString(), a.destLat, a.destLng))
                 }
-                // Stop this event's reminders, and every other alert leaving from the same place.
+                // Stop this event's reminders, and every other alert for the same destination today.
+                // An event at a different destination keeps its alert, computed from the current location.
+                val today = LocalDate.now().toString()
                 for (eid in LeaveAlertStore.ids(context).toList()) {
+                    if (eid == id) { AlertScheduler.cancel(context, eid); continue }
                     val other = LeaveAlertStore.get(context, eid) ?: continue
-                    if (a != null && !AlertPolicy.sameOrigin(
-                            a.origin, a.originLat, a.originLng, other.origin, other.originLat, other.originLng,
+                    if (a != null && AlertPolicy.departureSuppressesDestination(
+                            today, a.destLat, a.destLng, today, other.destLat, other.destLng,
                         )
-                    ) continue
-                    AlertScheduler.cancel(context, eid)
+                    ) {
+                        AlertScheduler.cancel(context, eid)
+                    }
                 }
             }
             AlertScheduler.ACTION_RECHECK, Intent.ACTION_BOOT_COMPLETED,

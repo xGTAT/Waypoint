@@ -87,6 +87,18 @@ class AlertPolicyTest {
     @Test fun departure_from_a_different_origin_does_not_suppress() =
         assertFalse(AlertPolicy.departureSuppresses("2026-10-28", "home", 18.52, 73.85, "2026-10-28", "last_location", 18.60, 73.90))
 
+    // "I've left" suppresses later events at the same destination only
+    @Test fun departure_same_destination_suppresses() =
+        assertTrue(AlertPolicy.departureSuppressesDestination("2026-10-28", 18.52, 73.85, "2026-10-28", 18.5201, 73.8501))
+    @Test fun departure_other_destination_does_not_suppress() =
+        assertFalse(AlertPolicy.departureSuppressesDestination("2026-10-28", 18.52, 73.85, "2026-10-28", 18.60, 73.90))
+    @Test fun departure_previous_day_does_not_suppress() =
+        assertFalse(AlertPolicy.departureSuppressesDestination("2026-10-27", 18.52, 73.85, "2026-10-28", 18.52, 73.85))
+    @Test fun departure_without_destination_coordinates_does_not_suppress() =
+        assertFalse(AlertPolicy.departureSuppressesDestination("2026-10-28", null, null, "2026-10-28", 18.52, 73.85))
+    @Test fun event_without_coordinates_is_not_suppressed() =
+        assertFalse(AlertPolicy.departureSuppressesDestination("2026-10-28", 18.52, 73.85, "2026-10-28", null, null))
+
     // early-alarm rearm and delayed delivery
     @Test fun early_alarm_rearms_stored_time() = assertEquals(FireAction.REARM, AlertPolicy.onFire(alert(now + 600_000L), now))
     @Test fun on_time_alarm_notifies() = assertEquals(FireAction.NOTIFY, AlertPolicy.onFire(alert(now), now))

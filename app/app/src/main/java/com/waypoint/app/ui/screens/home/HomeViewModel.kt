@@ -44,6 +44,9 @@ class HomeViewModel @Inject constructor(
 
     fun accountId(): String? = authRepository.currentUserId
 
+    /** "Start from my location" on: plans from the fresh phone fix; off: always from home. */
+    private fun planOrigin() = com.waypoint.app.alerts.OriginPolicy.origin(com.waypoint.app.alerts.OriginModeStore.get(ctx))
+
     private val _leave = MutableStateFlow<LeavePlanState>(LeavePlanState.None)
     val leave: StateFlow<LeavePlanState> = _leave.asStateFlow()
 
@@ -68,7 +71,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _leave.value = LeavePlanState.Loading
             _leave.value = try {
-                LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(next.id, polyline = true, origin = "home") })
+                LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(next.id, polyline = true, origin = planOrigin()) })
             } catch (e: HttpException) {
                 LeavePlanState.Unavailable(title, planFailure(e))
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
@@ -97,7 +100,7 @@ class HomeViewModel @Inject constructor(
             for (e in rest) {
                 val title = e.title ?: "Event"
                 val st: LeavePlanState = try {
-                    LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(e.id, polyline = true, origin = "home") })
+                    LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(e.id, polyline = true, origin = planOrigin()) })
                 } catch (t: kotlinx.coroutines.TimeoutCancellationException) {
                     LeavePlanState.Unavailable(title, "This is taking too long.")
                 } catch (h: HttpException) {

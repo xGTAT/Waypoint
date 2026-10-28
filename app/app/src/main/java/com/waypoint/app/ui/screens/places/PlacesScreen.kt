@@ -50,6 +50,10 @@ import com.waypoint.app.data.model.GeocodeResultDto
 
 internal enum class Target { HOME, PLACE }
 
+private fun hasLocationPermission(ctx: android.content.Context): Boolean =
+    androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+    androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
 @Composable
 fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltViewModel()) {
     val st by vm.state.collectAsState()
@@ -59,15 +63,25 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
     var target by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Target?>(null) }
     var notifOk by remember { mutableStateOf(Notifier.canNotify(ctx)) }
     var exactOk by remember { mutableStateOf(AlertScheduler.exactAllowed(ctx)) }
+    var locOk by remember { mutableStateOf(hasLocationPermission(ctx)) }
+    var startFromLoc by remember { mutableStateOf(com.waypoint.app.alerts.OriginModeStore.get(ctx)) }
     LifecycleResumeEffect(Unit) {
-        notifOk = Notifier.canNotify(ctx); exactOk = AlertScheduler.exactAllowed(ctx); onPauseOrDispose { }
+        notifOk = Notifier.canNotify(ctx); exactOk = AlertScheduler.exactAllowed(ctx)
+        locOk = hasLocationPermission(ctx); startFromLoc = com.waypoint.app.alerts.OriginModeStore.get(ctx)
+        onPauseOrDispose { }
     }
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = it }
-    var locOk by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED || androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
-    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> locOk = r.values.any { it } }
+    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        locOk = r.values.any { it }
+        if (locOk) {
+            com.waypoint.app.alerts.OriginModeStore.set(ctx, true); startFromLoc = true
+            android.widget.Toast.makeText(ctx, "Trips will start from your current location.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     PlacesBody(
         st = st.copy(places = st.places.filter { it.id !in pend }), removed = st.places.filter { it.id in pend && it.id !in started }, onUndo = vm::undoDelete, notifOk = notifOk, exactOk = exactOk, locationOk = locOk, onOpenSettings = onOpenSettings,
+        startFromLoc = startFromLoc, onToggleStartFromLoc = { on -> com.waypoint.app.alerts.OriginModeStore.set(ctx, on); startFromLoc = on },
         onAskNotif = { if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
         onAskExact = {
             if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
@@ -101,6 +115,7 @@ private fun ServerCard() {
 @OptIn(ExperimentalMaterial3Api::class)
 fun PlacesBody(
     st: PlacesState, notifOk: Boolean, exactOk: Boolean, locationOk: Boolean = false,
+    startFromLoc: Boolean = true, onToggleStartFromLoc: (Boolean) -> Unit = {},
     onAskNotif: () -> Unit, onAskExact: () -> Unit, onAskLocation: () -> Unit,
     onBufferChosen: (Int) -> Unit, onDelete: (String) -> Unit, removed: List<com.waypoint.app.data.model.PlaceDto> = emptyList(), onUndo: (String) -> Unit = {}, onChangeHome: () -> Unit, onAddPlace: () -> Unit,
     onOpenSettings: () -> Unit = {},
@@ -160,8 +175,15 @@ fun PlacesBody(
                 if (exactOk) Icon(Lucide.LuCheck, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
                 else Icon(Lucide.LuTriangleAlert, "Off", tint = MaterialTheme.colorScheme.primary)
             }
-            SetupRow(Lucide.LuLocateFixed, "Start from my location", "Otherwise trips start from home", divider = false) {
-                WpSwitch(locationOk) { if (it) onAskLocation() }
+            SetupRow(Lucide.LuLocateFixed, "Start from my location",
+                if (locationOk && startFromLoc) "Trips start from your current location" else "Otherwise trips start from home", divider = false) {
+                WpSwitch(locationOk && startFromLoc) { want ->
+                    when (com.waypoint.app.alerts.OriginPolicy.onToggle(want, locationOk)) {
+                        com.waypoint.app.alerts.OriginPolicy.ToggleAction.TURN_ON -> onToggleStartFromLoc(true)
+                        com.waypoint.app.alerts.OriginPolicy.ToggleAction.ASK_PERMISSION -> onAskLocation()
+                        com.waypoint.app.alerts.OriginPolicy.ToggleAction.TURN_OFF -> onToggleStartFromLoc(false)
+                    }
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
