@@ -59,6 +59,8 @@ class HomeViewModel @Inject constructor(
         val now = System.currentTimeMillis()
         val next = LaterSelection.next(events, now)
         if (next == null) { _leave.value = LeavePlanState.None; clearLaterPlans(); return }
+        val nextStartMs = OffsetDateTime.parse(next.startTime).toInstant().toEpochMilli()
+        if (!LaterSelection.planWorthFetching(nextStartMs, now)) { _leave.value = LeavePlanState.None; clearLaterPlans(); return }
         val title = next.title ?: "your next event"
         if (next.lat == null) { _leave.value = LeavePlanState.NeedsLocation(title); loadLaterPlans(events, null); return }
         loadLaterPlans(events, next.id)

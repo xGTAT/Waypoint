@@ -6,6 +6,7 @@ import com.waypoint.app.data.model.RouteSummaryDto
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -45,6 +46,13 @@ class LaterSelectionTest {
         val later = ev("later", now.plusHours(2))
         assertEquals("first", LaterSelection.next(listOf(first, later), nowMs)?.id)
         assertEquals(listOf("later"), LaterSelection.later(listOf(first, later), null, nowMs, ist).map { it.id })
+    }
+
+    @Test fun planWorthFetchingOnlyInsideTheThreeHourWindow() {
+        assertTrue(LaterSelection.planWorthFetching(now.plusMinutes(30).toInstant().toEpochMilli(), nowMs))
+        assertTrue(LaterSelection.planWorthFetching(now.plusHours(3).toInstant().toEpochMilli(), nowMs))
+        assertFalse(LaterSelection.planWorthFetching(now.plusHours(3).plusMinutes(1).toInstant().toEpochMilli(), nowMs))
+        assertFalse(LaterSelection.planWorthFetching(now.plusDays(1).toInstant().toEpochMilli(), nowMs))
     }
 
     @Test fun nextSkipsStartedEvents() {
