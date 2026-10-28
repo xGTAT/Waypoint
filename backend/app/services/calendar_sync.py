@@ -169,7 +169,7 @@ class CalendarSyncService:
         #    Never mass-delete on an empty fetch: that is far more likely a failed
         #    or partial response than the user deleting every event at once.
         if not gcal_events:
-            return
+            return 0
         existing = (
             self.db.table("calendar_events")
             .select("gcal_event_id")
@@ -188,7 +188,7 @@ class CalendarSyncService:
                 .execute()
             )
 
-        return len(rows)
+        return len(base_rows) + len(geo_rows)
 
     async def get_events_today(self, user_id: str, start_of_day: datetime | None = None) -> list[dict]:
         """
