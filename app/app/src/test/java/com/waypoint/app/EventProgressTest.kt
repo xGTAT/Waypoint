@@ -22,8 +22,8 @@ class EventProgressTest {
         assertEquals(0f, eventProgress(iso(12, 0), iso(13, 0), at(11, 0)), 0.001f)
     }
 
-    @Test fun `after the event the line stays empty`() {
-        assertEquals(0f, eventProgress(iso(12, 0), iso(13, 0), at(14, 0)), 0.001f)
+    @Test fun `after the event the line is full`() {
+        assertEquals(1f, eventProgress(iso(12, 0), iso(13, 0), at(14, 0)), 0.001f)
     }
 
     @Test fun `unparseable input stays empty`() {

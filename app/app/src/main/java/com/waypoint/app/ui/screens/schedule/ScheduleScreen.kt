@@ -100,6 +100,8 @@ fun ScheduleScreen(
     vm: ScheduleViewModel = hiltViewModel(),
 ) {
     val st by vm.state.collectAsState()
+    // Re-opening the Week tab redraws the warm cache instantly, then refreshes in the background so edits made elsewhere show up.
+    LaunchedEffect(Unit) { vm.refresh() }
     val dbgLoading = debugWeekLoading()
     // DEBUG ONLY synthetic Week states (null in release and whenever no fixture is set). They replace the real state entirely, so they
     // never read the account, the server or the cache, and nothing is written.

@@ -89,20 +89,21 @@ fun IconTile(icon: ImageVector, modifier: Modifier = Modifier, size: Int = 44) {
     }
 }
 
-/** How far through its own time block the event is right now: 0 before it starts and
- * after it ends (the line stays grey), the elapsed share while it runs. */
+/** How far the day's vertical bar has filled by the end of this event's slice:
+ * 0 before it starts (grey), the elapsed share while it runs, 1 once it has ended. */
 fun eventProgress(startIso: String, endIso: String, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): Float {
     return try {
         val start = OffsetDateTime.parse(startIso).atZoneSameInstant(ZoneId.systemDefault())
         val end = OffsetDateTime.parse(endIso).atZoneSameInstant(ZoneId.systemDefault())
         val total = java.time.Duration.between(start, end).toMillis()
-        if (total <= 0 || now.isBefore(start) || !now.isBefore(end)) 0f
+        if (total <= 0 || now.isBefore(start)) 0f
+        else if (!now.isBefore(end)) 1f
         else (java.time.Duration.between(start, now).toMillis().toFloat() / total.toFloat()).coerceIn(0f, 1f)
     } catch (_: Exception) { 0f }
 }
 
-/** The accent line next to an event. Grey by default; while the event is running it
- * fills from the top with the elapsed share, animated smoothly when the tab opens. */
+/** The accent line next to an event. Grey before it starts, partially filled while it
+ * runs, fully filled once it has ended, animated smoothly when the tab opens. */
 @Composable
 fun ProgressAccentBar(progress: Float, fillColor: Color, modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()

@@ -200,8 +200,9 @@ androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the map") 
             if (leave !is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
         }
         Spacer(Modifier.height(20.dp))
-        SectionHeader("Your day", if (events.size == 1) "1 event" else "${events.size} events")
-        upcomingFirst(events).forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
+        val upcoming = upcomingOnly(events)
+        SectionHeader("Your day", if (upcoming.isEmpty()) "Nothing left today" else if (upcoming.size == 1) "1 event" else "${upcoming.size} events")
+        upcoming.forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
         Spacer(Modifier.height(24.dp))
     }
     }
@@ -286,11 +287,8 @@ fun HomeScreen(
 }
 
 
-// Upcoming events first so past ones never displace the next two; past events stay listed below.
-private fun upcomingFirst(events: List<com.waypoint.app.data.model.CalendarEventDto>): List<com.waypoint.app.data.model.CalendarEventDto> {
+// Today shows only what is still ahead: events already ended are dropped (they stay visible on the Week tab).
+private fun upcomingOnly(events: List<com.waypoint.app.data.model.CalendarEventDto>): List<com.waypoint.app.data.model.CalendarEventDto> {
     val now = java.time.OffsetDateTime.now()
-    fun ended(e: com.waypoint.app.data.model.CalendarEventDto): Boolean =
-        try { java.time.OffsetDateTime.parse(e.endTime).isBefore(now) } catch (_: Exception) { false }
-    val (past, upcoming) = events.partition { ended(it) }
-    return upcoming + past
+    return events.filter { e -> try { !java.time.OffsetDateTime.parse(e.endTime).isBefore(now) } catch (_: Exception) { true } }
 }
