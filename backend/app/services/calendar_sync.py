@@ -141,6 +141,17 @@ class CalendarSyncService:
         # same address cost one lookup (and one rate-limit pause), not fourteen.
         self._geo_memo = {}
 
+        # Events the user deleted in the app: sync must never re-add them
+        # (migration 006). Best-effort: an older database just re-syncs everything.
+        try:
+            self._deleted_gcal = {
+                r["gcal_event_id"]
+                for r in self.db.table("calendar_deletions")
+                .select("gcal_event_id").eq("user_id", user_id).execute().data
+            }
+        except Exception:
+            self._deleted_gcal = set()
+
         # 4. Process each event: geocode and collect rows, then upsert in two calls -
         #    one for rows keeping a user-assigned place (base columns only, so the
         #    place columns survive the upsert), one for geocoded rows (uniform shape).
@@ -151,6 +162,8 @@ class CalendarSyncService:
         for event in gcal_events:
             gcal_id = event.get("id")
             if gcal_id:
+                if gcal_id in getattr(self, "_deleted_gcal", set()):
+                    continue   # the user deleted this event in the app: leave it gone
                 gcal_ids.add(gcal_id)
             row = await self._process_event(event, user_id)
             if row:
@@ -170,10 +183,13 @@ class CalendarSyncService:
         #    or partial response than the user deleting every event at once.
         if not gcal_events:
             return 0
+        # Only synced rows (gcal_event_id set) are stale-deletable: manual events
+        # created in the app have no Google id and must survive every sync.
         existing = (
             self.db.table("calendar_events")
             .select("gcal_event_id")
             .eq("user_id", user_id)
+            .not_.is_("gcal_event_id", "null")
             .gte("start_time", time_min)
             .lt("start_time", time_max)
             .execute()
@@ -238,8 +254,17 @@ class CalendarSyncService:
 
         # A place the user assigned in the app wins over the calendar text.
         keep_user_place = bool(prior and prior.get("location_source") in ("user", "cleared"))
+        # A saved place named in the calendar location text wins over geocoding and
+        # needs no geocode at all: vague locations (a hall, a block, "Room 1321")
+        # often cannot be geocoded, which used to leave the event with no location
+        # even though the calendar had one.
+        named_place = None
+        if not keep_user_place and location_str:
+            named_place = self._match_place_by_name(user_id, location_str)
         if keep_user_place:
             lat = lng = None
+        elif named_place is not None:
+            lat, lng = named_place["lat"], named_place["lng"]
         elif prior and location_str and prior.get("location_name") == location_str \
                 and prior.get("lat") is not None:
             lat, lng = prior["lat"], prior["lng"]          # unchanged: no new geocode call
@@ -264,8 +289,8 @@ class CalendarSyncService:
         # otherwise a geocode result within _PLACE_SNAP_M of a saved place snaps to it.
         # Covers old rows too: the "unchanged" branch above reuses prior geocoded
         # coordinates, and this upgrades them to the saved pin on the next sync.
-        snapped_place = None
-        if not keep_user_place and location_str and lat is not None:
+        snapped_place = named_place
+        if not keep_user_place and snapped_place is None and location_str and lat is not None:
             snapped_place = self._match_place(user_id, location_str, lat, lng)
             if snapped_place is not None:
                 lat, lng = snapped_place["lat"], snapped_place["lng"]
@@ -348,22 +373,31 @@ class CalendarSyncService:
                 cache[user_id] = []
         return cache[user_id]
 
-    def _match_place(self, user_id: str, location_str: str, lat: float, lng: float) -> dict | None:
-        """Saved place for a calendar location: a place name inside the location text
-        (nearest such place to the geocode hit), else the nearest saved place within
-        _PLACE_SNAP_M of the hit."""
+    def _match_place_by_name(self, user_id: str, location_str: str) -> dict | None:
+        """A saved place whose name appears in the location text (or the whole text in
+        the name). No coordinates needed, so it also fires when geocoding fails."""
         places = [p for p in self._user_places(user_id)
                   if p.get("lat") is not None and p.get("lng") is not None]
         if not places:
             return None
         norm = " ".join((location_str or "").lower().split())
-        named = [
-            p for p in places
-            if (lambda n: len(n) >= 3 and (n in norm or norm in n))(
-                " ".join((p.get("name") or "").lower().split()))
-        ]
-        if named:
-            return min(named, key=lambda p: self._dist_m(lat, lng, p["lat"], p["lng"]))
+        for p in places:
+            n = " ".join((p.get("name") or "").lower().split())
+            if len(n) >= 3 and (n in norm or norm in n):
+                return p
+        return None
+
+    def _match_place(self, user_id: str, location_str: str, lat: float, lng: float) -> dict | None:
+        """Saved place for a calendar location: a place name inside the location text
+        (nearest such place to the geocode hit), else the nearest saved place within
+        _PLACE_SNAP_M of the hit."""
+        named = self._match_place_by_name(user_id, location_str)
+        if named is not None:
+            return named
+        places = [p for p in self._user_places(user_id)
+                  if p.get("lat") is not None and p.get("lng") is not None]
+        if not places:
+            return None
         near = [p for p in places if self._dist_m(lat, lng, p["lat"], p["lng"]) <= self._PLACE_SNAP_M]
         return min(near, key=lambda p: self._dist_m(lat, lng, p["lat"], p["lng"])) if near else None
 

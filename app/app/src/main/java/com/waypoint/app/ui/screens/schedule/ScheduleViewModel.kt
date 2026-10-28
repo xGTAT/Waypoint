@@ -121,6 +121,21 @@ class ScheduleViewModel @Inject constructor(
     }
 
     fun resetPlan() { _state.update { it.copy(plan = null, planError = null, planLoading = false) } }
+
+    /** Long-press add: a manual event on [day] at [startMin]/[endMin] minutes-of-day, optional saved place. */
+    fun createEvent(day: java.time.LocalDate, title: String, startMin: Int, endMin: Int, placeId: String?) = viewModelScope.launch {
+        run("Event added.") {
+            val zone = java.time.ZoneId.systemDefault()
+            val start = day.atTime(startMin / 60, startMin % 60).atZone(zone).toOffsetDateTime().toString()
+            val end = day.atTime(endMin / 60, endMin % 60).atZone(zone).toOffsetDateTime().toString()
+            repo.createEvent(title, start, end, placeId, null)
+        }
+    }
+
+    /** Long-press delete: removes the event in Waypoint only (Google is untouched). */
+    fun deleteEvent(eventId: String) = viewModelScope.launch {
+        run("Event deleted from Waypoint.") { repo.deleteEvent(eventId) }
+    }
     fun clearPlace(eventId: String) = viewModelScope.launch {
         run("Place removed.") { repo.clearPlace(eventId) }
     }

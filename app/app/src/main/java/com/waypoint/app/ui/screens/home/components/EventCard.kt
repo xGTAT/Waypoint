@@ -84,12 +84,11 @@ fun TimelineEventChip(
                 .fillMaxSize()
                 .height(IntrinsicSize.Min),
         ) {
-            // ── Colored left accent border ──
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(accentColor),
+            // ── Left accent line: fills with the elapsed share while the event runs ──
+            com.waypoint.app.ui.design.ProgressAccentBar(
+                progress = com.waypoint.app.ui.design.eventProgress(event.startTime, event.endTime),
+                fillColor = accentColor,
+                modifier = Modifier.fillMaxHeight(),
             )
 
             // ── Content ──

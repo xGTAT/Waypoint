@@ -26,6 +26,16 @@ class CalendarEventOut(BaseModel):
     notif_sent: bool = False
 
 
+class EventCreateIn(BaseModel):
+    """A manual event created in the app (long-press add). It has no Google id, so
+    sync never deletes it and never overwrites it."""
+    title: str
+    start_time: datetime
+    end_time: datetime
+    place_id: UUID | None = None
+    location_name: str | None = None
+
+
 class SyncResponse(BaseModel):
     """Response from POST /calendar/sync."""
     message: str

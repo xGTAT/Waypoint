@@ -34,6 +34,7 @@ fun WeekContent(
     today: LocalDate, events: List<CalendarEventDto>, selected: LocalDate, onSelect: (LocalDate) -> Unit,
     onEvent: (CalendarEventDto) -> Unit, onSync: () -> Unit, syncing: Boolean, calendarProblem: Boolean, onReconnect: () -> Unit,
     loading: Boolean = false, loadError: String? = null, onRetry: () -> Unit = onSync, weekShape: WeekShape? = null,
+    onEventLongPress: (CalendarEventDto) -> Unit = {}, onDayLongPress: (LocalDate) -> Unit = {},
 ) {
     val days = remember(today) { List(14) { today.plusDays(it.toLong()) } }
     val byDay = remember(events) { events.groupBy { day(it.startTime) } }
@@ -54,7 +55,7 @@ fun WeekContent(
                 Button(onClick = onReconnect) { Text("Reconnect Google Calendar") }
             }
         }
-        DayStrip(days, byDay.keys, selected, onSelect)
+        DayStrip(days, byDay.keys, selected, onSelect, onDayLongPress)
         Spacer(Modifier.height(12.dp))
         SectionHeader(
             selected.format(DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH)),
@@ -88,7 +89,7 @@ fun WeekContent(
             }
             events.isEmpty() -> Text("Nothing scheduled this week. If something is missing, tap sync.", Modifier.padding(horizontal = 20.dp))
         }
-        dayEvents.forEachIndexed { i, e -> key(e.id) { EventRow(e, { onEvent(e) }, i) } }
+        dayEvents.forEachIndexed { i, e -> key(e.id) { EventRow(e, { onEvent(e) }, i, onLongClick = { onEventLongPress(e) }) } }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -112,6 +113,8 @@ fun ScheduleScreen(
         if (shapeKey != null && fx == null && !dbgLoading && !st.loading && st.error == null) LocalDate.now().let { d -> WeekShapeCache.write(shapeCtx, shapeKey, weekShapeOf(st.events, d), d) }
     }
     var selectedEvent by remember { mutableStateOf<CalendarEventDto?>(null) }
+    var deleteCandidate by remember { mutableStateOf<CalendarEventDto?>(null) }
+    var createForDay by remember { mutableStateOf<LocalDate?>(null) }
     var selectedDay by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(LocalDate.now()) }
     val snack = remember { SnackbarHostState() }
     var lastError by remember { mutableStateOf<String?>(null) }
@@ -129,10 +132,78 @@ fun ScheduleScreen(
             onRetry = { vm.refresh() },
             calendarProblem = if (fx != null) false else st.calendarAccessProblem, onReconnect = { vm.reconnectGoogle() },
             weekShape = if (selectedDay == LocalDate.now()) cachedShape else null,
+            onEventLongPress = { deleteCandidate = it },
+            onDayLongPress = { createForDay = it },
         )
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
     }
     selectedEvent?.let { ev -> EventSheet(ev, st, vm, onClose = { selectedEvent = null }, onOpenPlaces = onOpenPlaces) }
+    deleteCandidate?.let { ev ->
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text(ev.title ?: "(No title)") },
+            text = { Text("Remove this event from Waypoint? The event in Google Calendar is not touched.") },
+            confirmButton = {
+                TextButton(onClick = { vm.deleteEvent(ev.id); deleteCandidate = null; selectedEvent = null }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleteCandidate = null }) { Text("Cancel") } },
+        )
+    }
+    createForDay?.let { day ->
+        CreateEventDialog(
+            day = day, places = st.places,
+            onDismiss = { createForDay = null },
+            onCreate = { title, startMin, endMin, placeId ->
+                vm.createEvent(day, title, startMin, endMin, placeId)
+                createForDay = null
+            },
+        )
+    }
+}
+
+/** Long-press-a-day event creation: title, start/end time, optional saved place. */
+@Composable
+fun CreateEventDialog(day: LocalDate, places: List<com.waypoint.app.data.model.PlaceDto>, onDismiss: () -> Unit, onCreate: (String, Int, Int, String?) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var startText by remember { mutableStateOf("09:00") }
+    var endText by remember { mutableStateOf("10:00") }
+    var chosenPlace by remember { mutableStateOf<String?>(null) }
+    var placeMenu by remember { mutableStateOf(false) }
+    fun parseMin(s: String): Int? = Regex("^(\d{1,2}):(\d{2})$").matchEntire(s.trim())?.let {
+        val h = it.groupValues[1].toInt(); val m = it.groupValues[2].toInt()
+        if (h in 0..23 && m in 0..59) h * 60 + m else null
+    }
+    val startMin = parseMin(startText); val endMin = parseMin(endText)
+    val valid = title.isNotBlank() && startMin != null && endMin != null && endMin > startMin
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New event - " + day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))) },
+        text = {
+            Column {
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    OutlinedTextField(value = startText, onValueChange = { startText = it }, label = { Text("Start") }, singleLine = true, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(value = endText, onValueChange = { endText = it }, label = { Text("End") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Box {
+                    OutlinedButton(onClick = { placeMenu = true }) {
+                        Text(places.firstOrNull { it.id == chosenPlace }?.name ?: "No place")
+                    }
+                    DropdownMenu(expanded = placeMenu, onDismissRequest = { placeMenu = false }) {
+                        DropdownMenuItem(text = { Text("No place") }, onClick = { chosenPlace = null; placeMenu = false })
+                        places.forEach { p ->
+                            DropdownMenuItem(text = { Text(p.name) }, onClick = { chosenPlace = p.id; placeMenu = false })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onCreate(title.trim(), startMin!!, endMin!!, chosenPlace) }, enabled = valid) { Text("Add") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /** The event quick sheet, shown as a bottom sheet. */

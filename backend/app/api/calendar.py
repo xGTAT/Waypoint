@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.config import Settings, get_settings
 from app.core.database import get_service_client
 from app.core.security import CurrentUser
-from app.models.event import CalendarEventOut, SyncResponse
+from app.models.event import CalendarEventOut, EventCreateIn, SyncResponse
 from app.models.waypoint import AssignResult, BufferOverrideIn, BulkAssignIn, EventLocationIn
 from app.services.calendar_sync import CalendarAccessError, CalendarSyncService
 
@@ -53,6 +53,62 @@ async def sync_calendar(
         )
         raise HTTPException(409, {"code": exc.code, "message": message})
     return SyncResponse(message="Calendar sync complete.", events_synced=count)
+
+
+@router.post("/events", response_model=CalendarEventOut, status_code=201)
+async def create_event(body: EventCreateIn, user: CurrentUser):
+    """Create a manual event. With a saved place it copies that pin; sync ignores
+    manual events (no gcal id), so they are never re-geocoded or stale-deleted."""
+    if body.end_time <= body.start_time:
+        raise HTTPException(422, "End time must be after the start time.")
+    db = get_service_client()
+    row = {
+        "user_id": user["sub"],
+        "title": body.title.strip() or "(No title)",
+        "start_time": body.start_time.isoformat(),
+        "end_time": body.end_time.isoformat(),
+    }
+    if body.place_id:
+        place = (
+            db.table("places").select("id, name, lat, lng")
+            .eq("id", str(body.place_id)).eq("user_id", user["sub"]).execute().data
+        )
+        if not place:
+            raise HTTPException(404, "That place does not exist.")
+        p = place[0]
+        row.update({
+            "place_id": str(p["id"]), "location_name": p["name"],
+            "lat": p["lat"], "lng": p["lng"],
+            "location": f"POINT({p['lng']} {p['lat']})",
+            "location_source": "user",
+        })
+    elif body.location_name and body.location_name.strip():
+        row["location_name"] = body.location_name.strip()
+    res = db.table("calendar_events").insert(row).execute()
+    return res.data[0]
+
+
+@router.delete("/events/{event_id}", status_code=204)
+async def delete_event(event_id: UUID, user: CurrentUser):
+    """Delete an event in the app. A Google event also leaves a tombstone
+    (calendar_deletions, migration 006) so the next sync does not re-add it;
+    the event in Google Calendar itself is never touched."""
+    db = get_service_client()
+    rows = (
+        db.table("calendar_events").select("id, gcal_event_id")
+        .eq("id", str(event_id)).eq("user_id", user["sub"]).execute().data
+    )
+    if not rows:
+        raise HTTPException(404, "That event does not exist.")
+    gcal_id = rows[0].get("gcal_event_id")
+    if gcal_id:
+        try:
+            db.table("calendar_deletions").upsert(
+                {"user_id": user["sub"], "gcal_event_id": gcal_id}
+            ).execute()
+        except Exception:
+            pass  # pre-migration database: the row delete below still applies
+    db.table("calendar_events").delete().eq("id", str(event_id)).eq("user_id", user["sub"]).execute()
 
 
 @router.get("/events", response_model=list[CalendarEventOut])

@@ -81,6 +81,13 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
 
     suspend fun clearPlace(eventId: String) = api.clearEventLocation(eventId).also { invalidate() }
 
+    /** Manual event created in the app (long-press add). */
+    suspend fun createEvent(title: String, startIso: String, endIso: String, placeId: String?, locationName: String?) =
+        api.createEvent(EventCreateRequest(title, startIso, endIso, placeId, locationName)).also { invalidate() }
+
+    /** Deletes in the app only; a Google event is tombstoned server-side so sync does not re-add it. */
+    suspend fun deleteEvent(eventId: String) = api.deleteEvent(eventId).also { invalidate() }
+
     suspend fun setBuffer(eventId: String, minutes: Int?) =
         api.setEventBuffer(eventId, BufferOverrideRequest(minutes)).also { invalidate() }
 

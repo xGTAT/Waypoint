@@ -70,10 +70,24 @@ async def create_place(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", max_length=64),
 ):
     async def handler():
-        res = get_service_client().table("places").insert(
-            {"user_id": user["sub"], **body.model_dump()}
-        ).execute()
-        return res.data[0]
+        db = get_service_client()
+        try:
+            res = db.table("places").insert(
+                {"user_id": user["sub"], **body.model_dump()}
+            ).execute()
+            return res.data[0]
+        except Exception as exc:
+            # Same place name again for this user (places_user_name_uniq,
+            # migration 006): return the existing row instead of a duplicate.
+            if getattr(exc, "code", None) == "23505":
+                existing = (
+                    db.table("places").select("id, name, address, lat, lng")
+                    .eq("user_id", user["sub"]).ilike("name", body.name.strip())
+                    .execute().data
+                )
+                if existing:
+                    return existing[0]
+            raise
 
     return await run_once(user["sub"], "places", idempotency_key, body.model_dump(), handler)
 

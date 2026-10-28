@@ -46,6 +46,12 @@ interface WaypointApi {
         @Query("tz_offset_min") tzOffsetMin: Int = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000,
     ): List<CalendarEventDto>
 
+    @POST("/calendar/events")
+    suspend fun createEvent(@Body body: EventCreateRequest): CalendarEventDto
+
+    @DELETE("/calendar/events/{id}")
+    suspend fun deleteEvent(@Path("id") id: String)
+
     @PUT("/calendar/events/{id}/location")
     suspend fun setEventLocation(@Path("id") id: String, @Body body: EventLocationRequest)
 

@@ -45,6 +45,8 @@ fun WaypointNavHost(
     navController: NavHostController,
     isLoggedIn: Boolean,
     modifier: Modifier = Modifier,
+    pendingShareText: String? = null,
+    onShareConsumed: () -> Unit = {},
 ) {
     // Start at Splash screen, let it handle the initial routing after animation
     val startDestination = Screen.Splash.route
@@ -124,6 +126,26 @@ fun WaypointNavHost(
             SettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
+        }
+
+        composable(Screen.ShareEvent.route) {
+            com.waypoint.app.ui.screens.share.ShareEventScreen(
+                sharedText = pendingShareText.orEmpty(),
+                onDone = {
+                    onShareConsumed()
+                    navController.navigate(Screen.Schedule.route) {
+                        popUpTo(Screen.Home.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+    }
+
+    // A text share lands here from MainActivity: open the confirm screen once.
+    LaunchedEffect(pendingShareText, isLoggedIn) {
+        if (isLoggedIn && !pendingShareText.isNullOrBlank()) {
+            navController.navigate(Screen.ShareEvent.route) { launchSingleTop = true }
         }
     }
     if (tabs.any { it.first == route }) {

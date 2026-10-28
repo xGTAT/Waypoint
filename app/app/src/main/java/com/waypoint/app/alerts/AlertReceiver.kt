@@ -30,6 +30,7 @@ class AlertReceiver : BroadcastReceiver() {
                 when (AlertPolicy.onFire(a, now)) {
                     // A fire well past the stored leave time is a re-ask, not the first alert.
                     FireAction.NOTIFY -> {
+                        LeaveAlertStore.markFired(context, id)
                         Notifier.leaveNow(context, a, now, nag = now >= a.leaveAtMs + 90_000L)
                         // Stale traffic at fire time means the pre-alert recheck never landed: refresh now so the next re-ask is fresh.
                         if (AlertPolicy.staleTraffic(a, now)) RefreshWorker.runNow(context)

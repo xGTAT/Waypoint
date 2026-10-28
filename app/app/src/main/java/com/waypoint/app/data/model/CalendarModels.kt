@@ -23,6 +23,15 @@ data class CalendarEventDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class EventCreateRequest(
+    val title: String,
+    @Json(name = "start_time") val startTime: String,
+    @Json(name = "end_time") val endTime: String,
+    @Json(name = "place_id") val placeId: String? = null,
+    @Json(name = "location_name") val locationName: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
 data class SyncResponse(
     val message: String,
     @Json(name = "events_synced") val eventsSynced: Int,

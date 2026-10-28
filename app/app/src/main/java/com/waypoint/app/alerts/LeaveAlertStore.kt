@@ -10,6 +10,8 @@ data class StoredAlert(
     val altSavesMin: Int, val altLabel: String?, val origin: String,
     val destLat: Double? = null, val destLng: Double? = null,
     val originLat: Double? = null, val originLng: Double? = null,
+    /** When the leave notification last fired; null means the alarm never went off. */
+    val firedAtMs: Long? = null,
 )
 
 object LeaveAlertStore {
@@ -23,6 +25,7 @@ object LeaveAlertStore {
             .put("delay", a.delayMin).put("altSaves", a.altSavesMin).put("altLabel", a.altLabel ?: "")
             .put("origin", a.origin).put("destLat", a.destLat ?: JSONObject.NULL).put("destLng", a.destLng ?: JSONObject.NULL)
             .put("originLat", a.originLat ?: JSONObject.NULL).put("originLng", a.originLng ?: JSONObject.NULL)
+            .put("firedAt", a.firedAtMs ?: JSONObject.NULL)
         return prefs(c).edit().putString(a.eventId, o.toString()).commit()
     }
 
@@ -35,12 +38,18 @@ object LeaveAlertStore {
             o.getString("altLabel").ifEmpty { null }, o.getString("origin"),
             if (o.isNull("destLat")) null else o.getDouble("destLat"), if (o.isNull("destLng")) null else o.getDouble("destLng"),
             if (o.isNull("originLat")) null else o.getDouble("originLat"), if (o.isNull("originLng")) null else o.getDouble("originLng"),
+            if (o.isNull("firedAt")) null else o.getLong("firedAt"),
         )
     }
 
     fun ids(c: Context): Set<String> = prefs(c).all.keys
 
     fun remove(c: Context, eventId: String) = prefs(c).edit().remove(eventId).apply()
+
+    /** Stamp the alert as fired (called by the receiver when the notification posts). */
+    fun markFired(c: Context, eventId: String) {
+        get(c, eventId)?.let { put(c, it.copy(firedAtMs = System.currentTimeMillis())) }
+    }
 }
 
 /**

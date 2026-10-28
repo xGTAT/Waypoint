@@ -29,6 +29,22 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    /** Text shared into the app (Share -> Waypoint), waiting for the confirm screen. */
+    private val pendingShareText = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    private fun extractShare(intent: android.content.Intent?) {
+        if (intent?.action == android.content.Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let {
+                pendingShareText.value = it
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        extractShare(intent)
+    }
+
     @Inject
     lateinit var authRepository: AuthRepository
 
@@ -43,6 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         supabaseClient.handleDeeplinks(intent)
+        extractShare(intent)
 
         enableEdgeToEdge()
 
@@ -82,7 +99,13 @@ class MainActivity : ComponentActivity() {
                         WaypointNavHost(
                             navController = navController,
                             isLoggedIn = isLoggedIn!!,
+                            pendingShareText = pendingShareText.value,
+                            onShareConsumed = { pendingShareText.value = null },
                         )
+                        if (isLoggedIn == true) {
+                            com.waypoint.app.alerts.BatteryPromptEffect()
+                            com.waypoint.app.alerts.MissedAlertEffect()
+                        }
                     }
                 }
             }

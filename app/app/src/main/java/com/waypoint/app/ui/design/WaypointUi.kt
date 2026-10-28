@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -88,17 +89,45 @@ fun IconTile(icon: ImageVector, modifier: Modifier = Modifier, size: Int = 44) {
     }
 }
 
-/** One event: 24-hour time, accent bar, title, then the place or a "Where is this?" chip. */
+/** How far through its own time block the event is right now: 0 before it starts and
+ * after it ends (the line stays grey), the elapsed share while it runs. */
+fun eventProgress(startIso: String, endIso: String, now: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): Float {
+    return try {
+        val start = OffsetDateTime.parse(startIso).atZoneSameInstant(ZoneId.systemDefault())
+        val end = OffsetDateTime.parse(endIso).atZoneSameInstant(ZoneId.systemDefault())
+        val total = java.time.Duration.between(start, end).toMillis()
+        if (total <= 0 || now.isBefore(start) || !now.isBefore(end)) 0f
+        else (java.time.Duration.between(start, now).toMillis().toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    } catch (_: Exception) { 0f }
+}
+
+/** The accent line next to an event. Grey by default; while the event is running it
+ * fills from the top with the elapsed share, animated smoothly when the tab opens. */
 @Composable
-fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0) {
+fun ProgressAccentBar(progress: Float, fillColor: Color, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    val anim = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(progress) {
+        if (reduced) anim.snapTo(progress) else anim.animateTo(progress, androidx.compose.animation.core.tween(900))
+    }
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Canvas(modifier.width(4.dp).clip(RoundedCornerShape(2.dp))) {
+        drawRect(track)
+        if (anim.value > 0f) drawRect(fillColor, size = androidx.compose.ui.geometry.Size(size.width, size.height * anim.value))
+    }
+}
+
+/** One event: 24-hour time, progress accent line, title, then the place or a "Where is this?" chip. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0, onLongClick: () -> Unit = {}) {
     Row(
-        Modifier.enterRise(index).fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.enterRise(index).fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Text(localTime(ev.startTime).format(time24), style = WpType.time, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.widthIn(min = 56.dp).padding(top = 2.dp), maxLines = 1, softWrap = false)
-        Box(Modifier.width(4.dp).height(52.dp).clip(RoundedCornerShape(2.dp)).background(
-            if (ev.lat != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+        ProgressAccentBar(eventProgress(ev.startTime, ev.endTime), MaterialTheme.colorScheme.primary, Modifier.height(52.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(ev.title ?: "(No title)", style = WpType.rowTitle)
@@ -133,8 +162,9 @@ fun HeroArc(modifier: Modifier = Modifier) {
     Canvas(modifier) { drawCircle(c, radius = 64.dp.toPx(), center = Offset(size.width + 6.dp.toPx(), -6.dp.toPx())) }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun DayStrip(days: List<LocalDate>, withEvents: Set<LocalDate>, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
+fun DayStrip(days: List<LocalDate>, withEvents: Set<LocalDate>, selected: LocalDate, onSelect: (LocalDate) -> Unit, onLongSelect: (LocalDate) -> Unit = {}) {
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(days, key = { it.toString() }) { d ->
             val on = d == selected
@@ -143,7 +173,7 @@ fun DayStrip(days: List<LocalDate>, withEvents: Set<LocalDate>, selected: LocalD
             Column(
                 Modifier.width(60.dp).clip(RoundedCornerShape(18.dp))
                     .background(chipBg)
-                    .clickable { onSelect(d) }.padding(vertical = 10.dp),
+                    .combinedClickable(onClick = { onSelect(d) }, onLongClick = { onLongSelect(d) }).padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(d.dayOfWeek.getDisplayName(DayTextStyle.SHORT, Locale.ENGLISH), style = WpType.meta,
