@@ -62,6 +62,31 @@ class AlertPolicyTest {
     }
     @Test fun past_leave_is_not_rearmed() = assertTrue(AlertPolicy.rearmPlan(alert(now - 1L), now).isEmpty())
 
+    // have-you-left nagging
+    @Test fun nag_is_five_minutes_after_a_fire() = assertEquals(now + 300_000L, AlertPolicy.nextNagAtMs(now, now + 3_600_000L))
+    @Test fun no_nag_once_the_event_starts() = assertEquals(null, AlertPolicy.nextNagAtMs(now, now + 100_000L))
+    @Test fun no_nag_after_the_event_started() = assertEquals(null, AlertPolicy.nextNagAtMs(now, now - 1L))
+
+    // same-origin matching
+    @Test fun home_always_matches_home() =
+        assertTrue(AlertPolicy.sameOrigin("home", null, null, "home", null, null))
+    @Test fun home_does_not_match_a_live_location() =
+        assertFalse(AlertPolicy.sameOrigin("home", 18.5, 73.8, "last_location", 18.5, 73.8))
+    @Test fun nearby_live_locations_match() =
+        assertTrue(AlertPolicy.sameOrigin("last_location", 18.5200, 73.8500, "last_location", 18.5210, 73.8510))
+    @Test fun far_live_locations_do_not_match() =
+        assertFalse(AlertPolicy.sameOrigin("last_location", 18.52, 73.85, "last_location", 18.60, 73.90))
+    @Test fun unknown_live_location_counts_as_same_place() =
+        assertTrue(AlertPolicy.sameOrigin("last_location", null, null, "last_location", 18.52, 73.85))
+
+    // departure suppression
+    @Test fun departure_today_from_same_origin_suppresses() =
+        assertTrue(AlertPolicy.departureSuppresses("2026-10-28", "home", 18.52, 73.85, "2026-10-28", "home", 18.52, 73.85))
+    @Test fun departure_from_another_day_does_not_suppress() =
+        assertFalse(AlertPolicy.departureSuppresses("2026-10-27", "home", 18.52, 73.85, "2026-10-28", "home", 18.52, 73.85))
+    @Test fun departure_from_a_different_origin_does_not_suppress() =
+        assertFalse(AlertPolicy.departureSuppresses("2026-10-28", "home", 18.52, 73.85, "2026-10-28", "last_location", 18.60, 73.90))
+
     // early-alarm rearm and delayed delivery
     @Test fun early_alarm_rearms_stored_time() = assertEquals(FireAction.REARM, AlertPolicy.onFire(alert(now + 600_000L), now))
     @Test fun on_time_alarm_notifies() = assertEquals(FireAction.NOTIFY, AlertPolicy.onFire(alert(now), now))

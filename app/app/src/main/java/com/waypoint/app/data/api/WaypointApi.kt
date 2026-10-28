@@ -85,10 +85,10 @@ interface WaypointApi {
 
     // ── Dispatch ─────────────────────────────────────────────
     @GET("/dispatch/plan/{id}")
-    suspend fun getPlan(@Path("id") id: String): DispatchPlanDto
+    suspend fun getPlan(@Path("id") id: String, @retrofit2.http.Query("polyline") polyline: Boolean, @retrofit2.http.Query("origin") origin: String): DispatchPlanDto
 
     @POST("/dispatch/location")
-    suspend fun postLocation(@Query("lat") lat: Double, @Query("lng") lng: Double)
+    suspend fun postLocation(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("age_s") ageSeconds: Long?)
 
     // ── Preferences ──────────────────────────────────────────
     @GET("/preferences/categories")

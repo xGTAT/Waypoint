@@ -93,6 +93,7 @@ object AlertScheduler {
     fun cancel(c: Context, eventId: String) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.cancel(pi(c, ACTION_LEAVE, eventId)); am.cancel(pi(c, ACTION_RECHECK, eventId))
+        androidx.core.app.NotificationManagerCompat.from(c).cancel(eventId.hashCode())
         LeaveAlertStore.remove(c, eventId)
         reg(c).edit().remove(eventId).commit()
     }

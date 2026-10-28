@@ -38,4 +38,29 @@ object AlertPolicy {
         if (lat == null || lng == null) return null
         return "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng + "&travelmode=driving"
     }
+
+    /** Interval between "have you left?" re-asks after the leave notification fires. */
+    const val NAG_MS = 300_000L
+
+    /** Next re-ask after a leave notification, or null once the event has started. */
+    fun nextNagAtMs(nowMs: Long, eventStartMs: Long): Long? =
+        (nowMs + NAG_MS).takeIf { it < eventStartMs }
+
+    /**
+     * Same departure place. "home" is always the same place; a live phone location matches
+     * only within about 300 m. Unknown coordinates count as the same place: re-alerting
+     * after the user said they left is the failure this exists to prevent.
+     */
+    fun sameOrigin(kindA: String, latA: Double?, lngA: Double?, kindB: String, latB: Double?, lngB: Double?): Boolean {
+        if (kindA != kindB) return false
+        if (kindA != "last_location") return true
+        if (latA == null || lngA == null || latB == null || lngB == null) return true
+        return kotlin.math.abs(latA - latB) <= 0.003 && kotlin.math.abs(lngA - lngB) <= 0.003
+    }
+
+    /** A departure recorded today from this alert's origin stops the alert from firing. */
+    fun departureSuppresses(
+        depDay: String, depKind: String, depLat: Double?, depLng: Double?,
+        alertDay: String, alertKind: String, alertLat: Double?, alertLng: Double?,
+    ): Boolean = depDay == alertDay && sameOrigin(depKind, depLat, depLng, alertKind, alertLat, alertLng)
 }

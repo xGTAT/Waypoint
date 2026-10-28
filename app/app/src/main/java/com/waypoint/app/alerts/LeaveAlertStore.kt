@@ -9,6 +9,7 @@ data class StoredAlert(
     val computedAtMs: Long, val buffer: Int, val travelMin: Int, val delayMin: Int,
     val altSavesMin: Int, val altLabel: String?, val origin: String,
     val destLat: Double? = null, val destLng: Double? = null,
+    val originLat: Double? = null, val originLng: Double? = null,
 )
 
 object LeaveAlertStore {
@@ -21,6 +22,7 @@ object LeaveAlertStore {
             .put("computed", a.computedAtMs).put("buffer", a.buffer).put("travel", a.travelMin)
             .put("delay", a.delayMin).put("altSaves", a.altSavesMin).put("altLabel", a.altLabel ?: "")
             .put("origin", a.origin).put("destLat", a.destLat ?: JSONObject.NULL).put("destLng", a.destLng ?: JSONObject.NULL)
+            .put("originLat", a.originLat ?: JSONObject.NULL).put("originLng", a.originLng ?: JSONObject.NULL)
         return prefs(c).edit().putString(a.eventId, o.toString()).commit()
     }
 
@@ -32,6 +34,7 @@ object LeaveAlertStore {
             o.getInt("buffer"), o.getInt("travel"), o.getInt("delay"), o.getInt("altSaves"),
             o.getString("altLabel").ifEmpty { null }, o.getString("origin"),
             if (o.isNull("destLat")) null else o.getDouble("destLat"), if (o.isNull("destLng")) null else o.getDouble("destLng"),
+            if (o.isNull("originLat")) null else o.getDouble("originLat"), if (o.isNull("originLng")) null else o.getDouble("originLng"),
         )
     }
 

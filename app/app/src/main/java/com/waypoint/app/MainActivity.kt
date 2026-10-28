@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.rememberNavController
 import com.waypoint.app.data.repository.AuthRepository
+import com.waypoint.app.data.repository.CalendarRepository
+import com.waypoint.app.ui.screens.home.DebugRouteFixture
+import com.waypoint.app.ui.screens.home.HomePrefetch
 import com.waypoint.app.ui.navigation.WaypointNavHost
 import com.waypoint.app.ui.theme.WaypointTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -31,6 +34,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var supabaseClient: SupabaseClient
+
+    @Inject
+    lateinit var calendarRepository: CalendarRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -64,6 +70,14 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (isLoggedIn != null) {
+                        // Events-only prefetch: start before Home exists so its first load can reuse it.
+                        remember(isLoggedIn) {
+                            if (isLoggedIn == true) {
+                                authRepository.currentUserId?.let { uid ->
+                                    HomePrefetch.start(uid, DebugRouteFixture.active(applicationContext)) { calendarRepository.getTodaysEvents() }
+                                }
+                            }
+                        }
                         val navController = rememberNavController()
                         WaypointNavHost(
                             navController = navController,

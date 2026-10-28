@@ -50,11 +50,22 @@ object Notifier {
         return sb.toString()
     }
 
-    fun leaveNow(c: Context, a: StoredAlert, nowMs: Long = System.currentTimeMillis()) {
+    /**
+     * The leave alert. It is ongoing (not swipe-dismissable) and re-posts every few minutes
+     * until the event starts, so it keeps asking until the user taps "I've left" - after
+     * which no event leaving from the same place alerts again today.
+     * [nag] is true for the re-asks, which ask the question instead of announcing the time.
+     */
+    fun leaveNow(c: Context, a: StoredAlert, nowMs: Long = System.currentTimeMillis(), nag: Boolean = false) {
         if (!canNotify(c)) return
         ensureChannel(c)
         val open = PendingIntent.getActivity(
             c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val departed = PendingIntent.getBroadcast(
+            c, a.eventId.hashCode() + 2,
+            Intent(c, AlertReceiver::class.java).setAction(AlertReceiver.ACTION_DEPARTED).putExtra(AlertScheduler.EXTRA_EVENT_ID, a.eventId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val snooze = PendingIntent.getBroadcast(
             c, a.eventId.hashCode(),
@@ -63,13 +74,16 @@ object Notifier {
         )
         val text = body(a, nowMs)
         val n = NotificationCompat.Builder(c, CHANNEL)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Time to leave for ${a.title}")
+            .setSmallIcon(R.drawable.ic_stat_waypoint)
+            .setContentTitle(if (nag) "Have you left for ${a.title}?" else "Time to leave for ${a.title}")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .addAction(0, "Snooze 5 min", snooze).setContentIntent(open).setAutoCancel(true)
+            .setOngoing(true).setAutoCancel(false)
+            .addAction(0, "I've left", departed)
+            .addAction(0, "Snooze 5 min", snooze)
+            .setContentIntent(open)
         val url = AlertPolicy.mapsUrl(a.destLat, a.destLng)
         if (url != null) {
             val maps = PendingIntent.getActivity(

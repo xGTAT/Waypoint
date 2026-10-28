@@ -9,7 +9,7 @@ import androidx.core.app.NotificationManagerCompat
 class DebugAlertTrigger : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == ACTION_CLEAR) { clearTestAlert(c); return }
-        val secs = i.getIntExtra("secs", 60)
+        val secs = boundedSecs(i.getIntExtra("secs", 60))
         // dest=true attaches a synthetic Pune destination so the Maps action can be checked.
         val withDest = i.getBooleanExtra("dest", false)
         val now = System.currentTimeMillis()
@@ -21,6 +21,11 @@ class DebugAlertTrigger : BroadcastReceiver() {
     companion object {
         const val TEST_ID = "wp-debug-test"
         const val ACTION_CLEAR = "com.waypoint.app.DEBUG_CLEAR_TEST"
+        const val MIN_SECS = 5
+        const val MAX_SECS = 1800
+
+        /** The delay is clamped to 5 s .. 30 min, so a bad or hostile extra cannot schedule a far-off or immediate-loop alarm. */
+        fun boundedSecs(raw: Int): Int = raw.coerceIn(MIN_SECS, MAX_SECS)
 
         /** Removes only the synthetic alert: its stored entry, registry entry, alarms and notification. Real entries are never touched. */
         fun clearTestAlert(c: Context) {

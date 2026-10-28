@@ -57,13 +57,26 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
             if (e.code() == 401) { AlertScheduler.cancelAll(ctx); return Result.success() }   // signed out
             return Result.retry()
         } catch (e: Exception) { return Result.retry() }
-        reportLocation(repo)
+        val lastFix = reportLocation(repo)
+        val home = try { repo.profile() } catch (e: Exception) { null }
+        val departure = DepartureStore.get(ctx)
+        val today = java.time.LocalDate.now().toString()
         val live = HashSet<String>()
         for (ev in events) {
             val start = OffsetDateTime.parse(ev.startTime).toInstant().toEpochMilli()
             if (start <= now || start > now + HORIZON_MS || ev.lat == null) continue
+            val p = try { repo.plan(ev.id) } catch (e: Exception) { live.add(ev.id); continue }   // keep prior alert, it will say how old it is
+            val originLat: Double?
+            val originLng: Double?
+            if (p.origin == "home") { originLat = home?.homeLat; originLng = home?.homeLng }
+            else { originLat = lastFix?.first; originLng = lastFix?.second }
+            // The user already said they left from this place today: no more alerts for it.
+            if (departure != null && AlertPolicy.departureSuppresses(
+                    departure.day, departure.kind, departure.lat, departure.lng,
+                    today, p.origin, originLat, originLng,
+                )
+            ) continue
             live.add(ev.id)
-            val p = try { repo.plan(ev.id) } catch (e: Exception) { continue }   // keep prior alert, it will say how old it is
             val leave = OffsetDateTime.parse(p.leaveAt).toInstant().toEpochMilli()
             val alt = p.alternative
             val a = StoredAlert(
@@ -71,6 +84,7 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
                 OffsetDateTime.parse(p.computedAt).toInstant().toEpochMilli(),
                 p.bufferMinutes, p.usual.travelMinutes, p.usual.trafficDelayMinutes,
                 if (alt != null) p.usual.travelMinutes - alt.travelMinutes else 0, alt?.label, p.origin, ev.lat, ev.lng,
+                originLat, originLng,
             )
             if (!AlertPolicy.persisted { LeaveAlertStore.put(ctx, a) }) continue   // not durable: never arm an alarm the receiver could not validate; retry next run
             if (leave > now) {
@@ -92,12 +106,15 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
     private fun markNotified(id: String, start: Long) =
         ctx.getSharedPreferences("leave_notified", Context.MODE_PRIVATE).edit().putLong(id, start).apply()
 
+    /** Reports the phone's freshest fix and returns it, so alerts can remember where they leave from. */
     @SuppressLint("MissingPermission")
-    private suspend fun reportLocation(repo: PlanRepository) {
-        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+    private suspend fun reportLocation(repo: PlanRepository): Pair<Double, Double>? {
+        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val loc = lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time } ?: return
-        if (System.currentTimeMillis() - loc.time > 10 * 60_000L) return   // backend only trusts fresh fixes
-        try { repo.postLocation(loc.latitude, loc.longitude) } catch (_: Exception) {}
+        val loc = lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time } ?: return null
+        // The backend only trusts fresh fixes. Send the fix's age so it stamps when the phone got the fix, not when this request arrives.
+        val age = FixAge.usableAgeSeconds(System.currentTimeMillis(), loc.time) ?: return null
+        try { repo.postLocation(loc.latitude, loc.longitude, age) } catch (_: Exception) {}
+        return loc.latitude to loc.longitude
     }
 }
