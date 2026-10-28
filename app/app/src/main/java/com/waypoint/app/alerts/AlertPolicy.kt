@@ -8,6 +8,9 @@ data class Arm(val eventId: String, val kind: AlarmKind, val atMs: Long)
 object AlertPolicy {
     const val RECHECK_LEAD_MS = 600_000L
 
+    /** True when the stored traffic is too old to show as current and a fired alert should kick a refresh. */
+    fun staleTraffic(a: StoredAlert, nowMs: Long): Boolean = nowMs - a.computedAtMs > Notifier.FRESH_MS
+
     /** What the receiver does when a leave alarm fires for a stored alert. */
     fun onFire(a: StoredAlert, nowMs: Long): FireAction = when {
         a.eventStartMs <= nowMs -> FireAction.SKIP

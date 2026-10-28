@@ -67,9 +67,9 @@ object Notifier {
             Intent(c, AlertReceiver::class.java).setAction(AlertReceiver.ACTION_DEPARTED).putExtra(AlertScheduler.EXTRA_EVENT_ID, a.eventId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val snooze = PendingIntent.getBroadcast(
-            c, a.eventId.hashCode(),
-            Intent(c, AlertReceiver::class.java).setAction(AlertReceiver.ACTION_SNOOZE).putExtra(AlertScheduler.EXTRA_EVENT_ID, a.eventId),
+        val skip = PendingIntent.getBroadcast(
+            c, a.eventId.hashCode() + 3,
+            Intent(c, AlertReceiver::class.java).setAction(AlertReceiver.ACTION_SKIP).putExtra(AlertScheduler.EXTRA_EVENT_ID, a.eventId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val text = body(a, nowMs)
@@ -81,8 +81,8 @@ object Notifier {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setOngoing(true).setAutoCancel(false)
-            .addAction(0, "I've left", departed)
-            .addAction(0, "Snooze 5 min", snooze)
+            .addAction(0, "Left", departed)
+            .addAction(0, "Skip", skip)
             .setContentIntent(open)
         val url = AlertPolicy.mapsUrl(a.destLat, a.destLng)
         if (url != null) {
@@ -90,7 +90,7 @@ object Notifier {
                 c, a.eventId.hashCode() + 1, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            n.addAction(0, "Open in Maps", maps)
+            n.addAction(0, "Maps", maps)
         }
         NotificationManagerCompat.from(c).notify(a.eventId.hashCode(), n.build())
     }

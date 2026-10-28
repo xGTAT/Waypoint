@@ -57,7 +57,8 @@ class HomeViewModel @Inject constructor(
     fun loadLeavePlan(events: List<CalendarEventDto>) {
         if (DebugRouteFixture.active(ctx)) { applyRouteFixture(); return }
         val now = System.currentTimeMillis()
-        val next = LaterSelection.next(events, now)
+        val skips = com.waypoint.app.alerts.SkipStore.active(ctx, now)
+        val next = LaterSelection.next(events, now, skips)
         if (next == null) { _leave.value = LeavePlanState.None; clearLaterPlans(); return }
         val nextStartMs = OffsetDateTime.parse(next.startTime).toInstant().toEpochMilli()
         if (!LaterSelection.planWorthFetching(nextStartMs, now)) { _leave.value = LeavePlanState.None; clearLaterPlans(); return }
@@ -89,7 +90,7 @@ class HomeViewModel @Inject constructor(
      */
     private fun loadLaterPlans(events: List<CalendarEventDto>, firstId: String?) {
         laterJob?.cancel()
-        val rest = LaterSelection.later(events, firstId, System.currentTimeMillis(), java.time.ZoneId.systemDefault())
+        val rest = LaterSelection.later(events, firstId, System.currentTimeMillis(), java.time.ZoneId.systemDefault(), com.waypoint.app.alerts.SkipStore.active(ctx))
         if (rest.isEmpty()) { _later.value = emptyList(); return }
         _later.value = rest.map { LaterPlan(it.id, it.title ?: "Event", LeavePlanState.Loading, it.lat, it.lng) }
         laterJob = viewModelScope.launch {

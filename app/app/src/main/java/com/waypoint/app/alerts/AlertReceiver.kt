@@ -9,6 +9,7 @@ import java.time.LocalDate
 class AlertReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_SNOOZE = "com.waypoint.app.alerts.SNOOZE"
+        const val ACTION_SKIP = "com.waypoint.app.alerts.SKIP"
         const val ACTION_DEPARTED = "com.waypoint.app.alerts.DEPARTED"
     }
 
@@ -30,6 +31,8 @@ class AlertReceiver : BroadcastReceiver() {
                     // A fire well past the stored leave time is a re-ask, not the first alert.
                     FireAction.NOTIFY -> {
                         Notifier.leaveNow(context, a, now, nag = now >= a.leaveAtMs + 90_000L)
+                        // Stale traffic at fire time means the pre-alert recheck never landed: refresh now so the next re-ask is fresh.
+                        if (AlertPolicy.staleTraffic(a, now)) RefreshWorker.runNow(context)
                         // Keep asking until the event starts or the user answers.
                         AlertPolicy.nextNagAtMs(now, a.eventStartMs)?.let {
                             AlertScheduler.scheduleLeave(context, id, it)
@@ -40,6 +43,12 @@ class AlertReceiver : BroadcastReceiver() {
                     // The event already started: drop the alert and its notification.
                     FireAction.SKIP -> AlertScheduler.cancel(context, id)
                 }
+            }
+            ACTION_SKIP -> {
+                val id = intent.getStringExtra(AlertScheduler.EXTRA_EVENT_ID) ?: return
+                // Not going to this one event: remember it until it starts, so syncs do not re-arm it.
+                LeaveAlertStore.get(context, id)?.let { SkipStore.put(context, id, it.eventStartMs) }
+                AlertScheduler.cancel(context, id)
             }
             ACTION_SNOOZE -> {
                 val id = intent.getStringExtra(AlertScheduler.EXTRA_EVENT_ID) ?: return

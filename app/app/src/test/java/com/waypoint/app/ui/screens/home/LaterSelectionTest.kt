@@ -76,4 +76,25 @@ class LaterSelectionTest {
         assertSame(p2, LaterSelection.pillPlan(LeavePlanState.NeedsLocation("t"), laterList))
         assertNull(LaterSelection.pillPlan(LeavePlanState.Loading, emptyList()))
     }
+
+    @Test fun skipped_event_is_not_next() {
+        val first = ev("first", now.plusMinutes(30))
+        val second = ev("second", now.plusHours(1))
+        assertEquals("second", LaterSelection.next(listOf(first, second), nowMs, setOf("first"))?.id)
+    }
+
+    @Test fun skipping_everything_leaves_no_next() {
+        val first = ev("first", now.plusMinutes(30))
+        assertNull(LaterSelection.next(listOf(first), nowMs, setOf("first")))
+    }
+
+    @Test fun skipped_event_is_not_in_later() {
+        val first = ev("first", now.plusMinutes(30))
+        val second = ev("second", now.plusHours(1))
+        val third = ev("third", now.plusHours(2))
+        assertEquals(
+            listOf("third"),
+            LaterSelection.later(listOf(first, second, third), "first", nowMs, ist, setOf("second")).map { it.id },
+        )
+    }
 }

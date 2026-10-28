@@ -36,7 +36,7 @@ class NotifierTest {
     @Test @Config(application = Application::class, sdk = [32]) fun with_destination_has_snooze_and_open_in_maps_actions() {
         Notifier.leaveNow(app, alert(18.5, 73.8), 1000L)
         val n = posted.single()
-        assertEquals(listOf("I've left", "Snooze 5 min", "Open in Maps"), n.actions.map { it.title.toString() })
+        assertEquals(listOf("Left", "Skip", "Maps"), n.actions.map { it.title.toString() })
         val intent: Intent = shadowOf(n.actions[2].actionIntent).savedIntent
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals(AlertPolicy.mapsUrl(18.5, 73.8), intent.data.toString())
@@ -44,7 +44,7 @@ class NotifierTest {
 
     @Test @Config(application = Application::class, sdk = [32]) fun without_destination_has_snooze_only() {
         Notifier.leaveNow(app, alert(null, null), 1000L)
-        assertEquals(listOf("I've left", "Snooze 5 min"), posted.single().actions.map { it.title.toString() })
+        assertEquals(listOf("Left", "Skip"), posted.single().actions.map { it.title.toString() })
     }
 
     @Test @Config(application = Application::class, sdk = [32]) fun content_tap_opens_the_app() {

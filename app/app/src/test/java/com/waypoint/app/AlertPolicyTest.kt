@@ -100,4 +100,13 @@ class AlertPolicyTest {
         assertEquals(null, AlertPolicy.mapsUrl(null, 73.8))
         assertEquals(null, AlertPolicy.mapsUrl(18.5, null))
     }
+
+    private fun alertComputed(computedAt: Long) =
+        com.waypoint.app.alerts.StoredAlert("e1", "t", computedAt + 3_600_000L, computedAt + 7_200_000L, computedAt, 10, 20, 0, 0, null, "home")
+
+    @Test fun fresh_traffic_needs_no_refresh() =
+        org.junit.Assert.assertFalse(AlertPolicy.staleTraffic(alertComputed(1_000_000L), 1_000_000L + 10 * 60_000L))
+
+    @Test fun stale_traffic_kicks_a_refresh() =
+        org.junit.Assert.assertTrue(AlertPolicy.staleTraffic(alertComputed(1_000_000L), 1_000_000L + 118 * 60_000L))
 }

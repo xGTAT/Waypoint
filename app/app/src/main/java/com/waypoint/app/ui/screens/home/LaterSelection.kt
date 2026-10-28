@@ -13,21 +13,21 @@ internal object LaterSelection {
     /** True when fetching a live leave-time plan for an event starting at startMs is worth a traffic lookup. */
     fun planWorthFetching(startMs: Long, nowMs: Long): Boolean = startMs - nowMs <= PLAN_WINDOW_MS
 
-    /** The first event that has not started yet. */
-    fun next(events: List<CalendarEventDto>, nowMs: Long): CalendarEventDto? =
-        events.firstOrNull { OffsetDateTime.parse(it.startTime).toInstant().toEpochMilli() > nowMs }
+    /** The first event that has not started yet and is not skipped by the user. */
+    fun next(events: List<CalendarEventDto>, nowMs: Long, skipped: Set<String> = emptySet()): CalendarEventDto? =
+        events.firstOrNull { it.id !in skipped && OffsetDateTime.parse(it.startTime).toInstant().toEpochMilli() > nowMs }
 
     /**
      * Located events that start after now, on the same LOCAL day as now, excluding the first event, without duplicate ids.
      * No cap. An event without a place (or with only one coordinate) is never included, and the first event having no place
      * does not remove the later ones.
      */
-    fun later(events: List<CalendarEventDto>, firstId: String?, nowMs: Long, zone: ZoneId): List<CalendarEventDto> {
+    fun later(events: List<CalendarEventDto>, firstId: String?, nowMs: Long, zone: ZoneId, skipped: Set<String> = emptySet()): List<CalendarEventDto> {
         val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         return events.filter {
             val start = OffsetDateTime.parse(it.startTime)
             start.toInstant().toEpochMilli() > nowMs && start.atZoneSameInstant(zone).toLocalDate() == today
-        }.filter { it.id != firstId && it.lat != null && it.lng != null }.distinctBy { it.id }
+        }.filter { it.id != firstId && it.id !in skipped && it.lat != null && it.lng != null }.distinctBy { it.id }
     }
 
     /** The pill leads with the first event's plan, or the first later plan when the first event has none. Null = no pill. */

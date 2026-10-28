@@ -62,9 +62,11 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
         val departure = DepartureStore.get(ctx)
         val today = java.time.LocalDate.now().toString()
         val live = HashSet<String>()
+        val skips = SkipStore.active(ctx, now)
         for (ev in events) {
             val start = OffsetDateTime.parse(ev.startTime).toInstant().toEpochMilli()
             if (start <= now || start > now + HORIZON_MS || ev.lat == null) continue
+            if (ev.id in skips) continue   // not going to this one: left for the cleanup below to disarm
             val p = try { repo.plan(ev.id) } catch (e: Exception) { live.add(ev.id); continue }   // keep prior alert, it will say how old it is
             val originLat: Double?
             val originLng: Double?
