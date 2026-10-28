@@ -39,7 +39,7 @@ class _DB:
 
 def test_deleted_gcal_ids_loaded():
     svc = calendar_sync.CalendarSyncService.__new__(calendar_sync.CalendarSyncService)
-    svc.db = _DB({"calendar_deletions": [{"gcal_event_id": "g9"}]})
+    svc.db = _DB({"calendar_deletions": [{"user_id": "u1", "gcal_event_id": "g9"}]})
     # simulate the load block from sync_user_events
     svc._deleted_gcal = {
         r["gcal_event_id"]
