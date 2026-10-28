@@ -16,10 +16,10 @@ val OnPrimaryContainerDark = Color(0xFFFFD9CB)
 
 // ── Secondary Palette ────────────────────────────────────────
 // Warm amber accent — used for departure warnings and CTAs.
-val SecondaryLight = Color(0xFF2A2640)
-val OnSecondaryLight = Color(0xFFFFFFFF)
-val SecondaryContainerLight = Color(0xFF2A2640)
-val OnSecondaryContainerLight = Color(0xFFFFFFFF)
+val SecondaryLight = Color(0xFF211B17)
+val OnSecondaryLight = Color(0xFFFAF6F0)
+val SecondaryContainerLight = Color(0xFF211B17)
+val OnSecondaryContainerLight = Color(0xFFFAF6F0)
 
 val SecondaryDark = Color(0xFFD0D0D0)
 val OnSecondaryDark = Color(0xFF1A1A1A)
@@ -27,11 +27,11 @@ val SecondaryContainerDark = Color(0xFF262626)
 val OnSecondaryContainerDark = Color(0xFFEDEDED)
 
 // ── Tertiary Palette ─────────────────────────────────────────
-// Soft lavender — for categories, tags, and accents.
-val TertiaryLight = Color(0xFF6750A4)
+// Neutral warm (light) and gray (dark). No purple or blue tint anywhere in the UI palette.
+val TertiaryLight = Color(0xFF5C524A)
 val OnTertiaryLight = Color(0xFFFFFFFF)
-val TertiaryContainerLight = Color(0xFFE9DDFF)
-val OnTertiaryContainerLight = Color(0xFF22005D)
+val TertiaryContainerLight = Color(0xFFF3ECE1)
+val OnTertiaryContainerLight = Color(0xFF211B17)
 
 val TertiaryDark = Color(0xFFE0E0E0)
 val OnTertiaryDark = Color(0xFF1A1A1A)
