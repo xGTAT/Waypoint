@@ -64,6 +64,31 @@ def _parse_dt(v: str) -> datetime:
     return datetime.fromisoformat(v)
 
 
+def _log_plan_observation(db, user_id, ev, origin, origin_kind, start, minutes_to_start, arrive_by, usual, now):
+    """One row per real TomTom plan call: the raw material for judging a learned-traffic
+    model on real routes later (migration 005). Coordinates are rounded to about 100 m.
+    Best-effort: logging must never break a plan, and the table may not exist yet."""
+    try:
+        db.table("plan_observations").insert({
+            "user_id": user_id,
+            "event_id": ev["id"],
+            "origin_kind": origin_kind,
+            "origin_lat": round(float(origin[0]), 3),
+            "origin_lng": round(float(origin[1]), 3),
+            "dest_lat": round(float(ev["lat"]), 3),
+            "dest_lng": round(float(ev["lng"]), 3),
+            "event_start": start.isoformat(),
+            "minutes_to_start": int(minutes_to_start),
+            "arrive_by": arrive_by,
+            "travel_s": int(usual.travel_s),
+            "free_flow_s": int(usual.free_flow_s),
+            "delay_s": int(usual.delay_s),
+            "observed_at": now.isoformat(),
+        }).execute()
+    except Exception:
+        pass
+
+
 async def _build_plan(
     user_id: str, event_id: str, settings: Settings,
     *, now: datetime | None = None, fetch=fetch_routes, polyline: bool = False, origin_mode: str = "auto",
@@ -143,6 +168,10 @@ async def _build_plan(
 
     usual = routes[0]
     alt = d.pick_alternative(routes)
+    _log_plan_observation(
+        db, user_id, ev, origin, origin_kind, start, minutes_to_start,
+        arrive_at is not None, usual, now,
+    )
     leave = d.leave_at(start, usual.travel_s, buffer_min)
     state = d.alert_state(now, leave)
 
@@ -165,9 +194,23 @@ async def _build_plan(
 # Short-lived plan cache: one TomTom request per event per window, so UI refreshes,
 # retries and tests do not multiply paid calls. Plans carry their own check time.
 _PLAN_CACHE: dict = {}
-_PLAN_TTL_S = 600
 _PLAN_LOCKS: dict = {}
-_PLAN_LOCKS: dict = {}
+# The reuse window is tiered by how far the event is: far events get arrive-by
+# (historical-traffic) estimates that barely move, so they can be reused longer;
+# inside the live window traffic moves minute to minute. Matches the app's tiered
+# refresh cadence (>3 h hourly, 1-3 h 30 min, <1 h 15 min).
+_PLAN_TTL_LIVE_S = 600
+_PLAN_TTL_MID_S = 1800
+_PLAN_TTL_FAR_S = 3600
+
+
+def _plan_ttl_s(minutes_to_start: float) -> int:
+    """Cache reuse window for an event this many minutes from starting (tiered schedule)."""
+    if minutes_to_start > 180:
+        return _PLAN_TTL_FAR_S
+    if minutes_to_start > 60:
+        return _PLAN_TTL_MID_S
+    return _PLAN_TTL_LIVE_S
 
 
 def _with_polyline(plan, want: bool):
@@ -221,16 +264,20 @@ async def build_plan(*args, **kwargs):
     key = (str(user_id), str(event_id), hashlib.sha256(blob.encode()).hexdigest())
     lock = _PLAN_LOCKS.setdefault(key, asyncio.Lock())
     async with lock:
+        mts = 0.0
+        if ev and ev[0].get("start_time"):
+            mts = (_parse_dt(ev[0]["start_time"]) - datetime.now(timezone.utc)).total_seconds() / 60
+        ttl = _plan_ttl_s(mts)
         hit = _PLAN_CACHE.get(key)
-        if hit and time.monotonic() - hit[0] < _PLAN_TTL_S:
-            return _with_polyline(hit[1], want_polyline)
+        if hit and time.monotonic() - hit[0] < hit[1]:
+            return _with_polyline(hit[2], want_polyline)
         full = dict(a)
         full["polyline"] = True
         if "prefetched" in inspect.signature(_build_plan).parameters:
             cat_buf = cat[0].get("buffer_minutes") if cat else None
             full["prefetched"] = (ev[0] if ev else None, (prof[0] if prof else {}), cat_buf)
         plan = await _build_plan(**full)
-        _PLAN_CACHE[key] = (time.monotonic(), plan)
+        _PLAN_CACHE[key] = (time.monotonic(), ttl, plan)
         return _with_polyline(plan, want_polyline)
 
 @router.get("/plan/{event_id}", response_model=DispatchPlan)

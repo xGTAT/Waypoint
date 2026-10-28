@@ -34,13 +34,16 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
 
     companion object {
         private const val HORIZON_MS = 12 * 3_600_000L
+        private const val EXTRA_FORCE = "force_refresh"
         fun schedulePeriodic(c: Context) {
             val req = PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).build()
             WorkManager.getInstance(c).enqueueUniquePeriodicWork("refresh_periodic", ExistingPeriodicWorkPolicy.KEEP, req)
         }
+        /** A user action, an alarm or a permission change happened: refresh now, ignoring the tier cadence. */
         fun runNow(c: Context) {
+            val data = androidx.work.Data.Builder().putBoolean(EXTRA_FORCE, true).build()
             WorkManager.getInstance(c).enqueueUniqueWork(
-                "refresh_now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<RefreshWorker>().build(),
+                "refresh_now", ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<RefreshWorker>().setInputData(data).build(),
             )
         }
     }
@@ -48,6 +51,7 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val repo = EntryPointAccessors.fromApplication(ctx, RefreshEntryPoint::class.java).planRepository()
         val now = System.currentTimeMillis()
+        val force = inputData.getBoolean(EXTRA_FORCE, false)
         AlertScheduler.resetOnce(ctx)
         // Re-arm from the local store first: alarms are lost on reboot and the network may be down.
         for (id in LeaveAlertStore.ids(ctx)) LeaveAlertStore.get(ctx, id)?.let {
@@ -75,7 +79,14 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
                     departure.day, departure.destLat, departure.destLng, today, ev.lat, ev.lng,
                 )
             ) continue
-            val p = try { repo.plan(ev.id, origin = OriginPolicy.origin(startFromLocation)) } catch (e: Exception) { live.add(ev.id); continue }   // keep prior alert, it will say how old it is
+            // Tiered cadence: far events only pay a traffic call on their tier's interval.
+            // The stored alert stays and already says how old its traffic is.
+            val minutesToStart = (start - now) / 60_000L
+            if (!force && !TierPolicy.due(PlanFetchLog.last(ctx, ev.id), now, minutesToStart)) {
+                live.add(ev.id); continue
+            }
+            val p = try { repo.plan(ev.id, origin = OriginPolicy.origin(startFromLocation)) } catch (e: Exception) { PlanFetchLog.mark(ctx, ev.id, System.currentTimeMillis()); live.add(ev.id); continue }   // keep prior alert, it will say how old it is
+            PlanFetchLog.mark(ctx, ev.id, System.currentTimeMillis())
             val originLat: Double?
             val originLng: Double?
             if (p.origin == "home") { originLat = home?.homeLat; originLng = home?.homeLng }

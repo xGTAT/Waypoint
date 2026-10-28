@@ -106,7 +106,31 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 shadowElevation = 6.dp
             ) {
-                androidx.compose.material3.Text((if (java.time.Duration.between(java.time.OffsetDateTime.parse(pp.computedAt).toInstant(), java.time.Instant.now()).toMinutes() >= 10) "Was $t" else "Leave at $t"), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                val pillCtx = androidx.compose.ui.platform.LocalContext.current
+                var exactOk by remember { mutableStateOf(com.waypoint.app.alerts.AlertScheduler.exactAllowed(pillCtx)) }
+                var notifOk by remember { mutableStateOf(com.waypoint.app.alerts.Notifier.canNotify(pillCtx)) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                    exactOk = com.waypoint.app.alerts.AlertScheduler.exactAllowed(pillCtx); notifOk = com.waypoint.app.alerts.Notifier.canNotify(pillCtx)
+                    onPauseOrDispose { }
+                }
+                val missingPerms = com.waypoint.app.alerts.AlertPolicy.missingPermissions(exactOk, notifOk)
+                var showPermNote by remember { mutableStateOf(false) }
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.Text((if (java.time.Duration.between(java.time.OffsetDateTime.parse(pp.computedAt).toInstant(), java.time.Instant.now()).toMinutes() >= 10) "Was $t" else "Leave at $t"), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = if (missingPerms.isEmpty()) 16.dp else 6.dp))
+                    if (missingPerms.isNotEmpty()) {
+                        // Small tappable badge: tap explains which alert permission is off. Its own clickable, so the pill does not toggle.
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Warning, contentDescription = "Alert permission warning", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.minimumInteractiveComponentSize().padding(end = 8.dp).size(18.dp).clickable { showPermNote = true })
+                    }
+                }
+                if (showPermNote) {
+                    val note = missingPerms.map { if (it == "exact_alarms") "Exact alarms are off, so leave alerts may arrive a few minutes late." else "Notifications are off, so you won't see leave alerts." }.joinToString("\n") + "\n\nTurn them on from the Places tab, or in Android Settings."
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { showPermNote = false },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { showPermNote = false }) { androidx.compose.material3.Text("OK") } },
+                        title = { androidx.compose.material3.Text("Alerts may not reach you") },
+                        text = { androidx.compose.material3.Text(note) },
+                    )
+                }
             }
         }
     if (pillOpen && pillPlan != null && scrollSt.value <= 40) { Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 96.dp, start = 12.dp, end = 12.dp).zIndex(11f)) {

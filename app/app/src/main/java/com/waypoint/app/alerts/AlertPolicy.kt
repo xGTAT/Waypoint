@@ -42,6 +42,12 @@ object AlertPolicy {
         return "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng + "&travelmode=driving"
     }
 
+    /** Alert delivery permissions that are off: "exact_alarms" (alerts may be late) and/or "notifications" (alerts never show). */
+    fun missingPermissions(exactAllowed: Boolean, canNotify: Boolean): List<String> = buildList {
+        if (!exactAllowed) add("exact_alarms")
+        if (!canNotify) add("notifications")
+    }
+
     /** Interval between "have you left?" re-asks after the leave notification fires. */
     const val NAG_MS = 300_000L
 
