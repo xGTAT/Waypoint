@@ -169,7 +169,7 @@ fun CreateEventDialog(day: LocalDate, places: List<com.waypoint.app.data.model.P
     var endText by remember { mutableStateOf("10:00") }
     var chosenPlace by remember { mutableStateOf<String?>(null) }
     var placeMenu by remember { mutableStateOf(false) }
-    fun parseMin(s: String): Int? = Regex("^(\d{1,2}):(\d{2})$").matchEntire(s.trim())?.let {
+    fun parseMin(s: String): Int? = Regex("^(\\d{1,2}):(\\d{2})$").matchEntire(s.trim())?.let {
         val h = it.groupValues[1].toInt(); val m = it.groupValues[2].toInt()
         if (h in 0..23 && m in 0..59) h * 60 + m else null
     }
