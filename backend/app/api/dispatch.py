@@ -3,7 +3,7 @@ app/api/dispatch.py - leave-time plan for an event: live traffic + user buffer +
 """
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -37,13 +37,21 @@ def maps_url(origin: tuple[float, float], dest: tuple[float, float], route: d.Ro
     return url
 
 
+def _sample(points: list) -> list:
+    """Every 5th point, plus the final point so the line always ends at the destination."""
+    out = list(points[::5])
+    if points and (len(points) - 1) % 5:
+        out.append(points[-1])
+    return out
+
+
 def _summary(r: d.RouteOption, congested: bool, with_polyline: bool, url: str | None = None) -> RouteSummary:
     return RouteSummary(
         maps_url=url,
         label=r.label, distance_m=r.distance_m,
         travel_minutes=round(r.travel_s / 60), free_flow_minutes=round(r.free_flow_s / 60),
         traffic_delay_minutes=round(r.delay_s / 60), congested=congested,
-        polyline=r.points[::5] if with_polyline else [],
+        polyline=_sample(r.points) if with_polyline else [],
     )
 
 
@@ -58,32 +66,43 @@ def _parse_dt(v: str) -> datetime:
 
 async def _build_plan(
     user_id: str, event_id: str, settings: Settings,
-    *, now: datetime | None = None, fetch=fetch_routes, polyline: bool = False,
+    *, now: datetime | None = None, fetch=fetch_routes, polyline: bool = False, origin_mode: str = "auto",
+    prefetched: tuple | None = None,
 ) -> DispatchPlan:
     db = get_service_client()
     now = now or datetime.now(timezone.utc)
 
-    ev = (
-        db.table("calendar_events")
-        .select("id, title, start_time, lat, lng, category_id, buffer_override_minutes")
-        .eq("id", event_id).eq("user_id", user_id).execute()
-    )
-    if not ev.data:
-        raise HTTPException(404, "Event not found.")
-    ev = ev.data[0]
-    if ev.get("lat") is None or ev.get("lng") is None:
-        raise HTTPException(422, "This event has no location yet. Set one first.")
+    if prefetched is not None:
+        # build_plan already read these rows for the cache key; reuse them instead
+        # of three identical queries.
+        ev, prof, cat_buffer = prefetched
+        if ev is None:
+            raise HTTPException(404, "Event not found.")
+        if ev.get("lat") is None or ev.get("lng") is None:
+            raise HTTPException(422, "This event has no location yet. Set one first.")
+    else:
+        ev = (
+            db.table("calendar_events")
+            .select("id, title, start_time, lat, lng, category_id, buffer_override_minutes")
+            .eq("id", event_id).eq("user_id", user_id).execute()
+        )
+        if not ev.data:
+            raise HTTPException(404, "Event not found.")
+        ev = ev.data[0]
+        if ev.get("lat") is None or ev.get("lng") is None:
+            raise HTTPException(422, "This event has no location yet. Set one first.")
 
-    prof = (
-        db.table("users")
-        .select("home_lat, home_lng, default_buffer_minutes, last_lat, last_lng, last_location_at")
-        .eq("id", user_id).execute()
-    )
-    prof = prof.data[0] if prof.data else {}
+        prof = (
+            db.table("users")
+            .select("home_lat, home_lng, default_buffer_minutes, last_lat, last_lng, last_location_at")
+            .eq("id", user_id).execute()
+        )
+        prof = prof.data[0] if prof.data else {}
 
-    # origin: fresh phone location (< 15 min) if we have one, otherwise home
+    # origin: in "auto" mode a fresh phone location (< 15 min) if we have one, otherwise home.
+    # In "home" mode always the saved home, even when the phone location is fresh.
     origin, origin_kind = None, "home"
-    if prof.get("last_lat") is not None and prof.get("last_location_at"):
+    if origin_mode != "home" and prof.get("last_lat") is not None and prof.get("last_location_at"):
         age = (now - _parse_dt(prof["last_location_at"])).total_seconds()
         if age < 15 * 60:
             origin, origin_kind = (prof["last_lat"], prof["last_lng"]), "last_location"
@@ -92,11 +111,12 @@ async def _build_plan(
             raise HTTPException(422, "Set your home location first.")
         origin = (prof["home_lat"], prof["home_lng"])
 
-    cat_buffer = None
-    if ev.get("category_id") is not None:
-        c = db.table("event_categories").select("buffer_minutes") \
-            .eq("id", ev["category_id"]).eq("user_id", user_id).execute()
-        cat_buffer = c.data[0]["buffer_minutes"] if c.data else None
+    if prefetched is None:
+        cat_buffer = None
+        if ev.get("category_id") is not None:
+            c = db.table("event_categories").select("buffer_minutes") \
+                .eq("id", ev["category_id"]).eq("user_id", user_id).execute()
+            cat_buffer = c.data[0]["buffer_minutes"] if c.data else None
     buffer_min = d.resolve_buffer(
         ev.get("buffer_override_minutes"), cat_buffer, prof.get("default_buffer_minutes")
     )
@@ -150,6 +170,15 @@ _PLAN_LOCKS: dict = {}
 _PLAN_LOCKS: dict = {}
 
 
+def _with_polyline(plan, want: bool):
+    """The stored plan carries geometry; callers that did not ask for it get empty lines."""
+    if want:
+        return plan
+    cp = (lambda m, **u: m.model_copy(update=u)) if hasattr(plan, "model_copy") else (lambda m, **u: m.copy(update=u))
+    return cp(plan, usual=cp(plan.usual, polyline=[]),
+              alternative=cp(plan.alternative, polyline=[]) if plan.alternative else None)
+
+
 async def build_plan(*args, **kwargs):
     import asyncio
     import hashlib
@@ -181,31 +210,61 @@ async def build_plan(*args, **kwargs):
     if prof0.get("last_lat") is not None:
         prof0["last_lat"] = round(float(prof0["last_lat"]), 3)
         prof0["last_lng"] = round(float(prof0["last_lng"]), 3)
-    blob = json.dumps([ev, cat, prof0, fresh, bool(a.get("polyline"))], sort_keys=True, default=str)
+    want_polyline = bool(a.get("polyline"))
+    home_only = a.get("origin_mode") == "home" or not fresh
+    if home_only:
+        # The phone position cannot change this plan, so it must not change the cache key either.
+        prof0.pop("last_lat", None); prof0.pop("last_lng", None)
+    # The key does not include the geometry flag: one stored plan (with geometry) serves both the
+    # map and the alert refresh, so asking for the map line never costs a second TomTom call.
+    blob = json.dumps([ev, cat, prof0, "home" if home_only else "phone"], sort_keys=True, default=str)
     key = (str(user_id), str(event_id), hashlib.sha256(blob.encode()).hexdigest())
     lock = _PLAN_LOCKS.setdefault(key, asyncio.Lock())
     async with lock:
         hit = _PLAN_CACHE.get(key)
         if hit and time.monotonic() - hit[0] < _PLAN_TTL_S:
-            return hit[1]
-        plan = await _build_plan(*args, **kwargs)
+            return _with_polyline(hit[1], want_polyline)
+        full = dict(a)
+        full["polyline"] = True
+        if "prefetched" in inspect.signature(_build_plan).parameters:
+            cat_buf = cat[0].get("buffer_minutes") if cat else None
+            full["prefetched"] = (ev[0] if ev else None, (prof[0] if prof else {}), cat_buf)
+        plan = await _build_plan(**full)
         _PLAN_CACHE[key] = (time.monotonic(), plan)
-        return plan
+        return _with_polyline(plan, want_polyline)
 
 @router.get("/plan/{event_id}", response_model=DispatchPlan)
 async def plan_for_event(
     event_id: UUID, user: CurrentUser,
     polyline: bool = Query(False, description="Include route geometry for map display"),
+    origin: str = Query("auto", pattern="^(auto|home)$", description="auto: fresh phone location, else home. home: always the saved home."),
     settings: Settings = Depends(get_settings),
 ):
-    return await build_plan(user["sub"], str(event_id), settings, polyline=polyline)
+    return await build_plan(user["sub"], str(event_id), settings, polyline=polyline, origin_mode=origin)
+
+
+MAX_FIX_AGE_S = 900   # the same 15-minute freshness the origin rule uses
 
 
 @router.post("/location", status_code=204)
-async def update_location(lat: float, lng: float, user: CurrentUser):
-    """Phone reports its last known position; used as route origin when fresh."""
+async def update_location(
+    user: CurrentUser,
+    lat: float = Query(ge=-90, le=90),
+    lng: float = Query(ge=-180, le=180),
+    age_s: int = Query(0, ge=0, le=86400, description="How old the phone's fix was when it was sent. Omitted means just now."),
+):
+    """Phone reports its last known position; used as route origin when fresh.
+
+    The fix time is the arrival time minus age_s, so a fix that waited on the phone (or was sent late) is not made to look
+    newer than it is. A fix already past the freshness window is ignored, and a fix not newer than the stored one changes nothing.
+    """
+    if age_s >= MAX_FIX_AGE_S:
+        return
+    fixed_at = (datetime.now(timezone.utc) - timedelta(seconds=age_s)).replace(microsecond=0)
+    stamp = fixed_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    # One UPDATE with the condition in its WHERE: Postgres takes the row lock and re-checks the condition, so two concurrent
+    # reports cannot leave the older fix as the stored one. A fix not newer than the stored one changes no row.
     get_service_client().table("users").update({
-        "last_lat": lat, "last_lng": lng,
-        "last_location_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("id", user["sub"]).execute()
+        "last_lat": lat, "last_lng": lng, "last_location_at": stamp,
+    }).eq("id", user["sub"]).or_(f"last_location_at.is.null,last_location_at.lt.{stamp}").execute()
 

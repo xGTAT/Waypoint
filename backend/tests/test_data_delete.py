@@ -30,31 +30,64 @@ class _Db:
         return _Q(self.log, name)
 
 
-def test_delete_saved_data_is_scoped_to_user_places_and_categories(monkeypatch):
-    db = _Db()
+class _Rpc:
+    def __init__(self, log, fail):
+        self.log, self.fail = log, fail
+
+    def execute(self):
+        if self.fail:
+            raise RuntimeError("boom")
+
+
+class _AtomicDb:
+    """Records rpc calls and any table access. The atomic delete must use the rpc only."""
+    def __init__(self, fail=False):
+        self.rpcs, self.tables, self.fail = [], [], fail
+
+    def rpc(self, name, params):
+        self.rpcs.append((name, params))
+        return _Rpc(self.rpcs, self.fail)
+
+    def table(self, name):
+        self.tables.append(name)
+        raise AssertionError("atomic delete must not touch tables directly")
+
+
+def _call(monkeypatch, db, confirm=places.CONFIRM_PHRASE, enabled=True):
     monkeypatch.setattr(places, "get_service_client", lambda: db)
-    asyncio.run(places.delete_saved_places_and_categories({"sub": "user-1"}))
-    assert db.log == [
-        ("places", "delete", (("user_id", "user-1"),)),
-        ("event_categories", "delete", (("user_id", "user-1"),)),
-    ]
-    touched = {t for t, _, _ in db.log}
-    assert "users" not in touched and "calendar_events" not in touched
+    if enabled:
+        monkeypatch.setenv("SAVED_DATA_RPC_ENABLED", "true")
+    else:
+        monkeypatch.delenv("SAVED_DATA_RPC_ENABLED", raising=False)
+    return asyncio.run(places.delete_saved_data({"sub": "user-1"}, confirm))
 
-def test_second_delete_failure_reports_partial(monkeypatch):
-    db = _Db()
-    real = db.table
 
-    def table(name):
-        q = real(name)
-        if name == "event_categories":
-            q.execute = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
-        return q
+def test_atomic_delete_is_one_rpc_scoped_to_the_verified_user(monkeypatch):
+    db = _AtomicDb()
+    assert _call(monkeypatch, db) == {"deleted": True}
+    assert db.rpcs == [("delete_saved_data", {"p_user_id": "user-1"})]
+    assert db.tables == []          # never touches users, calendar_events or any table directly
 
-    db.table = table
-    monkeypatch.setattr(places, "get_service_client", lambda: db)
+
+@pytest.mark.parametrize("confirm", [None, "", "delete saved data", "DELETE SAVED DATA "])
+def test_wrong_or_missing_confirmation_is_400_and_does_nothing(monkeypatch, confirm):
+    db = _AtomicDb()
     with pytest.raises(HTTPException) as e:
-        asyncio.run(places.delete_saved_places_and_categories({"sub": "user-1"}))
+        _call(monkeypatch, db, confirm=confirm)
+    assert e.value.status_code == 400 and db.rpcs == [] and db.tables == []
+
+
+def test_capability_off_is_503_and_does_nothing(monkeypatch):
+    db = _AtomicDb()
+    with pytest.raises(HTTPException) as e:
+        _call(monkeypatch, db, enabled=False)
+    assert e.value.status_code == 503 and db.rpcs == [] and db.tables == []
+
+
+def test_rpc_failure_is_500_nothing_changed_and_no_partial_message(monkeypatch):
+    db = _AtomicDb(fail=True)
+    with pytest.raises(HTTPException) as e:
+        _call(monkeypatch, db)
     assert e.value.status_code == 500
-    assert "Saved places were deleted" in e.value.detail
-    assert [x[0] for x in db.log] == ["places"]
+    assert "Nothing was changed" in e.value.detail and "were deleted" not in e.value.detail
+    assert db.tables == []          # no fallback to the old two-step delete

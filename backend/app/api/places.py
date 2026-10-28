@@ -104,24 +104,6 @@ async def delete_saved_data(
         raise HTTPException(status_code=500, detail="Could not delete saved data. Nothing was changed. Try again.")
     return {"deleted": True}
 
-async def delete_saved_places_and_categories(user: CurrentUser):
-    """Deletes only this user's saved places and category settings.
-
-    Two separate deletes, no transaction: if the second fails, places stay deleted and the error says so.
-    Events keep their rows but lose their saved-place link (places FK is ON DELETE SET NULL).
-    Not touched: the Home address, synced calendar events, Google calendar connection, and the sign-in account.
-    """
-    db = get_service_client()
-    uid = user["sub"]
-    db.table("places").delete().eq("user_id", uid).execute()
-    try:
-        db.table("event_categories").delete().eq("user_id", uid).execute()
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Saved places were deleted, but category settings were not. Try again.",
-        )
-
 @router.delete("/places/{place_id}", status_code=204)
 async def delete_place(place_id: UUID, user: CurrentUser):
     try:
@@ -136,7 +118,9 @@ async def delete_place(place_id: UUID, user: CurrentUser):
                 detail="This place is still used by other saved data.") from exc
         logging.getLogger(__name__).error(
             "place delete failed: %s code=%s", type(exc).__name__, getattr(exc, "code", None))
-        raise
+        raise HTTPException(
+            status_code=500,
+            detail="Couldn't confirm the delete. Refresh to check before trying again.") from exc
 
 
 @router.get("/places/search", response_model=list[GeocodeResult])
@@ -149,14 +133,42 @@ async def search_address(
 
     TomTom Search is the primary source (fast, no rate lock). OpenStreetMap
     Nominatim is the fallback when TomTom is not configured, over budget or down.
+    Both are biased toward the saved home when there is one: an unbounded global
+    search ranks distant same-named places above the ones around the user.
     """
-    results = await _tomtom_search(q, settings)
+    bias = None
+    home = (
+        get_service_client().table("users").select("home_lat, home_lng")
+        .eq("id", user["sub"]).execute()
+    )
+    if home.data and home.data[0].get("home_lat") is not None and home.data[0].get("home_lng") is not None:
+        bias = (float(home.data[0]["home_lat"]), float(home.data[0]["home_lng"]))
+    results = await _tomtom_search(q, settings, bias)
     if results is not None:
         return results
-    return await _nominatim_search(q)
+    return await _nominatim_search(q, bias)
 
 
-async def _tomtom_search(q: str, settings: Settings) -> list[GeocodeResult] | None:
+# Precise hits first: a point address or named place is an exact destination, an
+# area-level hit (municipality, neighbourhood) is only a centroid.
+_TOMTOM_TYPE_RANK = {
+    "Point Address": 0, "POI": 0, "Address Range": 1,
+    "Street": 2, "Cross Street": 2, "Geography": 3,
+}
+
+
+def _tomtom_name(h: dict) -> str | None:
+    """'Shop name, street address' for POIs, else the plain freeform address."""
+    addr = h.get("address", {}).get("freeformAddress")
+    if not addr or not h.get("position"):
+        return None
+    poi = h.get("poi", {}).get("name")
+    return f"{poi}, {addr}" if poi and poi.lower() not in addr.lower() else addr
+
+
+async def _tomtom_search(
+    q: str, settings: Settings, bias: tuple[float, float] | None = None,
+) -> list[GeocodeResult] | None:
     """Fuzzy place search via TomTom. None means 'could not serve': caller falls back."""
     if not settings.tomtom_api_key:
         return None
@@ -165,11 +177,14 @@ async def _tomtom_search(q: str, settings: Settings) -> list[GeocodeResult] | No
             return None  # monthly budget used up: fall back to the free geocoder
     except usage.BudgetUnavailable:
         return None
+    params = {"key": settings.tomtom_api_key, "limit": 8, "typeahead": "true"}
+    if bias is not None:
+        params["geoBias"] = f"{bias[0]},{bias[1]}"
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             resp = await client.get(
                 "https://api.tomtom.com/search/2/search/" + urllib.parse.quote(q) + ".json",
-                params={"key": settings.tomtom_api_key, "limit": 5, "typeahead": "true"},
+                params=params,
             )
     except httpx.HTTPError:
         return None
@@ -177,24 +192,30 @@ async def _tomtom_search(q: str, settings: Settings) -> list[GeocodeResult] | No
         return None
     try:
         hits = resp.json().get("results", [])
-        return [
-            GeocodeResult(
-                display_name=h["address"]["freeformAddress"],
-                lat=float(h["position"]["lat"]), lng=float(h["position"]["lon"]),
-            )
-            for h in hits
-            if h.get("address", {}).get("freeformAddress") and h.get("position")
-        ]
+        hits = sorted(hits, key=lambda h: _TOMTOM_TYPE_RANK.get(h.get("type"), 1))
+        out = []
+        for h in hits:
+            name = _tomtom_name(h)
+            if name:
+                out.append(GeocodeResult(
+                    display_name=name,
+                    lat=float(h["position"]["lat"]), lng=float(h["position"]["lon"]),
+                ))
+        return out
     except (ValueError, KeyError, TypeError):
         return None
 
 
-async def _nominatim_search(q: str) -> list[GeocodeResult]:
+async def _nominatim_search(q: str, bias: tuple[float, float] | None = None) -> list[GeocodeResult]:
+    params = {"q": q, "format": "json", "limit": 8}
+    if bias is not None:
+        # Prefer (not restrict to) results near home: ~55 km box around it.
+        params["viewbox"] = f"{bias[1]-0.5},{bias[0]+0.5},{bias[1]+0.5},{bias[0]-0.5}"
     async with _geocode_lock:  # Nominatim allows 1 request per second
         async with httpx.AsyncClient(timeout=15) as client:
             resp = await client.get(
                 "https://nominatim.openstreetmap.org/search",
-                params={"q": q, "format": "json", "limit": 5},
+                params=params,
                 headers={"User-Agent": "Waypoint-Smart-Dispatcher/1.0"},
             )
         await asyncio.sleep(1.1)

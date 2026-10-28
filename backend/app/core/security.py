@@ -15,6 +15,7 @@ from typing import Annotated
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import anyio
 from jose import JWTError, jwt
 
 from app.core.config import Settings, get_settings
@@ -23,6 +24,28 @@ from app.core.config import Settings, get_settings
 # ── JWT Validation ─────────────────────────────────────────────────────────
 
 _bearer_scheme = HTTPBearer()
+_jwks_cache: dict = {"keys": None, "fetched_at": 0.0}
+_JWKS_TTL_S = 3600  # re-read the project's public signing keys hourly
+
+
+def _jwks_keys(settings: Settings) -> list:
+    """Fetch (and cache for an hour) the Supabase project's public JWKS."""
+    import time
+
+    import httpx
+
+    now = time.time()
+    if _jwks_cache["keys"] is not None and now - _jwks_cache["fetched_at"] < _JWKS_TTL_S:
+        return _jwks_cache["keys"]
+    url = settings.supabase_url.rstrip("/") + "/auth/v1/.well-known/jwks.json"
+    resp = httpx.get(url, timeout=5.0)
+    resp.raise_for_status()
+    keys = resp.json().get("keys", [])
+    _jwks_cache["keys"] = keys
+    _jwks_cache["fetched_at"] = now
+    return keys
+
+
 
 from app.core.database import get_service_client
 
@@ -34,13 +57,36 @@ async def get_current_user(
     FastAPI dependency: extracts the JWT from the Authorization header,
     verifies it via Supabase service client, and returns the payload.
     """
+    token = credentials.credentials
+    # Fast path: verify the JWT locally against the project's cached JWKS.
+    # Newer Supabase projects sign access tokens asymmetrically (this project:
+    # ES256 via /auth/v1/.well-known/jwks.json), so a shared HS256 secret cannot
+    # verify them. The JWKS fetch happens at most once an hour; the remote
+    # get_user fallback below stays as the safety net (and covers revocation).
+    try:
+        header = jwt.get_unverified_header(token)
+    except JWTError:
+        header = None
+    if header and header.get("kid"):
+        try:
+            keys = await anyio.to_thread.run_sync(_jwks_keys, settings)
+            jwk = next((k for k in keys if k.get("kid") == header["kid"]), None)
+            if jwk:
+                payload = jwt.decode(
+                    token, jwk,
+                    algorithms=["ES256", "RS256", "HS256"], audience="authenticated",
+                )
+                if payload.get("sub"):
+                    return {"sub": payload["sub"], "email": payload.get("email")}
+        except Exception:
+            pass  # JWKS unavailable or token rejected: let the remote check decide
     try:
         supabase = get_service_client()
         # Securely verify the token by fetching the user from Supabase
-        user_response = supabase.auth.get_user(credentials.credentials)
+        user_response = supabase.auth.get_user(token)
         if not user_response or not user_response.user:
             raise ValueError("No user found")
-            
+
         # Return a payload similar to what jwt.decode returned
         return {
             "sub": user_response.user.id,

@@ -1,6 +1,7 @@
-"""Atomic saved-data delete via DB function (migration 003). NOT applied, NOT routed.
+"""Atomic saved-data delete via DB function (migration 003).
 
-Capability is off unless SAVED_DATA_RPC_ENABLED=true. The user id always comes
+Routed at DELETE /data/saved (needs the confirmation header). Migration 003 is not applied to the live
+database, and the capability is off unless SAVED_DATA_RPC_ENABLED=true. The user id always comes
 from verified auth, never from the request body.
 """
 import logging

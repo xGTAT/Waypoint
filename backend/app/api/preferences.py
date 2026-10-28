@@ -105,4 +105,10 @@ async def delete_category(category_id: int, user: CurrentUser):
     if check.data[0]["is_default"]:
         raise HTTPException(status_code=400, detail="Cannot delete the default category.")
 
-    client.table("event_categories").delete().eq("id", category_id).eq("user_id", user["sub"]).execute()
+    try:
+        client.table("event_categories").delete().eq("id", category_id).eq("user_id", user["sub"]).execute()
+    except Exception as exc:  # classify only the known FK case, re-raise the rest
+        if getattr(exc, "code", None) == "23503":
+            # calendar_events.category_id has no ON DELETE rule, so an event still using this category blocks the delete
+            raise HTTPException(status_code=409, detail="This category is still used by some events.") from exc
+        raise
