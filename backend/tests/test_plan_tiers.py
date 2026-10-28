@@ -37,7 +37,7 @@ class FakeDB:
     def __init__(self, minutes_out=300, fail_insert=False):
         self.t = {
             "calendar_events": [{
-                "id": "e1", "title": "t", "category_id": None, "buffer_override_minutes": None,
+                "id": "00000000-0000-0000-0000-0000000000e1", "title": "t", "category_id": None, "buffer_override_minutes": None,
                 "lat": 18.551234, "lng": 73.867890,
                 "start_time": (datetime.now(timezone.utc) + timedelta(minutes=minutes_out)).isoformat(),
             }],
@@ -52,7 +52,7 @@ def _settings():
     return SimpleNamespace(traffic_enabled=True, tomtom_monthly_limit=10, tomtom_api_key="k")
 
 
-def _build(user_id="u1", event_id="e1", polyline=False, origin_mode="auto", db=None, **kw):
+def _build(user_id="u1", event_id="00000000-0000-0000-0000-0000000000e1", polyline=False, origin_mode="auto", db=None, **kw):
     return asyncio.run(dispatch.build_plan(user_id, event_id, _settings(), db=db, polyline=polyline, origin_mode=origin_mode, **kw))
 
 
@@ -105,15 +105,16 @@ def _routes():
     return [d.RouteOption(0, "usual", 1000, 2400, 1500, 900, [(18.52, 73.85), (18.55, 73.87)])]
 
 
-def _fake_fetch(*_a, **_k):
-    async def go(*_x, **_y): return _routes()
-    return go
+async def _fetch(_key, _origin, _dest, arrive_at=None):
+    return _routes()
 
 
 def _real_build(db, monkeypatch, **kw):
     monkeypatch.setattr(dispatch, "get_service_client", lambda: db)
     monkeypatch.setattr(dispatch.usage, "reserve_call", lambda _db, _l: True)
-    return asyncio.run(dispatch._build_plan("u1", "e1", _settings(), fetch=_routes, now=datetime.now(timezone.utc), **kw))
+    return asyncio.run(dispatch._build_plan(
+        "u1", "00000000-0000-0000-0000-0000000000e1", _settings(),
+        fetch=_fetch, now=datetime.now(timezone.utc), **kw))
 
 
 def test_plan_call_logs_observation(monkeypatch):
@@ -122,7 +123,7 @@ def test_plan_call_logs_observation(monkeypatch):
     obs = [r for (t, r) in db.inserts if t == "plan_observations"]
     assert len(obs) == 1
     o = obs[0]
-    assert o["user_id"] == "u1" and o["event_id"] == "e1"
+    assert o["user_id"] == "u1" and o["event_id"] == "00000000-0000-0000-0000-0000000000e1"
     assert o["origin_kind"] == "home"
     # coordinates rounded to ~100 m
     assert o["dest_lat"] == round(18.551234, 3) and o["dest_lng"] == round(73.867890, 3)
