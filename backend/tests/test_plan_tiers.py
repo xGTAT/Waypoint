@@ -134,6 +134,17 @@ def test_plan_call_logs_observation(monkeypatch):
     assert plan.usual.travel_minutes == 40
 
 
+def test_observation_carries_route_key_and_buckets(monkeypatch):
+    db = FakeDB(minutes_out=30)
+    _real_build(db, monkeypatch)
+    o = [r for (t, r) in db.inserts if t == "plan_observations"][0]
+    assert o["provider"] == "tomtom"
+    assert o["route_key"] == f"{o['origin_lat']},{o['origin_lng']}>{o['dest_lat']},{o['dest_lng']}"
+    from datetime import datetime as _dt, timezone as _tz
+    assert o["observed_dow"] == _dt.now(_tz.utc).isoweekday()
+    assert 0 <= o["observed_hour"] <= 23
+
+
 def test_live_window_logs_arrive_by_false(monkeypatch):
     db = FakeDB(minutes_out=30)
     _real_build(db, monkeypatch)

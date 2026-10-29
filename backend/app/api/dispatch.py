@@ -69,14 +69,20 @@ def _log_plan_observation(db, user_id, ev, origin, origin_kind, start, minutes_t
     model on real routes later (migration 005). Coordinates are rounded to about 100 m.
     Best-effort: logging must never break a plan, and the table may not exist yet."""
     try:
+        olat, olng = round(float(origin[0]), 3), round(float(origin[1]), 3)
+        dlat, dlng = round(float(ev["lat"]), 3), round(float(ev["lng"]), 3)
         db.table("plan_observations").insert({
             "user_id": user_id,
             "event_id": ev["id"],
             "origin_kind": origin_kind,
-            "origin_lat": round(float(origin[0]), 3),
-            "origin_lng": round(float(origin[1]), 3),
-            "dest_lat": round(float(ev["lat"]), 3),
-            "dest_lng": round(float(ev["lng"]), 3),
+            "origin_lat": olat,
+            "origin_lng": olng,
+            "dest_lat": dlat,
+            "dest_lng": dlng,
+            "provider": "tomtom",
+            "route_key": f"{olat},{olng}>{dlat},{dlng}",
+            "observed_dow": now.isoweekday(),
+            "observed_hour": now.hour,
             "event_start": start.isoformat(),
             "minutes_to_start": int(minutes_to_start),
             "arrive_by": arrive_by,
