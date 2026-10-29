@@ -153,24 +153,26 @@ fun ScheduleScreen(
     }
     createForDay?.let { day ->
         CreateEventDialog(
-            day = day, places = st.places,
+            day = day, places = st.places, categories = st.categories,
             onDismiss = { createForDay = null },
-            onCreate = { title, startMin, endMin, placeId ->
-                vm.createEvent(day, title, startMin, endMin, placeId)
+            onCreate = { title, startMin, endMin, placeId, categoryId ->
+                vm.createEvent(day, title, startMin, endMin, placeId, categoryId)
                 createForDay = null
             },
         )
     }
 }
 
-/** Long-press-a-day event creation: title, start/end time, optional saved place. */
+/** Long-press-a-day event creation: title, start/end time, optional saved place and category. */
 @Composable
-fun CreateEventDialog(day: LocalDate, places: List<com.waypoint.app.data.model.PlaceDto>, onDismiss: () -> Unit, onCreate: (String, Int, Int, String?) -> Unit) {
+fun CreateEventDialog(day: LocalDate, places: List<com.waypoint.app.data.model.PlaceDto>, categories: List<com.waypoint.app.data.model.CategoryDto>, onDismiss: () -> Unit, onCreate: (String, Int, Int, String?, Int?) -> Unit) {
     var title by remember { mutableStateOf("") }
     var startText by remember { mutableStateOf("09:00") }
     var endText by remember { mutableStateOf("10:00") }
     var chosenPlace by remember { mutableStateOf<String?>(null) }
     var placeMenu by remember { mutableStateOf(false) }
+    var chosenCategory by remember { mutableStateOf<Int?>(null) }
+    var catMenu by remember { mutableStateOf(false) }
     fun parseMin(s: String): Int? = Regex("^(\\d{1,2}):(\\d{2})$").matchEntire(s.trim())?.let {
         val h = it.groupValues[1].toInt(); val m = it.groupValues[2].toInt()
         if (h in 0..23 && m in 0..59) h * 60 + m else null
@@ -201,9 +203,21 @@ fun CreateEventDialog(day: LocalDate, places: List<com.waypoint.app.data.model.P
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Box {
+                    OutlinedButton(onClick = { catMenu = true }) {
+                        Text(categories.firstOrNull { it.id == chosenCategory }?.let { "${it.name} (${it.bufferMinutes} min early)" } ?: "No category")
+                    }
+                    DropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }) {
+                        DropdownMenuItem(text = { Text("No category") }, onClick = { chosenCategory = null; catMenu = false })
+                        categories.forEach { c ->
+                            DropdownMenuItem(text = { Text("${c.name} (${c.bufferMinutes} min early)") }, onClick = { chosenCategory = c.id; catMenu = false })
+                        }
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(title.trim(), startMin!!, endMin!!, chosenPlace) }, enabled = valid) { Text("Add") } },
+        confirmButton = { TextButton(onClick = { onCreate(title.trim(), startMin!!, endMin!!, chosenPlace, chosenCategory) }, enabled = valid) { Text("Add") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
@@ -219,13 +233,14 @@ fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, o
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         EventSheetContent(
-            ev, st.places, st.plan, st.planError, st.planLoading, st.general,
-            onSave = { placeId, applyAll, buffer ->
+            ev, st.places, st.plan, st.planError, st.planLoading, st.general, st.categories,
+            onSave = { placeId, applyAll, buffer, categoryId ->
                 val title = ev.title ?: ""
                 if (placeId != null && (placeId != ev.placeId || applyAll)) {
                     if (applyAll) vm.assignAll(title, placeId, false) else vm.assignOne(ev.id, placeId)
                 }
                 if (buffer != ev.bufferOverrideMinutes) vm.setBuffer(ev.id, buffer)
+                if (categoryId != ev.categoryId) vm.setCategory(ev.id, categoryId)
                 onClose()
             },
             onAddPlace = { onClose(); onOpenPlaces() },

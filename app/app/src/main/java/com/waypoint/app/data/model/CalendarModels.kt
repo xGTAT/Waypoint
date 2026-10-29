@@ -15,6 +15,7 @@ data class CalendarEventDto(
     @Json(name = "place_id") val placeId: String? = null,
     @Json(name = "location_source") val locationSource: String? = null,
     @Json(name = "buffer_override_minutes") val bufferOverrideMinutes: Int? = null,
+    @Json(name = "category_id") val categoryId: Int? = null,
     @Json(name = "category_name") val categoryName: String? = null,
     @Json(name = "buffer_minutes") val bufferMinutes: Int? = null,
     @Json(name = "block_id") val blockId: String? = null,
@@ -29,6 +30,7 @@ data class EventCreateRequest(
     @Json(name = "end_time") val endTime: String,
     @Json(name = "place_id") val placeId: String? = null,
     @Json(name = "location_name") val locationName: String? = null,
+    @Json(name = "category_id") val categoryId: Int? = null,
 )
 
 @JsonClass(generateAdapter = true)

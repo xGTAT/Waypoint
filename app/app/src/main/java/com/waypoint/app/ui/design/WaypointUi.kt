@@ -10,6 +10,7 @@ import com.composables.icons.lucide.Clock as LuClock
 import com.composables.icons.lucide.MapPin as LuMapPin
 import com.composables.icons.lucide.Minus as LuMinus
 import com.composables.icons.lucide.Plus as LuPlus
+import com.composables.icons.lucide.Tag as LuTag
 
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.animation.animateContentSize
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.waypoint.app.data.model.CalendarEventDto
+import com.waypoint.app.data.model.CategoryDto
 import com.waypoint.app.data.model.DispatchPlanDto
 import com.waypoint.app.data.model.PlaceDto
 import com.waypoint.app.ui.theme.InterFamily
@@ -248,10 +250,13 @@ private fun RoundStep(icon: ImageVector, desc: String, onClick: () -> Unit) {
 @Composable
 fun EventSheetContent(
     ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean, general: Int,
-    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier,
+    categories: List<CategoryDto> = emptyList(),
+    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?, categoryId: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier,
 ) {
     var chosen by remember { mutableStateOf(ev.placeId) }
     var pickOpen by remember { mutableStateOf(false) }
+    var chosenCategory by remember { mutableStateOf(ev.categoryId) }
+    var catOpen by remember { mutableStateOf(false) }
     var applyAll by remember { mutableStateOf(true) }
     var buffer by remember { mutableIntStateOf(ev.bufferOverrideMinutes ?: general) }
     var routeOpen by remember { mutableStateOf(false) }
@@ -282,6 +287,23 @@ fun EventSheetContent(
             SheetRow(Lucide.LuCalendarDays, "Same for every \"$title\"", "Applies to all days") { WpSwitch(applyAll) { applyAll = it } }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
+
+        SheetRow(Lucide.LuTag, "Category", categories.firstOrNull { it.id == chosenCategory }?.let { "${it.name} - arrive ${it.bufferMinutes} min early" } ?: "None - uses your general time", onClick = { catOpen = !catOpen }) { Chevron() }
+        androidx.compose.animation.AnimatedVisibility(catOpen, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
+            Column(Modifier.padding(start = 58.dp, bottom = 6.dp)) {
+                Row(Modifier.fillMaxWidth().clickable { chosenCategory = null; catOpen = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("None", Modifier.weight(1f), style = WpType.rowSub.copy(fontWeight = if (chosenCategory == null) FontWeight.SemiBold else FontWeight.Normal))
+                    if (chosenCategory == null) Icon(Lucide.LuCheck, "Selected", tint = MaterialTheme.colorScheme.primary)
+                }
+                categories.forEach { c ->
+                    Row(Modifier.fillMaxWidth().clickable { chosenCategory = c.id; catOpen = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(c.name, Modifier.weight(1f), style = WpType.rowSub.copy(fontWeight = if (chosenCategory == c.id) FontWeight.SemiBold else FontWeight.Normal))
+                        if (chosenCategory == c.id) Icon(Lucide.LuCheck, "Selected", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         SheetRow(Lucide.LuClock, "Arrive early", "General is $general min") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +336,7 @@ fun EventSheetContent(
         Button(
             onClick = {
                 val newBuf = if (buffer == general && ev.bufferOverrideMinutes == null) null else buffer
-                onSave(chosen, applyAll, newBuf)
+                onSave(chosen, applyAll, newBuf, chosenCategory)
             },
             Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),

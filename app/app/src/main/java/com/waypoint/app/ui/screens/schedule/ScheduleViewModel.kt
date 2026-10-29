@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.waypoint.app.alerts.RefreshWorker
 import com.waypoint.app.data.model.CalendarEventDto
+import com.waypoint.app.data.model.CategoryDto
 import com.waypoint.app.data.model.DispatchPlanDto
 import com.waypoint.app.data.model.PlaceDto
 import com.waypoint.app.data.repository.AuthRepository
@@ -24,6 +25,7 @@ data class ScheduleState(
     val syncing: Boolean = false,
     val events: List<CalendarEventDto> = emptyList(),
     val places: List<PlaceDto> = emptyList(),
+    val categories: List<CategoryDto> = emptyList(),
     val error: String? = null,
     val message: String? = null,
     /** Google Calendar is not readable (scope not granted, token missing or revoked). */
@@ -64,11 +66,14 @@ class ScheduleViewModel @Inject constructor(
             coroutineScope {
                 val eventsD = async { repo.range(14) }
                 val placesD = async { repo.places() }
+                val catsD = async {
+                    try { repo.categories() } catch (e: Exception) { _state.value.categories }
+                }
                 val generalD = async {
                     try { repo.profile().defaultBufferMinutes } catch (e: Exception) { _state.value.general }
                 }
                 _state.update {
-                    it.copy(loading = false, events = eventsD.await(), places = placesD.await(), general = generalD.await())
+                    it.copy(loading = false, events = eventsD.await(), places = placesD.await(), categories = catsD.await(), general = generalD.await())
                 }
             }
         } catch (e: Exception) {
@@ -120,15 +125,21 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
+    /** Assigns a category to an event (null clears it). The category's early-arrival
+     * minutes apply unless the event has its own override. */
+    fun setCategory(eventId: String, categoryId: Int?) = viewModelScope.launch {
+        run(if (categoryId == null) "Category removed." else "Category saved.") { repo.setEventCategory(eventId, categoryId) }
+    }
+
     fun resetPlan() { _state.update { it.copy(plan = null, planError = null, planLoading = false) } }
 
     /** Long-press add: a manual event on [day] at [startMin]/[endMin] minutes-of-day, optional saved place. */
-    fun createEvent(day: java.time.LocalDate, title: String, startMin: Int, endMin: Int, placeId: String?) = viewModelScope.launch {
+    fun createEvent(day: java.time.LocalDate, title: String, startMin: Int, endMin: Int, placeId: String?, categoryId: Int? = null) = viewModelScope.launch {
         run("Event added.") {
             val zone = java.time.ZoneId.systemDefault()
             val start = day.atTime(startMin / 60, startMin % 60).atZone(zone).toOffsetDateTime().toString()
             val end = day.atTime(endMin / 60, endMin % 60).atZone(zone).toOffsetDateTime().toString()
-            repo.createEvent(title, start, end, placeId, null)
+            repo.createEvent(title, start, end, placeId, null, categoryId)
         }
     }
 

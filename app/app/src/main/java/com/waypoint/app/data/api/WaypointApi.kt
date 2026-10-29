@@ -61,6 +61,9 @@ interface WaypointApi {
     @DELETE("/calendar/events/{id}/location")
     suspend fun clearEventLocation(@Path("id") id: String)
 
+    @PUT("/calendar/events/{id}/category")
+    suspend fun setEventCategory(@Path("id") id: String, @Body body: CategoryAssignRequest)
+
     @PUT("/calendar/events/{id}/buffer")
     suspend fun setEventBuffer(@Path("id") id: String, @Body body: BufferOverrideRequest)
 

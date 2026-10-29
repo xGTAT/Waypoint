@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.config import Settings, get_settings
 from app.core.database import get_service_client
 from app.core.security import CurrentUser
-from app.models.event import CalendarEventOut, EventCreateIn, SyncResponse
+from app.models.event import CalendarEventOut, CategoryAssignIn, EventCreateIn, SyncResponse
 from app.models.waypoint import AssignResult, BufferOverrideIn, BulkAssignIn, EventLocationIn
 from app.services.calendar_sync import CalendarAccessError, CalendarSyncService
 
@@ -68,6 +68,14 @@ async def create_event(body: EventCreateIn, user: CurrentUser):
         "start_time": body.start_time.isoformat(),
         "end_time": body.end_time.isoformat(),
     }
+    if body.category_id is not None:
+        cat = (
+            db.table("event_categories").select("id")
+            .eq("id", body.category_id).eq("user_id", user["sub"]).execute().data
+        )
+        if not cat:
+            raise HTTPException(404, "That category does not exist.")
+        row["category_id"] = body.category_id
     if body.place_id:
         place = (
             db.table("places").select("id, name, lat, lng")
@@ -226,6 +234,29 @@ async def clear_event_location(event_id: UUID, user: CurrentUser):
     if not res.data:
         raise HTTPException(404, "Event not found.")
     return {"cleared": True}
+
+
+@router.put("/events/{event_id}/category")
+async def set_event_category(event_id: UUID, body: CategoryAssignIn, user: CurrentUser):
+    """Per-event category. Send null to clear it; the leave-time buffer then falls
+    back to the general default (category beats general when set, a per-event
+    buffer override beats both)."""
+    db = get_service_client()
+    if body.category_id is not None:
+        cat = (
+            db.table("event_categories").select("id")
+            .eq("id", body.category_id).eq("user_id", user["sub"]).execute().data
+        )
+        if not cat:
+            raise HTTPException(404, "That category does not exist.")
+    res = (
+        db.table("calendar_events")
+        .update({"category_id": body.category_id})
+        .eq("id", str(event_id)).eq("user_id", user["sub"]).execute()
+    )
+    if not res.data:
+        raise HTTPException(404, "Event not found.")
+    return res.data[0]
 
 
 @router.put("/events/{event_id}/buffer")

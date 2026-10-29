@@ -42,6 +42,10 @@ data class BulkAssignRequest(
 @JsonClass(generateAdapter = true)
 data class BufferOverrideRequest(@Json(name = "buffer_override_minutes") val bufferOverrideMinutes: Int?)
 
+// category_id = null clears the event's category, so it must be serialised explicitly.
+@JsonClass(generateAdapter = true)
+data class CategoryAssignRequest(@Json(name = "category_id") val categoryId: Int?)
+
 @JsonClass(generateAdapter = true)
 data class AssignResultDto(val updated: Int)
 
