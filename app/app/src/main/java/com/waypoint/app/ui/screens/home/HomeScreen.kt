@@ -136,14 +136,11 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
         }
     if (pillOpen && pillPlan != null && scrollSt.value <= 40) { Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 96.dp, start = 12.dp, end = 12.dp).zIndex(11f)) {
         // Bounded height + scroll so every row (and its Maps button) is reachable at any font size or viewport; the pill above stays put and tapping it collapses the card.
-        val firstId = (leave as? LeavePlanState.Live)?.plan?.eventId
-        val firstEv = events.firstOrNull { it.id == firstId }
         // Available height = the measured height of this screen's content box (the nav host already ends above the bottom bar and the status bar is padded)
         // minus the 96dp top offset applied to the Box above. No bottom margin: a gap there showed the list text under the card. No forced minimum, so a very small viewport scrolls instead of overflowing.
         androidx.compose.foundation.layout.BoxWithConstraints {
             Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
                 if (leave is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier, now = now)
-                LaterToday(later, now = now, first = firstEv?.let { LaterPlan(it.id, it.title ?: "First event", LeavePlanState.None, it.lat, it.lng) })
             }
         } } }
     var boxHpx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
