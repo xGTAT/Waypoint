@@ -32,8 +32,10 @@ class AlertReceiver : BroadcastReceiver() {
                     FireAction.NOTIFY -> {
                         LeaveAlertStore.markFired(context, id)
                         Notifier.leaveNow(context, a, now, nag = now >= a.leaveAtMs + 90_000L)
-                        // Stale traffic at fire time means the pre-alert recheck never landed: refresh now so the next re-ask is fresh.
-                        if (AlertPolicy.staleTraffic(a, now)) RefreshWorker.runNow(context)
+                        // Stale traffic at fire time means the pre-alert recheck never landed: refresh now so the next
+                        // re-ask is fresh - but at most once per freshness window per event, so a broken traffic
+                        // provider does not get a failing call on every nag.
+                        if (AlertPolicy.staleTraffic(a, now) && now - PlanFetchLog.last(context, a.eventId) >= Notifier.FRESH_MS) RefreshWorker.runNow(context)
                         // Keep asking until the event starts or the user answers.
                         AlertPolicy.nextNagAtMs(now, a.eventStartMs)?.let {
                             AlertScheduler.scheduleLeave(context, id, it)
