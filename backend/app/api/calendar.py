@@ -139,7 +139,8 @@ async def get_todays_events(
 
 EVENT_COLS = (
     "id, title, start_time, end_time, location_name, lat, lng, category_id, "
-    "block_id, place_id, location_source, buffer_override_minutes, notif_scheduled, notif_sent"
+    "block_id, place_id, location_source, buffer_override_minutes, notif_scheduled, notif_sent, "
+    "is_all_day"
 )
 
 

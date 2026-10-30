@@ -128,7 +128,7 @@ fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0, onLongCl
         Modifier.enterRise(index).fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(localTime(ev.startTime).format(time24), style = WpType.time, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(if (ev.isAllDay) "All day" else localTime(ev.startTime).format(time24), style = WpType.time, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.widthIn(min = 56.dp).padding(top = 2.dp), maxLines = 1, softWrap = false)
         ProgressAccentBar(eventProgress(ev.startTime, ev.endTime), MaterialTheme.colorScheme.primary, Modifier.height(52.dp))
         Spacer(Modifier.width(14.dp))

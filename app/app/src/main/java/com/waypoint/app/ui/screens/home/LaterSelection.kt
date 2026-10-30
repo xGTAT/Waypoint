@@ -13,9 +13,10 @@ internal object LaterSelection {
     /** True when fetching a live leave-time plan for an event starting at startMs is worth a traffic lookup. */
     fun planWorthFetching(startMs: Long, nowMs: Long): Boolean = startMs - nowMs <= PLAN_WINDOW_MS
 
-    /** The first event that has not started yet and is not skipped by the user. */
+    /** The first timed event that has not started yet and is not skipped by the user.
+     * All-day events never get a leave time, so they are never picked. */
     fun next(events: List<CalendarEventDto>, nowMs: Long, skipped: Set<String> = emptySet()): CalendarEventDto? =
-        events.firstOrNull { it.id !in skipped && OffsetDateTime.parse(it.startTime).toInstant().toEpochMilli() > nowMs }
+        events.firstOrNull { it.id !in skipped && !it.isAllDay && OffsetDateTime.parse(it.startTime).toInstant().toEpochMilli() > nowMs }
 
     /**
      * Located events that start after now, on the same LOCAL day as now, excluding the first event, without duplicate ids.
@@ -26,7 +27,7 @@ internal object LaterSelection {
         val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         return events.filter {
             val start = OffsetDateTime.parse(it.startTime)
-            start.toInstant().toEpochMilli() > nowMs && start.atZoneSameInstant(zone).toLocalDate() == today
+            !it.isAllDay && start.toInstant().toEpochMilli() > nowMs && start.atZoneSameInstant(zone).toLocalDate() == today
         }.filter { it.id != firstId && it.id !in skipped && it.lat != null && it.lng != null }.distinctBy { it.id }
     }
 

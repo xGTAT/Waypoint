@@ -109,17 +109,21 @@ async def _build_plan(
         ev, prof, cat_buffer = prefetched
         if ev is None:
             raise HTTPException(404, "Event not found.")
+        if ev.get("is_all_day"):
+            raise HTTPException(422, "All-day events have no leave time.")
         if ev.get("lat") is None or ev.get("lng") is None:
             raise HTTPException(422, "This event has no location yet. Set one first.")
     else:
         ev = (
             db.table("calendar_events")
-            .select("id, title, start_time, lat, lng, category_id, buffer_override_minutes")
+            .select("id, title, start_time, lat, lng, category_id, buffer_override_minutes, is_all_day")
             .eq("id", event_id).eq("user_id", user_id).execute()
         )
         if not ev.data:
             raise HTTPException(404, "Event not found.")
         ev = ev.data[0]
+        if ev.get("is_all_day"):
+            raise HTTPException(422, "All-day events have no leave time.")
         if ev.get("lat") is None or ev.get("lng") is None:
             raise HTTPException(422, "This event has no location yet. Set one first.")
 

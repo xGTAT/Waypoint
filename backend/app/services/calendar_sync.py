@@ -219,7 +219,7 @@ class CalendarSyncService:
             self.db.table("calendar_events")
             .select(
                 "id, title, start_time, end_time, location_name, lat, lng, "
-                "category_id, block_id, notif_scheduled, notif_sent"
+                "category_id, block_id, notif_scheduled, notif_sent, is_all_day"
             )
             .eq("user_id", user_id)
             .gte("start_time", start_of_day.isoformat())
@@ -245,6 +245,10 @@ class CalendarSyncService:
         end = gcal_event.get("end", {})
         start_time = start.get("dateTime") or start.get("date")
         end_time = end.get("dateTime") or end.get("date")
+        # Google sends all-day events as a bare date (start.date, no dateTime). Stored as
+        # UTC midnight that renders as 05:30 in IST and looks like a timed event, so flag it:
+        # all-day events never get a leave time and the app shows "All day" instead of a time.
+        is_all_day = "date" in start and "dateTime" not in start
 
         if not start_time or not end_time:
             return None
@@ -310,6 +314,7 @@ class CalendarSyncService:
             "title": gcal_event.get("summary", ""),
             "start_time": start_time,
             "end_time": end_time,
+            "is_all_day": is_all_day,
         }
         if keep_user_place:
             # Upserted separately (base columns only): PostgREST fills keys that are

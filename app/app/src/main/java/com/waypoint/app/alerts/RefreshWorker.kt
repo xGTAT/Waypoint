@@ -71,7 +71,7 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
         val skips = SkipStore.active(ctx, now)
         for (ev in events) {
             val start = OffsetDateTime.parse(ev.startTime).toInstant().toEpochMilli()
-            if (start <= now || start > now + HORIZON_MS || ev.lat == null) continue
+            if (ev.isAllDay || start <= now || start > now + HORIZON_MS || ev.lat == null) continue
             if (ev.id in skips) continue   // not going to this one: left for the cleanup below to disarm
             // The user already said they left for this destination today: no alert, and no traffic
             // call either - the check runs before the plan fetch on purpose.

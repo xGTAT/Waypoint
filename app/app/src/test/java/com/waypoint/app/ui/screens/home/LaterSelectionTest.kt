@@ -17,8 +17,19 @@ class LaterSelectionTest {
     private val now = ZonedDateTime.of(2026, 10, 27, 10, 0, 0, 0, ist)
     private val nowMs = now.toInstant().toEpochMilli()
 
-    private fun ev(id: String, at: ZonedDateTime, lat: Double? = 18.5, lng: Double? = 73.8) =
-        CalendarEventDto(id, id, at.toOffsetDateTime().toString(), at.plusHours(1).toOffsetDateTime().toString(), null, lat, lng)
+    private fun ev(id: String, at: ZonedDateTime, lat: Double? = 18.5, lng: Double? = 73.8, allDay: Boolean = false) =
+        CalendarEventDto(id, id, at.toOffsetDateTime().toString(), at.plusHours(1).toOffsetDateTime().toString(), null, lat, lng, isAllDay = allDay)
+
+    @Test fun allDayEventsAreNeverPlanned() {
+        // All-day events render at 05:30 IST (UTC midnight) and must never be picked for a leave plan.
+        val allDay = ev("ad", now.withHour(5).withMinute(30), allDay = true)
+        val timed = ev("t", now.plusHours(1))
+        assertEquals("t", LaterSelection.next(listOf(allDay, timed), nowMs)?.id)
+        assertEquals(listOf("t"), LaterSelection.later(listOf(allDay, timed), null, nowMs, ist).map { it.id })
+        // An all-day event alone means no next event and no later plans.
+        assertEquals(null, LaterSelection.next(listOf(allDay), nowMs))
+        assertEquals(emptyList<String>(), LaterSelection.later(listOf(allDay), null, nowMs, ist).map { it.id })
+    }
 
     @Test fun sameLocalDayOnly_usesTheLocalZoneNotUtc() {
         // 23:30 IST today is 18:00 UTC today; 00:30 IST tomorrow is 19:00 UTC today, the same UTC day but a different local day.
