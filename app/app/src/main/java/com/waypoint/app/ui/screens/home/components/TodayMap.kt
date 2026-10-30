@@ -44,9 +44,19 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     val mapRef = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     // The map shows only event places and routes. It never reads or draws the phone's location (the "show my location" display was dropped).
-    androidx.compose.runtime.LaunchedEffect(usual, alt, more, lat, lng, mapRef.value, sheetTopDp, dark) {
+    // Route layers rebuild only when route data changes. Sheet moves re-ease the camera only:
+    // rebuilding every GeoJSON source per drag event (sheetTopDp was an effect key) churned the
+    // main thread once live traffic returned real polylines and could hang the app.
+    androidx.compose.runtime.LaunchedEffect(usual, alt, more, lat, lng, mapRef.value, dark) {
         val m = mapRef.value
-        m?.getStyle { st -> drawRoutes(m, st, usual, alt, sheetTopDp, dark, more, if (lat != null && lng != null) listOf(lat, lng) else null) }
+        m?.getStyle { st ->
+            drawRouteLayers(st, usual, alt, dark, more, if (lat != null && lng != null) listOf(lat, lng) else null)
+            easeToRoutes(m, usual, alt, sheetTopDp, more)
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(sheetTopDp) {
+        val m = mapRef.value
+        if (m != null) easeToRoutes(m, usual, alt, sheetTopDp, more)
     }
     val ctx: Context = LocalContext.current
     val styleTick = remember { androidx.compose.runtime.mutableStateOf(0) }

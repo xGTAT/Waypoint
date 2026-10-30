@@ -20,6 +20,12 @@ private fun pinsJson(a: List<Double>, b: List<Double>): String =
         "{\"type\":\"Feature\",\"properties\":{\"k\":\"d\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[${b[1]},${b[0]}]}}]}"
 
 fun drawRoutes(map: MapLibreMap, style: Style, usual: List<List<Double>>, alt: List<List<Double>>, sheetTopDp: Float = 260f, dark: Boolean = false, more: List<List<List<Double>>> = emptyList(), single: List<Double>? = null) {
+    drawRouteLayers(style, usual, alt, dark, more, single)
+    easeToRoutes(map, usual, alt, sheetTopDp, more)
+}
+
+/** Rebuilds the route/pin sources and layers. Heavy (GeoJSON strings): call only when route data changes. */
+fun drawRouteLayers(style: Style, usual: List<List<Double>>, alt: List<List<Double>>, dark: Boolean = false, more: List<List<List<Double>>> = emptyList(), single: List<Double>? = null) {
     listOf("wp-alt-l", "wp-usual-l", "wp-pins-l", "wp-more-pins-l", "wp-more-l").forEach { style.removeLayer(it) }
     listOf("wp-alt", "wp-usual", "wp-pins", "wp-more-pins", "wp-more").forEach { style.removeSource(it) }
     val ink = if (dark) "#F2F2F2" else "#211B17"
@@ -68,8 +74,18 @@ fun drawRoutes(map: MapLibreMap, style: Style, usual: List<List<Double>>, alt: L
             PropertyFactory.circleRadius(8f), PropertyFactory.circleColor("#FFFFFF"),
             PropertyFactory.circleStrokeColor(ink), PropertyFactory.circleStrokeWidth(4f)))
     }
+}
+
+/** Camera-only re-ease so the route stays above the sheet; cheap enough to run on sheet moves. */
+fun easeToRoutes(map: MapLibreMap, usual: List<List<Double>>, alt: List<List<Double>>, sheetTopDp: Float = 260f, more: List<List<List<Double>>> = emptyList()) {
+    val extra = more.filter { it.size >= 2 }.distinctBy { "%.5f,%.5f".format(it.last()[0], it.last()[1]) }
+    easeCameraToRoutes(map, usual, alt, extra, sheetTopDp)
+}
+
+private fun easeCameraToRoutes(map: MapLibreMap, usual: List<List<Double>>, alt: List<List<Double>>, extra: List<List<List<Double>>>, sheetTopDp: Float) {
+    if (usual.size < 2 && extra.isEmpty()) return
     val b = LatLngBounds.Builder()
-    (usual + alt + extra.flatten()).forEach { b.include(LatLng(it[0], it[1])) }
+    (usual + alt + extra.flatten()).forEach { if (it.size >= 2) b.include(LatLng(it[0], it[1])) }
     val dn = android.content.res.Resources.getSystem().displayMetrics.density
     val hpx = android.content.res.Resources.getSystem().displayMetrics.heightPixels
     val top = maxOf((hpx * 0.11).toInt(), (96 * dn).toInt())
