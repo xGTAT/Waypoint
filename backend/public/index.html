@@ -303,8 +303,9 @@
 
   function nextEvent() {
     var now = new Date();
-    var ev = new Date(now); ev.setHours(15, 0, 0, 0);
-    if (ev.getTime() <= now.getTime() - 30 * 60000) ev.setDate(ev.getDate() + 1);
+    var ev = new Date(now.getTime() + 45 * 60000);
+    ev.setSeconds(0, 0);
+    ev.setMinutes(Math.ceil(ev.getMinutes() / 5) * 5);
     return ev;
   }
   var eventStart = nextEvent();
@@ -351,8 +352,9 @@
     leaveStateEl.textContent = stateText;
 
     var a = Math.abs(diffS), mm = Math.floor(a / 60), ss = a % 60;
-    if (diffS >= 0) countText = "Leave in <strong>" + mm + " min " + (ss < 10 ? "0" : "") + ss + " s</strong>";
-    else countText = "Leave time passed <strong>" + mm + " min " + (ss < 10 ? "0" : "") + ss + " s</strong> ago";
+    var span = mm >= 90 ? (Math.floor(mm / 60) + " hr " + (mm % 60) + " min") : (mm + " min " + (ss < 10 ? "0" : "") + ss + " s");
+    if (diffS >= 0) countText = "Leave in <strong>" + span + "</strong>";
+    else countText = "Leave time passed <strong>" + span + "</strong> ago";
     countdownEl.innerHTML = countText;
 
     // Marker target: progress from 30 min before leave until event start.
