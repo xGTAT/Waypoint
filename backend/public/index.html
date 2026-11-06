@@ -57,6 +57,23 @@
   .btn:active { transform: scale(0.98); }
   .btn svg { flex: none; }
 
+  .rise { opacity: 0; transform: translateY(14px); animation: rise 560ms var(--spring) forwards; }
+  .rise.d1 { animation-delay: 70ms; } .rise.d2 { animation-delay: 160ms; }
+  .rise.d3 { animation-delay: 250ms; } .rise.d4 { animation-delay: 340ms; }
+  @keyframes rise { to { opacity: 1; transform: translateY(0); } }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity 620ms ease, transform 620ms var(--spring); }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+
+  details.value p { animation: dropin 320ms var(--spring); }
+  @keyframes dropin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  details.value[open] summary svg.ico { animation: pop 340ms var(--spring); }
+  @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+  .brand { transition: transform 240ms var(--spring); }
+  .brand:hover { transform: scale(1.03); }
+
+
   main { padding: 0 var(--gutter); }
 
   .hero {
@@ -144,7 +161,11 @@
 
   @media (prefers-reduced-motion: reduce) {
     .btn { transition: background-color 120ms ease; }
-    .btn:hover, .btn:active { transform: none; }
+    .btn:hover, .btn:active, .brand:hover { transform: none; }
+    .brand { transition: none; }
+    .rise { animation: none; opacity: 1; transform: none; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    details.value p, details.value[open] summary svg.ico { animation: none; }
     details.value summary .chev { transition: none; }
   }
 </style>
@@ -171,18 +192,18 @@
 <main>
   <div class="hero">
     <div>
-      <h1>Know exactly when to leave.</h1>
-      <p class="lede">Waypoint reads your Google Calendar, works out the drive from where you are, and tells you the minute to head out.</p>
-      <div class="hero-actions">
+      <h1 class="rise d1">Know exactly when to leave.</h1>
+      <p class="lede rise d2">Waypoint reads your Google Calendar, works out the drive from where you are, and tells you the minute to head out.</p>
+      <div class="hero-actions rise d3">
         <a class="btn" href="/waypoint-release.apk" download>
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 13.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Download for Android
         </a>
       </div>
-      <p class="apk-note">Free. Installs as an APK. Sign in with Google inside the app.</p>
+      <p class="apk-note rise d4">Free. Installs as an APK. Sign in with Google inside the app.</p>
     </div>
 
-    <div class="demo" role="img" aria-label="Example of a Waypoint leave alert: for a 3 o'clock product review across town, Waypoint says to leave at 2:26 PM and counts down live.">
+    <div class="demo rise d2" role="img" aria-label="Example of a Waypoint leave alert: for a 3 o'clock product review across town, Waypoint says to leave at 2:26 PM and counts down live.">
       <div class="demo-label">Live example</div>
       <div class="demo-event">
         <span class="name">Product review</span>
@@ -211,8 +232,8 @@
 
   <div class="band">
     <div class="band-inner">
-      <div class="values">
-        <details class="value">
+      <div class="values reveal-group">
+        <details class="value reveal">
           <summary>
             <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="14" rx="2.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M2.5 7.5h15M6.5 2v3M13.5 2v3" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round"/></svg>
             Read-only calendar
@@ -220,7 +241,7 @@
           </summary>
           <p>Events sync so Waypoint knows your schedule. It cannot create, edit, or delete anything in your Google Calendar.</p>
         </details>
-        <details class="value">
+        <details class="value reveal">
           <summary>
             <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17.5S4 12.6 4 8.2a6 6 0 1 1 12 0c0 4.4-6 9.3-6 9.3Z" stroke="#0b6e4f" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="8.2" r="2.2" stroke="#0b6e4f" stroke-width="1.7"/></svg>
             Latest location only
@@ -228,7 +249,7 @@
           </summary>
           <p>Travel time starts from where you are right now. Each new fix replaces the last; no location history is kept.</p>
         </details>
-        <details class="value">
+        <details class="value reveal">
           <summary>
             <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M10 5.5V10l3 2" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             Your buffer, your call
@@ -236,7 +257,7 @@
           </summary>
           <p>Set how early you like to arrive, per event category. Waypoint builds it into every leave time.</p>
         </details>
-        <details class="value">
+        <details class="value reveal">
           <summary>
             <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 5.5h12M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M6 5.5l.7 10a1.5 1.5 0 0 0 1.5 1.4h3.6a1.5 1.5 0 0 0 1.5-1.4l.7-10" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             Delete anytime
@@ -250,7 +271,7 @@
 
   <div class="band">
     <div class="band-inner">
-      <div class="how">
+      <div class="how reveal">
         <div class="step"><span class="n">1</span> Sign in with Google</div>
         <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8h11m0 0L9.5 4M13.5 8l-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <div class="step"><span class="n">2</span> Pin where events happen, once</div>
@@ -261,7 +282,7 @@
   </div>
 
   <div class="band">
-    <div class="band-inner get">
+    <div class="band-inner get reveal">
       <h2>Get Waypoint for Android</h2>
       <a class="btn" href="/waypoint-release.apk" download>
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 13.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -356,6 +377,28 @@
     vel += a * dt; pos += vel * dt;
     place();
     requestAnimationFrame(frame);
+  }
+
+
+  // Scroll reveals: one gentle entrance per element as it scrolls in.
+  var revealEls = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+  if (reduced || !("IntersectionObserver" in window)) {
+    revealEls.forEach(function (el) { el.classList.add("in"); });
+  } else {
+    document.querySelectorAll(".reveal-group").forEach(function (group) {
+      Array.prototype.slice.call(group.querySelectorAll(".reveal")).forEach(function (el, i) {
+        el.style.transitionDelay = (i * 80) + "ms";
+      });
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.2 });
+    revealEls.forEach(function (el) { io.observe(el); });
   }
 
   tick();
