@@ -42,6 +42,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        // Deep links (e.g. the Supabase OAuth callback) also arrive here when this
+        // singleTop activity is already on top - handleDeeplinks ignores non-auth intents.
+        supabaseClient.handleDeeplinks(intent)
         extractShare(intent)
     }
 
