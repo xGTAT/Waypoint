@@ -4,94 +4,79 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Waypoint - Know exactly when to leave</title>
-<meta name="description" content="Waypoint syncs your Google Calendar, works out travel time from where you are, and tells you exactly when to leave for every event.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="description" content="Waypoint reads your Google Calendar, works out the drive from where you are, and tells you the minute to head out.">
 <style>
   :root {
     --canvas: #fbfbf9;
-    --surface: #ffffff;
+    --panel: #eff2ee;
     --ink: #14171a;
     --ink-2: #4b5560;
     --ink-3: #7a8691;
     --border: #e4e7e4;
     --accent: #0b6e4f;
+    --accent-dark: #095c42;
     --accent-ink: #ffffff;
     --accent-soft: #e3f0ea;
     --warn: #b3541e;
     --danger: #b3261e;
-    --radius: 14px;
     --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-    --gutter: clamp(20px, 5vw, 64px);
+    --gutter: clamp(20px, 5vw, 72px);
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
   body {
-    font-family: "Inter", -apple-system, "Segoe UI", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     background: var(--canvas);
     color: var(--ink);
     font-size: 17px;
-    line-height: 1.6;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
   ::selection { background: var(--accent-soft); }
 
   header {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 18px var(--gutter);
-    max-width: 1200px; margin: 0 auto;
+    padding: 20px var(--gutter);
   }
   .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
   .brand svg { display: block; }
-  .brand span { font-weight: 700; font-size: 19px; letter-spacing: -0.02em; }
-  nav { display: flex; align-items: center; gap: 26px; }
+  .brand span { font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+  nav { display: flex; align-items: center; gap: 28px; }
   nav a.navlink { color: var(--ink-2); text-decoration: none; font-size: 15px; font-weight: 500; transition: color 160ms ease; }
   nav a.navlink:hover { color: var(--ink); }
-  nav a.navlink:focus-visible, .btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  a:focus-visible, .btn:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 
   .btn {
     display: inline-flex; align-items: center; gap: 8px;
     background: var(--accent); color: var(--accent-ink);
     font-weight: 600; font-size: 15px; text-decoration: none;
-    padding: 11px 20px; border-radius: 999px; border: 0; cursor: pointer;
-    transition: transform 220ms var(--spring), background-color 160ms ease;
+    padding: 11px 22px; border-radius: 999px; border: 0; cursor: pointer;
+    transition: transform 240ms var(--spring), background-color 160ms ease;
     will-change: transform;
   }
-  .btn:hover { transform: scale(1.035); background: #095c42; }
+  .btn:hover { transform: scale(1.035); background: var(--accent-dark); }
   .btn:active { transform: scale(0.98); }
-  .btn.secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
-  .btn.secondary:hover { background: var(--surface); border-color: var(--ink-3); }
   .btn svg { flex: none; }
 
-  main { max-width: 1200px; margin: 0 auto; padding: 0 var(--gutter); }
+  main { padding: 0 var(--gutter); }
 
   .hero {
-    display: grid; grid-template-columns: 1.05fr 0.95fr; gap: clamp(32px, 6vw, 80px);
-    align-items: center; padding: clamp(48px, 9vh, 96px) 0 72px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: clamp(36px, 6vw, 96px);
+    align-items: center;
+    max-width: 1360px; margin: 0 auto;
+    padding: clamp(56px, 11vh, 120px) 0 clamp(48px, 8vh, 88px);
   }
-  @media (max-width: 880px) { .hero { grid-template-columns: 1fr; } }
-
-  .rise { opacity: 0; transform: translateY(14px); animation: rise 480ms var(--spring) forwards; }
-  .rise.d1 { animation-delay: 60ms; } .rise.d2 { animation-delay: 140ms; }
-  .rise.d3 { animation-delay: 220ms; } .rise.d4 { animation-delay: 300ms; }
-  @keyframes rise { to { opacity: 1; transform: translateY(0); } }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
 
   h1 {
-    font-size: clamp(34px, 4.6vw, 56px); line-height: 1.06;
-    letter-spacing: -0.035em; font-weight: 700; margin-bottom: 20px;
+    font-size: clamp(38px, 4.8vw, 60px); line-height: 1.05;
+    letter-spacing: -0.035em; font-weight: 700; margin-bottom: 18px;
   }
-  .lede { font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-2); max-width: 46ch; margin-bottom: 32px; }
-  .lede strong { color: var(--ink); font-weight: 600; }
-  .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
-  .apk-note { margin-top: 14px; font-size: 13.5px; color: var(--ink-3); }
+  .lede { font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-2); max-width: 44ch; margin-bottom: 30px; }
+  .hero-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .apk-note { margin-top: 16px; font-size: 13.5px; color: var(--ink-3); }
 
-  .demo {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 20px; padding: 26px 26px 22px;
-    box-shadow: 0 24px 48px -28px rgba(20, 23, 26, 0.22);
-  }
-  .demo-label { font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 14px; }
+  .demo { background: var(--panel); border-radius: 20px; padding: 28px 28px 24px; }
+  .demo-label { font-size: 13px; font-weight: 600; color: var(--ink-3); margin-bottom: 14px; }
   .demo-event { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
   .demo-event .name { font-weight: 600; font-size: 16.5px; letter-spacing: -0.01em; }
   .demo-event .start { color: var(--ink-2); font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -109,37 +94,48 @@
   .demo-count { font-size: 14.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .demo-count strong { color: var(--ink); font-weight: 600; }
 
-  section { padding: 64px 0; border-top: 1px solid var(--border); }
-  .section-kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
-  h2 { font-size: clamp(24px, 2.6vw, 32px); letter-spacing: -0.025em; font-weight: 700; margin-bottom: 14px; }
-  .section-lede { color: var(--ink-2); max-width: 58ch; margin-bottom: 40px; }
+  .band { border-top: 1px solid var(--border); }
+  .band-inner { max-width: 1360px; margin: 0 auto; padding: clamp(40px, 6vh, 64px) 0; }
 
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
-  @media (max-width: 880px) { .steps { grid-template-columns: 1fr; } }
-  .step { padding-top: 18px; border-top: 2px solid var(--ink); }
-  .step .n { font-size: 13px; font-weight: 700; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-bottom: 10px; }
-  .step h3 { font-size: 17.5px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }
-  .step p { font-size: 15px; color: var(--ink-2); }
+  .values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .values { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 540px) { .values { grid-template-columns: 1fr; } }
 
-  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; }
-  @media (max-width: 880px) { .facts { grid-template-columns: 1fr; } }
-  .fact { display: flex; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
-  .fact svg { flex: none; margin-top: 3px; }
-  .fact .v { font-weight: 600; font-size: 15.5px; margin-bottom: 2px; }
-  .fact .d { font-size: 14.5px; color: var(--ink-2); }
-
-  .download { text-align: left; }
-  .download-box {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-    padding: clamp(28px, 4vw, 48px); display: flex; gap: 32px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  details.value {
+    border-radius: 14px; padding: 4px 14px;
+    transition: background-color 160ms ease;
   }
-  .download-box h2 { margin-bottom: 8px; }
-  .download-box p { color: var(--ink-2); max-width: 52ch; }
+  details.value:hover { background: var(--panel); }
+  details.value[open] { background: var(--panel); }
+  details.value summary {
+    list-style: none; cursor: pointer;
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 2px;
+    font-weight: 600; font-size: 15px; letter-spacing: -0.01em;
+  }
+  details.value summary::-webkit-details-marker { display: none; }
+  details.value summary svg.ico { flex: none; }
+  details.value summary .chev { margin-left: auto; flex: none; transition: transform 240ms var(--spring); }
+  details.value[open] summary .chev { transform: rotate(180deg); }
+  details.value p { font-size: 14px; color: var(--ink-2); padding: 0 2px 14px 34px; }
+
+  .how { display: flex; align-items: center; gap: clamp(14px, 3vw, 32px); flex-wrap: wrap; }
+  .how .step { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 500; }
+  .how .n {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex: none;
+  }
+  .how .arrow { color: var(--ink-3); flex: none; }
+  @media (max-width: 540px) { .how { flex-direction: column; align-items: flex-start; } .how .arrow { display: none; } }
+
+  .get { display: flex; align-items: center; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
+  .get h2 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -0.025em; font-weight: 700; }
 
   footer {
     border-top: 1px solid var(--border);
-    padding: 32px var(--gutter) 44px;
-    max-width: 1200px; margin: 0 auto;
+    padding: 28px var(--gutter) 44px;
     display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
     color: var(--ink-3); font-size: 14px;
   }
@@ -147,10 +143,9 @@
   footer a:hover { color: var(--ink); text-decoration: underline; }
 
   @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .rise { animation: none; opacity: 1; transform: none; }
     .btn { transition: background-color 120ms ease; }
     .btn:hover, .btn:active { transform: none; }
+    details.value summary .chev { transition: none; }
   }
 </style>
 </head>
@@ -158,10 +153,9 @@
 
 <header>
   <a class="brand" href="/" aria-label="Waypoint home">
-    <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
-      <circle cx="15" cy="15" r="14" fill="#0b6e4f"/>
-      <path d="M9 19.5 L13.5 10.5 L17 16 L21 10.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      <circle cx="21" cy="10.5" r="2.1" fill="#fff"/>
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path d="M5 20.5 L10.5 9.5 L14.5 15 L18.5 9.5" stroke="#0b6e4f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <circle cx="22" cy="8.5" r="2.4" fill="#0b6e4f"/>
     </svg>
     <span>Waypoint</span>
   </a>
@@ -177,20 +171,19 @@
 <main>
   <div class="hero">
     <div>
-      <h1 class="rise d1">Know exactly when to leave.</h1>
-      <p class="lede rise d2">Waypoint syncs your Google Calendar, works out the travel time from where you are right now, and tells you the minute you need to head out. <strong>No more late arrivals. No more watching the clock.</strong></p>
-      <div class="hero-actions rise d3">
+      <h1>Know exactly when to leave.</h1>
+      <p class="lede">Waypoint reads your Google Calendar, works out the drive from where you are, and tells you the minute to head out.</p>
+      <div class="hero-actions">
         <a class="btn" href="/waypoint-release.apk" download>
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 13.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Download for Android
         </a>
-        <a class="btn secondary" href="#how">How it works</a>
       </div>
-      <p class="apk-note rise d4">Free. Installs as an APK on Android. Sign in with Google inside the app.</p>
+      <p class="apk-note">Free. Installs as an APK. Sign in with Google inside the app.</p>
     </div>
 
-    <div class="demo rise d2" role="img" aria-label="Example of a Waypoint leave alert: for a 3 o'clock product review across town, Waypoint says to leave at 2:26 PM and counts down live.">
-      <div class="demo-label">Example, running live</div>
+    <div class="demo" role="img" aria-label="Example of a Waypoint leave alert: for a 3 o'clock product review across town, Waypoint says to leave at 2:26 PM and counts down live.">
+      <div class="demo-label">Live example</div>
       <div class="demo-event">
         <span class="name">Product review</span>
         <span class="start" id="evStart">3:00 PM</span>
@@ -216,77 +209,66 @@
     </div>
   </div>
 
-  <section id="how">
-    <div class="section-kicker">How it works</div>
-    <h2>Three steps, then it runs itself</h2>
-    <p class="section-lede">Waypoint is built for people whose day is a chain of places to be. Setup takes a couple of minutes; after that the timing takes care of itself.</p>
-    <div class="steps">
-      <div class="step">
-        <div class="n">01</div>
-        <h3>Connect your calendar</h3>
-        <p>Sign in with Google. Waypoint reads your events with read-only access and keeps them in sync. It cannot change or delete anything in your calendar.</p>
-      </div>
-      <div class="step">
-        <div class="n">02</div>
-        <h3>Pin places to events</h3>
-        <p>Tell Waypoint where each event happens, once. Saved places are remembered, so recurring meetings at the office or a client's site are set forever.</p>
-      </div>
-      <div class="step">
-        <div class="n">03</div>
-        <h3>Get your leave alert</h3>
-        <p>For every event Waypoint computes start time minus travel time minus your personal buffer, then alerts you at that moment: upcoming, leave now, or running late.</p>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="section-kicker">What it uses</div>
-    <h2>Only what the timing needs</h2>
-    <p class="section-lede">The full details are in the <a href="/privacy.html" style="color: var(--accent); font-weight: 500;">privacy policy</a>. The short version:</p>
-    <div class="facts">
-      <div class="fact">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="14" rx="2.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M2.5 7.5h15M6.5 2v3M13.5 2v3" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <div>
-          <div class="v">Google Calendar, read-only</div>
-          <div class="d">Events are synced so Waypoint knows your schedule. The access level is read-only; it cannot create, edit, or delete your events.</div>
-        </div>
-      </div>
-      <div class="fact">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17.5S4 12.6 4 8.2a6 6 0 1 1 12 0c0 4.4-6 9.3-6 9.3Z" stroke="#0b6e4f" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="8.2" r="2.2" stroke="#0b6e4f" stroke-width="1.7"/></svg>
-        <div>
-          <div class="v">Your location, latest fix only</div>
-          <div class="d">The phone reports its position so travel times start from where you actually are. Only the newest fix is kept; older ones are replaced.</div>
-        </div>
-      </div>
-      <div class="fact">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M10 5.5V10l3 2" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div>
-          <div class="v">Your buffer, your call</div>
-          <div class="d">Like arriving ten minutes early? Set a buffer per event category and Waypoint builds it into every leave time.</div>
-        </div>
-      </div>
-      <div class="fact">
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round"/><path d="M15.5 13.5l2 2m0-2l-2 2" stroke="#b3261e" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <div>
-          <div class="v">Delete saved data anytime</div>
-          <div class="d">Saved places and category settings can be wiped from inside the app in one step. Full account deletion is one email away.</div>
-        </div>
+  <div class="band">
+    <div class="band-inner">
+      <div class="values">
+        <details class="value">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="14" rx="2.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M2.5 7.5h15M6.5 2v3M13.5 2v3" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round"/></svg>
+            Read-only calendar
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Events sync so Waypoint knows your schedule. It cannot create, edit, or delete anything in your Google Calendar.</p>
+        </details>
+        <details class="value">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17.5S4 12.6 4 8.2a6 6 0 1 1 12 0c0 4.4-6 9.3-6 9.3Z" stroke="#0b6e4f" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="8.2" r="2.2" stroke="#0b6e4f" stroke-width="1.7"/></svg>
+            Latest location only
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Travel time starts from where you are right now. Each new fix replaces the last; no location history is kept.</p>
+        </details>
+        <details class="value">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M10 5.5V10l3 2" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Your buffer, your call
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Set how early you like to arrive, per event category. Waypoint builds it into every leave time.</p>
+        </details>
+        <details class="value">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 5.5h12M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M6 5.5l.7 10a1.5 1.5 0 0 0 1.5 1.4h3.6a1.5 1.5 0 0 0 1.5-1.4l.7-10" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Delete anytime
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Wipe saved places inside the app in one step. Full account deletion is one email away. Details in the <a href="/privacy.html" style="color: var(--accent); font-weight: 500;">privacy policy</a>.</p>
+        </details>
       </div>
     </div>
-  </section>
+  </div>
 
-  <section class="download">
-    <div class="download-box">
-      <div>
-        <h2>Get Waypoint for Android</h2>
-        <p>Download the APK, open it on your phone, and sign in with Google. Your first leave alert is one event away.</p>
+  <div class="band">
+    <div class="band-inner">
+      <div class="how">
+        <div class="step"><span class="n">1</span> Sign in with Google</div>
+        <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8h11m0 0L9.5 4M13.5 8l-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="step"><span class="n">2</span> Pin where events happen, once</div>
+        <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8h11m0 0L9.5 4M13.5 8l-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="step"><span class="n">3</span> Get a leave alert for every event</div>
       </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="band-inner get">
+      <h2>Get Waypoint for Android</h2>
       <a class="btn" href="/waypoint-release.apk" download>
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 13.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Download the APK
       </a>
     </div>
-  </section>
+  </div>
 </main>
 
 <footer>
@@ -298,7 +280,6 @@
 (function () {
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Example event: next 3:00 PM local time. Travel 24 min, buffer 10 min.
   var TRAVEL_S = 24 * 60, BUFFER_S = 10 * 60;
 
   function nextEvent() {
@@ -326,9 +307,9 @@
   var countdownEl = document.getElementById("countdown");
   document.getElementById("evStart").textContent = fmt(eventStart);
 
-  // Spring state for the route marker (apple-design style: animate toward a target, interruptible).
+  // Critically damped spring: damping = 2 * sqrt(stiffness).
   var pos = 0, vel = 0, target = 0;
-  var STIFFNESS = 60, DAMPING = 12;
+  var STIFFNESS = 120, DAMPING = 2 * Math.sqrt(STIFFNESS);
 
   function leaveAt() { return new Date(eventStart.getTime() - (TRAVEL_S + BUFFER_S) * 1000); }
 
@@ -357,7 +338,6 @@
     else countText = "Leave time passed <strong>" + span + "</strong> ago";
     countdownEl.innerHTML = countText;
 
-    // Marker target: progress from 30 min before leave until event start.
     var window0 = leave.getTime() - 30 * 60000;
     target = Math.min(1, Math.max(0, (now.getTime() - window0) / (eventStart.getTime() - window0)));
     if (reduced) { pos = target; place(); }
@@ -372,7 +352,6 @@
   function frame(ts) {
     if (last === null) last = ts;
     var dt = Math.min(0.05, (ts - last) / 1000); last = ts;
-    // Semi-implicit spring integration toward the target.
     var a = -STIFFNESS * (pos - target) - DAMPING * vel;
     vel += a * dt; pos += vel * dt;
     place();
