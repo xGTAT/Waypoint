@@ -25,3 +25,11 @@ EMULATOR PASS 5265031 - Nov8 2026 02:04 IST
 - Dark Settings + dropdown pixels passed. Font scale1.5 actual Settings captured02:12, inspected readable/wrapping/no overlaps. Original1.0 restored and readback verified.
 - Road provider key invalid: one bounded real request HTTP401, monthly usage105/18000 before diagnostic. Secure refresh request sent via parent; not retrying stale key.
 - Pending due provider block: real route/leave span, early/main alarm timings, departure/outcome persistence. Metro available not verified; test is before service hours and College is not necessarily near a station. Never count blocked scenarios as passed.
+
+BULK FIX PASS 2c70ff4/e49ba88 - Nov8 2026 02:21 IST
+- Today re-entry reloads current event data; canceled previous plan jobs cannot overwrite a newer state. Metro422 preserves the specific unavailable reason.
+- Actual emulator after signed2c70ff4 install shows No metro station near both ends, not Add a location. Screenshot bulk-fixed-metro.png visually inspected: clean dark layout and readable wrapping. Real provider503 retest still gated on choosing road, not counted here.
+- Pending feedback notice now starts when queued, including offline, clears after successful upload, and permanent errors do not promise retry. Real notification delivery/upload pass remains pending; source implementation is not emulator proof.
+- Test-tagged plan snapshots use test: route namespace and are excluded by duration_bounds, preserving real feedback learning. No historical user data rewritten or deleted.
+- Explicit empty/null override reset contract regression checks added; actual UI reset retest pending.
+- Backend129 pass/1 skip. Signed2c70ff4 assembleDebug/testDebugUnitTest EXIT0; updated e49ba88 rebuild running. Alarm READY expectation already fixed5265031.
