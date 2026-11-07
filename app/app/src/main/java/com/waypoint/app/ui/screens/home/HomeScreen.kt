@@ -230,6 +230,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     schedule: ScheduleViewModel = hiltViewModel(),
 ) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.loadEvents() }
     val realUiState by viewModel.uiState.collectAsState()
     val uiState = debugHomeState(realUiState)
     val shapeCtx = androidx.compose.ui.platform.LocalContext.current

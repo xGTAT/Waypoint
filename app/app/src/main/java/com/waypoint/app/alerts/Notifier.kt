@@ -121,4 +121,17 @@ object Notifier {
         }
         NotificationManagerCompat.from(c).notify(("feedback"+id).hashCode(),n.build())
     }
+    fun feedbackStatus(c: Context, id: String, message: String?) {
+        val notificationId = ("feedback-status"+id).hashCode()
+        val manager = NotificationManagerCompat.from(c)
+        if (message == null) { manager.cancel(notificationId); return }
+        if (!canNotify(c)) return
+        ensureChannel(c)
+        val open = PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        manager.notify(notificationId,NotificationCompat.Builder(c,CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_waypoint).setContentTitle("Trip feedback")
+            .setContentText(message).setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build())
+    }
+
 }

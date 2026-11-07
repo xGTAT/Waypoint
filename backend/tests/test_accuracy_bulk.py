@@ -65,3 +65,14 @@ def test_minute_rounding_always_up():
     from app.services.dispatch import RouteOption
     p=dispatch._summary(RouteOption(0,'x',1000,1933,1801,132,[]),False,False)
     assert p.travel_minutes==33 and p.free_flow_minutes==31 and p.traffic_delay_minutes==3
+
+
+def test_event_override_empty_payload_resets_to_preferred():
+    from app.models.waypoint import EventTravelModeIn
+    assert EventTravelModeIn.model_validate({}).model_dump() == {"travel_mode": None}
+    assert EventTravelModeIn.model_validate({"travel_mode": None}).model_dump() == {"travel_mode": None}
+
+def test_test_feedback_is_never_learning_evidence():
+    r=row();r["route_key"]="test:18.5,73.8>18.6,73.9"
+    assert correction.duration_bounds(r) is None
+    assert correction.allowance(1800,[r]*10)[1] == 0

@@ -12,6 +12,8 @@ def stamp(value):
 
 def duration_bounds(row):
     """Seconds; None endpoint means unbounded. Late/missing departures are ineligible."""
+    if str(row.get("route_key", "")).startswith("test:"):
+        return None
     if not row.get("actual_departed_at") or not row.get("outcome"):
         return None
     departed = stamp(row["actual_departed_at"])

@@ -50,15 +50,24 @@ class HomeViewModel @Inject constructor(
     private val _leave = MutableStateFlow<LeavePlanState>(LeavePlanState.None)
     val leave: StateFlow<LeavePlanState> = _leave.asStateFlow()
 
-    private fun planFailure(e: HttpException): String = when (e.code()) {
-                    503 -> (e.response()?.errorBody()?.string() ?: "").let { b -> if (b.contains("traffic_paused")) "Live traffic is switched off for now." else if (b.contains("traffic_quota")) "Live traffic is paused for now to stay inside the free monthly limit." else "Live traffic is unavailable right now." }
-                    400, 422 -> (e.response()?.errorBody()?.string() ?: "").let { b -> if (b.contains("home location")) "Set your home location to see routes and leave times from home." else "We could not work out a leave time for this event. Check its location and try again." }
+    private fun planFailure(e: HttpException): String {
+        val raw = e.response()?.errorBody()?.string().orEmpty()
+        val detail = try { org.json.JSONObject(raw).optString("detail") } catch (_: Exception) { "" }
+        if (e.code() == 422 && (detail.startsWith("No metro") || detail.startsWith("No scheduled metro") || detail.startsWith("No transit data"))) return detail
+        return when (e.code()) {
+                    503 -> raw.let { b -> if (b.contains("traffic_paused")) "Live traffic is switched off for now." else if (b.contains("traffic_quota")) "Live traffic is paused for now to stay inside the free monthly limit." else "Live traffic is unavailable right now." }
+                    400, 422 -> raw.let { b -> if (b.contains("home location")) "Set your home location to see routes and leave times from home." else "We could not work out a leave time for this event. Check its location and try again." }
                     else -> "Could not get a leave time (${e.code()})."
     }
+
+    }
+
+    private var planJob: kotlinx.coroutines.Job? = null
 
     /** Live-traffic leave time for the next upcoming event. */
     fun loadLeavePlan(events: List<CalendarEventDto>) {
         if (DebugRouteFixture.active(ctx)) { applyRouteFixture(); return }
+        planJob?.cancel()
         val now = System.currentTimeMillis()
         val skips = com.waypoint.app.alerts.SkipStore.active(ctx, now)
         val next = LaterSelection.next(events, now, skips)
@@ -68,7 +77,7 @@ class HomeViewModel @Inject constructor(
         val title = next.title ?: "your next event"
         if (next.lat == null) { _leave.value = LeavePlanState.NeedsLocation(title); loadLaterPlans(events, null); return }
         loadLaterPlans(events, next.id)
-        viewModelScope.launch {
+        planJob = viewModelScope.launch {
             _leave.value = LeavePlanState.Loading
             _leave.value = try {
                 LeavePlanState.Live(kotlinx.coroutines.withTimeout(15000) { planRepository.plan(next.id, polyline = true, origin = planOrigin()) })
@@ -76,7 +85,9 @@ class HomeViewModel @Inject constructor(
                 LeavePlanState.Unavailable(title, planFailure(e))
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
  LeavePlanState.Unavailable(title, "This is taking too long. Try again in a moment.")
- } catch (e: Exception) {
+ } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 LeavePlanState.Unavailable(title, "No connection to the Waypoint server.")
             }
         }

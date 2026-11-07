@@ -20,11 +20,13 @@ class TripFeedbackWorker(private val ctx: Context, params: WorkerParameters): Co
                     if (!prefs.getBoolean(id,false)) { Notifier.askOutcome(ctx,id,inputData.getString("title") ?: "your event"); prefs.edit().putBoolean(id,true).commit() }
                 }
             }
+            if (inputData.getString("kind") != "ask") Notifier.feedbackStatus(ctx,id,null)
             Result.success()
         } catch(e: retrofit2.HttpException) {
+            Notifier.feedbackStatus(ctx,id,if (e.code() in listOf(401,403,404,422) || (e.code()==409 && runAttemptCount>=8)) "Trip feedback could not be saved. Open Waypoint to check your connection and account." else "Trip feedback is waiting to sync. Waypoint will retry.")
             if(e.code() == 409 && inputData.getString("kind") == "outcome" && runAttemptCount < 8) Result.retry()
             else if(e.code() in listOf(401,403,404,409,422)) Result.failure() else Result.retry()
-        } catch(e: Exception) { Result.retry() }
+        } catch(e: Exception) { Notifier.feedbackStatus(ctx,id,"Trip feedback is waiting to sync. Waypoint will retry."); Result.retry() }
     }
     companion object {
         fun recordDeparture(c:Context,a:StoredAlert) {

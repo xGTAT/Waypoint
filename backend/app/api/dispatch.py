@@ -88,7 +88,7 @@ def _log_plan_observation(db, user_id, ev, origin, origin_kind, start, minutes_t
             "dest_lat": dlat,
             "dest_lng": dlng,
             "provider": "pune_scheduled" if mode == "metro" else "tomtom",
-            "route_key": f"{olat},{olng}>{dlat},{dlng}",
+            "route_key": ("test:" if (ev.get("title") or "").lower().startswith(("[waypoint test]", "[wp-test]")) else "") + f"{olat},{olng}>{dlat},{dlng}",
             "observed_dow": now.isoweekday(),
             "observed_hour": now.hour,
             "event_start": start.isoformat(),
@@ -171,6 +171,8 @@ async def _build_plan(
     start = _parse_dt(ev["start_time"])
     minutes_to_start = (start - now).total_seconds() / 60
     mode = ev.get("travel_mode") or prof.get("default_travel_mode") or "car"
+    if mode not in {"car", "bicycle", "pedestrian", "metro"}:
+        raise HTTPException(422, "Choose a supported travel mode.")
     dest = (ev["lat"], ev["lng"])
     route_key = f"{round(float(origin[0]),3)},{round(float(origin[1]),3)}>{round(float(dest[0]),3)},{round(float(dest[1]),3)}"
     seed_key = (user_id, route_key, mode)
