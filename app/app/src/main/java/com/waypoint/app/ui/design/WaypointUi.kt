@@ -325,14 +325,15 @@ fun EventSheetContent(
             ev.lat != null -> "Not checked yet"
             else -> "Shown once a place is set"
         }
-        SheetRow(Lucide.LuCar, "Route and traffic", routeSub, onClick = { routeOpen = !routeOpen }) {
+        SheetRow(Lucide.LuCar, if (chosenMode == "metro" || plan?.travelMode == "metro") "Scheduled route" else "Route and traffic", routeSub, onClick = { routeOpen = !routeOpen }) {
             Icon(Lucide.LuChevronDown, null)
         }
-        if (ev.lat != null) Text(if (plan == null) "Check live traffic" else "Check again", Modifier.clickable(enabled = !planLoading, onClick = { routeOpen = true; onCheckTraffic() }).padding(start = 58.dp, top = 2.dp, bottom = 10.dp), style = WpType.rowSub.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
+        if (ev.lat != null) Text(if (plan == null && chosenMode == "metro") "Check scheduled route" else if (plan == null) "Check live traffic" else "Check again", Modifier.clickable(enabled = !planLoading, onClick = { routeOpen = true; onCheckTraffic() }).padding(start = 58.dp, top = 2.dp, bottom = 10.dp), style = WpType.rowSub.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
         androidx.compose.animation.AnimatedVisibility(routeOpen && plan != null, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
             if (plan != null) Column(Modifier.padding(start = 58.dp, bottom = 8.dp)) {
                 Text(plan.message, style = WpType.rowSub)
-                Text("Traffic checked ${localTime(plan.computedAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}", style = WpType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(plan.estimateNote, style = WpType.rowSub)
+                Text("${if (plan.travelMode == "metro") "Schedule checked" else "Traffic checked"} ${localTime(plan.computedAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}", style = WpType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 plan.alternative?.let { Text("Try ${it.label}: ${it.travelMinutes} min instead of ${plan.usual.travelMinutes} min.", style = WpType.rowSub) }
             }
         }
