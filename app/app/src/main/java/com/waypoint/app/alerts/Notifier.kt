@@ -122,6 +122,7 @@ object Notifier {
         NotificationManagerCompat.from(c).notify(("feedback"+id).hashCode(),n.build())
     }
     fun feedbackStatus(c: Context, id: String, message: String?) {
+        FeedbackStatusStore.set(c,id,message)
         val notificationId = ("feedback-status"+id).hashCode()
         val manager = NotificationManagerCompat.from(c)
         if (message == null) { manager.cancel(notificationId); return }

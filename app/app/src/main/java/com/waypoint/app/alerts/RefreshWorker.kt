@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
-interface RefreshEntryPoint { fun planRepository(): PlanRepository }
+interface RefreshEntryPoint { fun planRepository(): PlanRepository; fun authRepository(): com.waypoint.app.data.repository.AuthRepository }
 
 /**
  * Pulls the next events, asks the backend for live-traffic leave times, and (re)arms alarms.

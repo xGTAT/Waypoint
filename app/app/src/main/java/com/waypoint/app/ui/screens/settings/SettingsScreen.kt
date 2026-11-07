@@ -66,6 +66,16 @@ fun SettingsScreen(
     androidx.compose.runtime.LaunchedEffect(realState.isLoading, realState.categories.size, realState.errorMessage, realState.loadFailed) {
         if (hintKey != null && uiState === realState && !realState.isLoading && realState.errorMessage == null && !realState.loadFailed) hintPrefs.edit().putInt(hintKey, realState.categories.size).apply()
     }
+    val feedbackAccount = remember { viewModel.accountId() }
+    var feedbackMessages by remember { mutableStateOf(com.waypoint.app.alerts.FeedbackStatusStore.messages(context, feedbackAccount)) }
+    androidx.compose.runtime.DisposableEffect(context, feedbackAccount) {
+        val prefs = com.waypoint.app.alerts.FeedbackStatusStore.prefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            feedbackMessages = com.waypoint.app.alerts.FeedbackStatusStore.messages(context, feedbackAccount)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAddDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var submitted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -104,6 +114,12 @@ fun SettingsScreen(
                     onChange = { viewModel.setPreferredMode(it ?: "car", context) },
                 )
                 Text("Get-ready alert 10 minutes before leave time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
+            item {
+                Column(Modifier.fillMaxWidth()) {
+                    Text("Trip feedback", style = MaterialTheme.typography.titleMedium)
+                    Text(if (feedbackMessages.isEmpty()) "No feedback waiting to sync." else if (feedbackMessages.any { it.contains("could not") }) "Some feedback could not be saved. Check your connection and account." else "Feedback is saved on this device and waiting to sync. Waypoint will retry when connected.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             item {
                 Row(
