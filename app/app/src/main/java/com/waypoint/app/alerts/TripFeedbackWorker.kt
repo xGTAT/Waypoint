@@ -12,7 +12,7 @@ class TripFeedbackWorker(private val ctx: Context, params: WorkerParameters): Co
         val id=inputData.getString("event") ?: return Result.failure()
         val statusId = "$id:${inputData.getString("kind")}"
         val account = inputData.getString("account") ?: return Result.failure()
-        if (account != FeedbackStatusStore.account(ctx)) return Result.failure()
+        if (account != FeedbackStatusStore.account(ctx)) return Result.retry()
         val repo=EntryPointAccessors.fromApplication(ctx,RefreshEntryPoint::class.java).planRepository()
         return try {
             when(inputData.getString("kind")) {
