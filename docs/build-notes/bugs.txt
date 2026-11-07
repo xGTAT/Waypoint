@@ -40,3 +40,6 @@ BULK FIX PASS 2c70ff4/e49ba88 - Nov8 2026 02:21 IST
 - Actual road503 fallback now correctly says Live traffic is unavailable right now; screenshot bulk-fixed-road.png inspected. Not a live route success.
 - Persistent account-scoped feedback status implemented, independent departure/outcome entries, signed-out work retries without crossing accounts. These are code fixes, pending real upload/error tests.
 - Only the existing private transparent Google test event moved from02:40 to06:45-06:50IST Nov8 to permit Metro during-service planning. No attendees or notifications. Same cleanup ID. Working on station destination pin via actual UI.
+- 02:35 NEW real emulator bug: Week saved Metro but Today reopened Preferred mode. Code root cause: get_events_today projection omits travel_mode/place_id/location_source/buffer_override_minutes. Fix next; wrong UI can reset mode when editing from Today.
+- Metro usable plan reached real app sheet: Leave by5:55AM for06:45test; actual provider-independent scheduled plan exists. Full route/span pixels and semantics still to inspect, not a completed Metro pass.
+- WP-TEST-Pune-Station saved from live Pune Railway Station geocode result (POST201), assigned only to exact test title. Cleanup includes this new test place, no preexisting place.

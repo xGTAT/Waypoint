@@ -219,7 +219,8 @@ class CalendarSyncService:
             self.db.table("calendar_events")
             .select(
                 "id, title, start_time, end_time, location_name, lat, lng, "
-                "category_id, block_id, notif_scheduled, notif_sent, is_all_day"
+                "category_id, block_id, place_id, location_source, buffer_override_minutes, "
+                "travel_mode, notif_scheduled, notif_sent, is_all_day"
             )
             .eq("user_id", user_id)
             .gte("start_time", start_of_day.isoformat())

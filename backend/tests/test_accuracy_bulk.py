@@ -76,3 +76,20 @@ def test_test_feedback_is_never_learning_evidence():
     r=row();r["route_key"]="test:18.5,73.8>18.6,73.9"
     assert correction.duration_bounds(r) is None
     assert correction.allowance(1800,[r]*10)[1] == 0
+
+
+def test_today_keeps_all_editable_event_overrides():
+    from app.services.calendar_sync import CalendarSyncService
+    class Query:
+        def select(self, columns):
+            assert {"travel_mode", "place_id", "location_source", "buffer_override_minutes"} <= set(columns.replace(" ", "").split(","))
+            return self
+        def eq(self,*a): return self
+        def gte(self,*a): return self
+        def lt(self,*a): return self
+        def order(self,*a): return self
+        def execute(self): return SimpleNamespace(data=[])
+    class DB:
+        def table(self,name): assert name=="calendar_events"; return Query()
+    service=object.__new__(CalendarSyncService);service.db=DB()
+    assert asyncio.run(service.get_events_today("test",T)) == []
