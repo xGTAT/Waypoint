@@ -9,9 +9,9 @@ from app.services.routing import fetch_routes, RoutingError
 s=get_settings();db=get_service_client()
 print('TRAFFIC_ENABLED',s.traffic_enabled,'KEY_CONFIGURED',bool(s.tomtom_api_key),'LIMIT',s.tomtom_monthly_limit)
 print('MONTHLY_USAGE',db.table('api_usage').select('month,tomtom_calls').eq('month',usage.month_key()).execute().data)
-e=db.table('calendar_events').select('id,user_id,lat,lng,travel_mode').eq('id','79e69e49-9e29-4fc6-9cee-c90c8f2ef119').execute().data
+e=db.table('calendar_events').select('id,user_id,lat,lng,travel_mode,place_id,location_source,start_time').eq('id','79e69e49-9e29-4fc6-9cee-c90c8f2ef119').execute().data
 if not e: print('TEST_EVENT_NOT_FOUND');sys.exit()
-e=e[0];p=db.table('users').select('default_travel_mode,last_lat,last_lng,home_lat,home_lng').eq('id',e['user_id']).execute().data[0]
+e=e[0];print('TEST_EVENT_STATE',{k:v for k,v in e.items() if k!='user_id'});print('TEST_PLACES',db.table('places').select('id,name,lat,lng').eq('user_id',e['user_id']).eq('name','WP-TEST-Pune-Station').execute().data);p=db.table('users').select('default_travel_mode,last_lat,last_lng,home_lat,home_lng').eq('id',e['user_id']).execute().data[0]
 print('PREFERRED_MODE',p['default_travel_mode'],'TEST_EVENT_HAS_PIN',e['lat'] is not None)
 if '--call' in sys.argv and s.traffic_enabled and e['lat'] is not None:
  if not usage.reserve_call(db,min(s.tomtom_monthly_limit,18000)): print('BUDGET_STOP');sys.exit()
