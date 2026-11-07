@@ -131,6 +131,10 @@ class ScheduleViewModel @Inject constructor(
         run(if (categoryId == null) "Category removed." else "Category saved.") { repo.setEventCategory(eventId, categoryId) }
     }
 
+    fun setMode(eventId: String, mode: String?) = viewModelScope.launch {
+        run("Travel mode saved.") { repo.setEventMode(eventId, mode) }
+    }
+
     fun resetPlan() { _state.update { it.copy(plan = null, planError = null, planLoading = false) } }
 
     /** Long-press add: a manual event on [day] at [startMin]/[endMin] minutes-of-day, optional saved place. */

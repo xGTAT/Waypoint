@@ -251,8 +251,9 @@ private fun RoundStep(icon: ImageVector, desc: String, onClick: () -> Unit) {
 fun EventSheetContent(
     ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean, general: Int,
     categories: List<CategoryDto> = emptyList(),
-    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?, categoryId: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier,
+    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?, categoryId: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier, onModeSave: (String?) -> Unit = {},
 ) {
+    var chosenMode by remember(ev.id) { mutableStateOf(ev.travelMode) }
     var chosen by remember { mutableStateOf(ev.placeId) }
     var pickOpen by remember { mutableStateOf(false) }
     var chosenCategory by remember { mutableStateOf(ev.categoryId) }
@@ -305,6 +306,9 @@ fun EventSheetContent(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+        ModePicker(chosenMode, "Getting there by", allowDefault = true, onChange = { chosenMode = it })
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
         SheetRow(Lucide.LuClock, "Arrive early", "General is $general min") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoundStep(Lucide.LuMinus, "Less") { buffer = (buffer - 5).coerceAtLeast(0) }
@@ -316,7 +320,7 @@ fun EventSheetContent(
 
         val routeSub = when {
             planLoading -> "Checking live traffic..."
-            plan != null -> "Leave at ${localTime(plan.leaveAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}"
+            plan != null -> "Leave by ${localTime(plan.leaveAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}"
             planError != null -> planError
             ev.lat != null -> "Not checked yet"
             else -> "Shown once a place is set"
@@ -336,6 +340,7 @@ fun EventSheetContent(
         Button(
             onClick = {
                 val newBuf = if (buffer == general && ev.bufferOverrideMinutes == null) null else buffer
+                if (chosenMode != ev.travelMode) onModeSave(chosenMode)
                 onSave(chosen, applyAll, newBuf, chosenCategory)
             },
             Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(28.dp),

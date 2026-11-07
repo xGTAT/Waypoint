@@ -97,6 +97,15 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
         api.setEventBuffer(eventId, BufferOverrideRequest(minutes)).also { invalidate() }
 
     /** Live traffic leave time. Not cached here: the backend keeps one plan per event for a short window, so repeat reads are free. polyline = true also asks for the route geometry for the map. origin "home" plans from the saved home even when the phone location is fresh; "auto" (alerts) keeps the old rule. */
+    suspend fun setPreferredMode(mode: String): ProfileDto {
+        val p = api.setPreferredMode(PreferredModeRequest(mode)); invalidate(); return p
+    }
+    suspend fun setEventMode(eventId: String, mode: String?) {
+        api.setEventMode(eventId, EventModeRequest(mode)); invalidate()
+    }
+    suspend fun tripStart(eventId: String, at: String) = api.tripStart(TripStartRequest(eventId, at))
+    suspend fun tripOutcome(eventId: String, outcome: String) = api.tripOutcome(TripOutcomeRequest(eventId, outcome))
+
     suspend fun plan(eventId: String, polyline: Boolean = false, origin: String = "auto") = api.getPlan(eventId, polyline, origin)
 
     suspend fun postLocation(lat: Double, lng: Double, ageSeconds: Long? = null) = api.postLocation(lat, lng, ageSeconds)

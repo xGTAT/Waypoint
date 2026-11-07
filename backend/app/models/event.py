@@ -19,6 +19,7 @@ class CalendarEventOut(BaseModel):
     place_id: UUID | None = None
     location_source: str | None = None
     buffer_override_minutes: int | None = None
+    travel_mode: str | None = None
     category_id: int | None = None
     category_name: str | None = None
     buffer_minutes: int | None = None
@@ -35,12 +36,14 @@ class EventCreateIn(BaseModel):
     end_time: datetime
     place_id: UUID | None = None
     location_name: str | None = None
+    travel_mode: str | None = None
     category_id: int | None = None
 
 
 class CategoryAssignIn(BaseModel):
     """Assign a category to an event; null clears it so the buffer falls back to
     the general default."""
+    travel_mode: str | None = None
     category_id: int | None = None
 
 

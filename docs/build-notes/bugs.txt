@@ -1,0 +1,2 @@
+Waypoint bulk build - full-pass bug findings
+No test pass has run yet. Findings will be recorded before the bulk-fix pass.

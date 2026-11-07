@@ -2,6 +2,9 @@ package com.waypoint.app.ui.screens.home
 
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Car as LuCar
+import com.composables.icons.lucide.Bike as LuBike
+import com.composables.icons.lucide.Footprints as LuFootprints
+import com.composables.icons.lucide.TrainFront as LuTrainFront
 import com.composables.icons.lucide.ChevronRight as LuChevronRight
 import com.composables.icons.lucide.ChevronUp as LuChevronUp
 import com.composables.icons.lucide.Clock as LuClock
@@ -103,7 +106,7 @@ ExactAlarmNote(MaterialTheme.colorScheme.onSurfaceVariant)
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (mins <= 0) Text("Leave now", style = WpType.heroTime.copy(fontFeatureSettings = "tnum", fontSize = 34.sp, lineHeight = 38.sp), color = ink)
                             else Row(verticalAlignment = Alignment.Bottom) {
-                                Text(leave.format(DateTimeFormatter.ofPattern("h:mm")),
+                                Text("Leave by " + leave.format(DateTimeFormatter.ofPattern("h:mm")),
                                     style = WpType.heroTime.copy(fontFeatureSettings = "tnum", fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-1).sp), color = ink)
                                 Text(leave.format(DateTimeFormatter.ofPattern("a")), style = WpType.rowTitle.copy(fontFeatureSettings = "tnum", fontSize = 15.sp), color = ink,
                                     modifier = Modifier.padding(start = 3.dp, bottom = 6.dp))
@@ -116,9 +119,9 @@ ExactAlarmNote(MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Lucide.LuCar, null, Modifier.size(14.dp), tint = ink)
+                            Icon(when(p.travelMode) { "bicycle" -> Lucide.LuBike; "pedestrian" -> Lucide.LuFootprints; "metro" -> Lucide.LuTrainFront; else -> Lucide.LuCar }, null, Modifier.size(14.dp), tint = ink)
                             Spacer(Modifier.width(6.dp))
-                            Text("${p.usual.travelMinutes} min, " + if (stale) "as of ${checked.format(timeFmt)}" else if (p.usual.trafficDelayMinutes >= 3) "+${p.usual.trafficDelayMinutes} min traffic" else "light traffic",
+                            Text("${com.waypoint.app.ui.design.estimateSpan(p)} by ${com.waypoint.app.ui.design.modeName(p.travelMode).lowercase()}, " + if (stale) "as of ${checked.format(timeFmt)}" else if (p.travelMode == "metro") "scheduled" else if (p.usual.trafficDelayMinutes >= 3) "+${p.usual.trafficDelayMinutes} min traffic" else "light traffic",
                                 style = WpType.rowSub.copy(fontFeatureSettings = "tnum", fontSize = 13.sp), color = ink, maxLines = 2)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -153,7 +156,7 @@ ExactAlarmNote(MaterialTheme.colorScheme.onSurfaceVariant)
                     if (open) {
                         val src = when (p.bufferSource) { "event" -> "set for this event"; "category" -> "from its category"; else -> "your general setting" }
                         Text(
-                            "Early arrival is $src. Starting from " + (if (p.origin == "home") "home." else "your location.") +
+                            p.estimateNote + " Early arrival is $src. Starting from " + (if (p.origin == "home") "home." else "your location.") +
                                 (p.alternative?.let { " ${it.label}: ${it.travelMinutes} min instead of ${p.usual.travelMinutes}." } ?: ""),
                             Modifier.padding(top = 6.dp), style = WpType.meta, color = ink,
                         )
@@ -215,7 +218,7 @@ fun LaterToday(later: List<LaterPlan>, modifier: Modifier = Modifier, now: Zoned
                                 val p = st.plan
                                 val leave = OffsetDateTime.parse(p.leaveAt).atZoneSameInstant(ZoneId.systemDefault())
                                 val ageMin = Duration.between(OffsetDateTime.parse(p.computedAt).toInstant(), java.time.Instant.now()).toMinutes()
-                                Text(samePlace + (if (ageMin >= 10) "Was " else "Leave at ") + leave.format(timeFmt) + " \u00B7 ${p.usual.travelMinutes} min drive",
+                                Text(samePlace + (if (ageMin >= 10) "Was " else "Leave by ") + leave.format(timeFmt) + " \u00B7 ${com.waypoint.app.ui.design.estimateSpan(p)} by ${com.waypoint.app.ui.design.modeName(p.travelMode).lowercase()}",
                                     style = WpType.rowSub.copy(fontFeatureSettings = "tnum", fontSize = 12.sp), color = scheme.onSurfaceVariant, maxLines = 3)
                             }
                             is LeavePlanState.Unavailable -> Text(samePlace + st.reason, style = WpType.rowSub.copy(fontSize = 12.sp), color = scheme.onSurfaceVariant)

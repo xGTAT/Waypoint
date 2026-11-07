@@ -156,8 +156,6 @@ fun LoginScreen(
                         }
                     }
                     val showServer = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-                    if (com.waypoint.app.BuildConfig.DEBUG) androidx.compose.material3.TextButton(onClick = { showServer.value = true }) { Text("Server address") }
-                    if (showServer.value) com.waypoint.app.ui.screens.common.ServerAddressDialog(onDismiss = { showServer.value = false })
                 }
             }
         }

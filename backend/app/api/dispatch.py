@@ -3,6 +3,9 @@ app/api/dispatch.py - leave-time plan for an event: live traffic + user buffer +
 """
 
 import re
+from math import ceil
+from uuid import uuid4
+from app.services import correction
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -18,17 +21,16 @@ from app.services.routing import RoutingError, fetch_routes
 
 router = APIRouter(prefix="/dispatch", tags=["Dispatch"])
 
-# Beyond this many minutes before leave time, live traffic can't describe the trip window,
-# so we ask TomTom for an arrive-by estimate (historical + known closures) instead.
+# Kept as a cache/refresh boundary; every road compute makes exactly one departAt call.
 LIVE_WINDOW_MINUTES = 60
 
 
-def maps_url(origin: tuple[float, float], dest: tuple[float, float], route: d.RouteOption, *, via: bool) -> str:
+def maps_url(origin: tuple[float, float], dest: tuple[float, float], route: d.RouteOption, *, via: bool, travel_mode: str = "car") -> str:
     """Google Maps directions link. For an alternative route, a few points sampled along it are
     passed as waypoints so Google starts from that path. Google may still adjust the route."""
     url = (
-        "https://www.google.com/maps/dir/?api=1&travelmode=driving"
-        f"&origin={origin[0]:.6f},{origin[1]:.6f}&destination={dest[0]:.6f},{dest[1]:.6f}"
+        "https://www.google.com/maps/dir/?api=1&travelmode=" + {"car":"driving", "bicycle":"bicycling", "pedestrian":"walking", "metro":"transit"}[travel_mode]
+        + f"&origin={origin[0]:.6f},{origin[1]:.6f}&destination={dest[0]:.6f},{dest[1]:.6f}"
     )
     pts = route.points
     if via and len(pts) >= 8:
@@ -49,8 +51,8 @@ def _summary(r: d.RouteOption, congested: bool, with_polyline: bool, url: str | 
     return RouteSummary(
         maps_url=url,
         label=r.label, distance_m=r.distance_m,
-        travel_minutes=round(r.travel_s / 60), free_flow_minutes=round(r.free_flow_s / 60),
-        traffic_delay_minutes=round(r.delay_s / 60), congested=congested,
+        travel_minutes=ceil(r.travel_s / 60), free_flow_minutes=ceil(r.free_flow_s / 60),
+        traffic_delay_minutes=ceil(r.delay_s / 60), congested=congested,
         polyline=_sample(r.points) if with_polyline else [],
     )
 
@@ -64,14 +66,20 @@ def _parse_dt(v: str) -> datetime:
     return datetime.fromisoformat(v)
 
 
-def _log_plan_observation(db, user_id, ev, origin, origin_kind, start, minutes_to_start, arrive_by, usual, now):
+def _log_plan_observation(db, user_id, ev, origin, origin_kind, start, minutes_to_start, arrive_by, usual, now, mode, depart, leave, high_s):
     """One row per real TomTom plan call: the raw material for judging a learned-traffic
     model on real routes later (migration 005). Coordinates are rounded to about 100 m.
     Best-effort: logging must never break a plan, and the table may not exist yet."""
     try:
         olat, olng = round(float(origin[0]), 3), round(float(origin[1]), 3)
         dlat, dlng = round(float(ev["lat"]), 3), round(float(ev["lng"]), 3)
+        observation_id = str(uuid4())
         db.table("plan_observations").insert({
+            "id": observation_id,
+            "travel_mode": mode,
+            "requested_depart_at": depart.isoformat(),
+            "planned_leave_at": leave.isoformat(),
+            "travel_high_s": high_s,
             "user_id": user_id,
             "event_id": ev["id"],
             "origin_kind": origin_kind,
@@ -91,9 +99,13 @@ def _log_plan_observation(db, user_id, ev, origin, origin_kind, start, minutes_t
             "delay_s": int(usual.delay_s),
             "observed_at": now.isoformat(),
         }).execute()
+        return observation_id
     except Exception:
-        pass
+        return None
 
+
+# Seed only, no extra routing call: last successful same-origin/mode duration.
+_DURATION_SEEDS = {}
 
 async def _build_plan(
     user_id: str, event_id: str, settings: Settings,
@@ -116,7 +128,7 @@ async def _build_plan(
     else:
         ev = (
             db.table("calendar_events")
-            .select("id, title, start_time, lat, lng, category_id, buffer_override_minutes, is_all_day")
+            .select("id, title, start_time, lat, lng, category_id, buffer_override_minutes, is_all_day, travel_mode")
             .eq("id", event_id).eq("user_id", user_id).execute()
         )
         if not ev.data:
@@ -129,7 +141,7 @@ async def _build_plan(
 
         prof = (
             db.table("users")
-            .select("home_lat, home_lng, default_buffer_minutes, last_lat, last_lng, last_location_at")
+            .select("home_lat, home_lng, default_buffer_minutes, last_lat, last_lng, last_location_at, default_travel_mode")
             .eq("id", user_id).execute()
         )
         prof = prof.data[0] if prof.data else {}
@@ -137,7 +149,7 @@ async def _build_plan(
     # origin: in "auto" mode a fresh phone location (< 15 min) if we have one, otherwise home.
     # In "home" mode always the saved home, even when the phone location is fresh.
     origin, origin_kind = None, "home"
-    if origin_mode != "home" and prof.get("last_lat") is not None and prof.get("last_location_at"):
+    if origin_mode != "home" and prof.get("last_lat") is not None and prof.get("last_location_at, default_travel_mode"):
         age = (now - _parse_dt(prof["last_location_at"])).total_seconds()
         if age < 15 * 60:
             origin, origin_kind = (prof["last_lat"], prof["last_lng"]), "last_location"
@@ -158,35 +170,61 @@ async def _build_plan(
 
     start = _parse_dt(ev["start_time"])
     minutes_to_start = (start - now).total_seconds() / 60
-    arrive_at = start if minutes_to_start > LIVE_WINDOW_MINUTES + buffer_min else None
-    if not settings.traffic_enabled:
-        raise HTTPException(503, {"code": "traffic_paused", "message": "Live traffic is switched off for now."})
-    try:
-        allowed = usage.reserve_call(db, settings.tomtom_monthly_limit)
-    except usage.BudgetUnavailable:
-        raise HTTPException(503, {"code": "traffic_unavailable", "message": "Live traffic is unavailable right now."})
-    if not allowed:
-        raise HTTPException(503, {"code": "traffic_quota", "message": "Live traffic is paused: the monthly traffic budget is used up."})
-    try:
-        routes = await fetch(
-            settings.tomtom_api_key, origin, (ev["lat"], ev["lng"]), arrive_at=arrive_at
-        )
-    except RoutingError as exc:
-        raise HTTPException(503, {"code": "traffic_unavailable", "message": "Live traffic is unavailable right now."})
+    mode = ev.get("travel_mode") or prof.get("default_travel_mode") or "car"
+    dest = (ev["lat"], ev["lng"])
+    route_key = f"{round(float(origin[0]),3)},{round(float(origin[1]),3)}>{round(float(dest[0]),3)},{round(float(dest[1]),3)}"
+    seed_key = (user_id, route_key, mode)
+    previous = _DURATION_SEEDS.get(seed_key)
+    if previous is None:
+        # Distance/speed is only a bootstrap departure-time seed, never the displayed ETA.
+        from app.services.transit import distance_m
+        speed = {"car": 25, "bicycle": 12, "pedestrian": 4.5, "metro": 25}[mode]
+        previous = max(60, distance_m(origin, dest) * 1.4 / (speed / 3.6))
+    depart = max(now, start - timedelta(seconds=previous * 1.15, minutes=buffer_min))
+    if mode == "metro":
+        from app.services.transit import metro_routes, TransitUnavailable
+        try:
+            routes = metro_routes(origin, dest, depart)
+        except TransitUnavailable as exc:
+            raise HTTPException(422, str(exc))
+    else:
+        if not settings.traffic_enabled:
+            raise HTTPException(503, {"code": "traffic_paused", "message": "Live traffic is switched off for now."})
+        try:
+            allowed = usage.reserve_call(db, settings.tomtom_monthly_limit)
+        except usage.BudgetUnavailable:
+            raise HTTPException(503, {"code": "traffic_unavailable", "message": "Live traffic is unavailable right now."})
+        if not allowed:
+            raise HTTPException(503, {"code": "traffic_quota", "message": "Live traffic is paused: the monthly traffic budget is used up."})
+        try:
+            routes = await fetch(
+                settings.tomtom_api_key, origin, (ev["lat"], ev["lng"]), depart_at=depart, travel_mode=mode
+            )
+        except RoutingError as exc:
+            raise HTTPException(503, {"code": "traffic_unavailable", "message": "Live traffic is unavailable right now."})
     if not routes:
         raise HTTPException(502, "No route found between these places.")
 
     usual = routes[0]
     alt = d.pick_alternative(routes)
-    _log_plan_observation(
-        db, user_id, ev, origin, origin_kind, start, minutes_to_start,
-        arrive_at is not None, usual, now,
-    )
-    leave = d.leave_at(start, usual.travel_s, buffer_min)
+    _DURATION_SEEDS[seed_key] = usual.travel_s
+    rows = correction.feedback_rows(db, user_id, route_key, mode, depart)
+    extra_s, sample_count, note = correction.allowance(usual.travel_s, rows)
+    low_min = ceil(usual.travel_s / 60)
+    high_min = ceil((usual.travel_s + extra_s) / 60)
+    leave = d.leave_at(start, high_min * 60, buffer_min)
+    observation_id = None
+    if mode != "metro":
+        observation_id = _log_plan_observation(
+            db, user_id, ev, origin, origin_kind, start, minutes_to_start,
+            False, usual, now, mode, depart, leave, high_min * 60,
+        )
+    if mode == "metro":
+        note = "Scheduled estimate, no live delays. Walking access is approximate."
     state = d.alert_state(now, leave)
 
     # No clock time here: the server only knows UTC, the app formats leave_at in the phone's zone.
-    msg = f"{ev.get('title') or 'Your event'}: {round(usual.travel_s/60)} min drive + {buffer_min} min early."
+    msg = f"{ev.get('title') or 'Your event'}: {low_min}-{high_min} min estimate + {buffer_min} min early."
     if alt:
         saved = round((usual.travel_s - alt.travel_s) / 60)
         msg += f" Usual route is congested: the alternative saves about {saved} min."
@@ -194,9 +232,12 @@ async def _build_plan(
     return DispatchPlan(
         event_id=ev["id"], title=ev.get("title"), event_start=start, origin=origin_kind,
         buffer_minutes=buffer_min, buffer_source=d.buffer_source(ev.get("buffer_override_minutes"), cat_buffer), leave_at=leave, state=state,
-        usual=_summary(usual, d.is_congested(usual), polyline, maps_url(origin, (ev["lat"], ev["lng"]), usual, via=False)),
-        alternative=_summary(alt, False, polyline, maps_url(origin, (ev["lat"], ev["lng"]), alt, via=True)) if alt else None,
+        usual=_summary(usual, d.is_congested(usual), polyline, maps_url(origin, (ev["lat"], ev["lng"]), usual, via=False, travel_mode=mode)),
+        alternative=_summary(alt, False, polyline, maps_url(origin, (ev["lat"], ev["lng"]), alt, via=True, travel_mode=mode)) if alt else None,
         message=msg, computed_at=now,
+        travel_mode=mode, travel_low_minutes=low_min, travel_high_minutes=high_min,
+        allowance_minutes=high_min-low_min, estimate_note=note, requested_depart_at=depart,
+        observation_id=observation_id, get_ready_at=leave-timedelta(minutes=10),
     )
 
 
@@ -209,7 +250,7 @@ _PLAN_LOCKS: dict = {}
 # (historical-traffic) estimates that barely move, so they can be reused longer;
 # inside the live window traffic moves minute to minute. Matches the app's tiered
 # refresh cadence (>3 h hourly, 1-3 h 30 min, <1 h 15 min).
-_PLAN_TTL_LIVE_S = 600
+_PLAN_TTL_LIVE_S = 300
 _PLAN_TTL_MID_S = 1800
 _PLAN_TTL_FAR_S = 3600
 
@@ -256,7 +297,7 @@ async def build_plan(*args, **kwargs):
         cat = db.table("event_categories").select("*").eq("id", ev[0]["category_id"]).eq("user_id", user_id).execute().data
     prof0 = dict(prof[0]) if prof else {}
     fresh = False
-    if prof0.get("last_lat") is not None and prof0.get("last_location_at"):
+    if prof0.get("last_lat") is not None and prof0.get("last_location_at, default_travel_mode"):
         fresh = (datetime.now(timezone.utc) - _parse_dt(prof0["last_location_at"])).total_seconds() < 900
     for k in ("last_location_at", "updated_at"):
         prof0.pop(k, None)
@@ -279,8 +320,9 @@ async def build_plan(*args, **kwargs):
             mts = (_parse_dt(ev[0]["start_time"]) - datetime.now(timezone.utc)).total_seconds() / 60
         ttl = _plan_ttl_s(mts)
         hit = _PLAN_CACHE.get(key)
-        if hit and time.monotonic() - hit[0] < hit[1]:
-            return _with_polyline(hit[2], want_polyline)
+        if hit and time.monotonic() - hit[0] < min(hit[1], ttl):
+            hit_plan = hit[2].model_copy(update={"state": d.alert_state(datetime.now(timezone.utc), hit[2].leave_at)})
+            return _with_polyline(hit_plan, want_polyline)
         full = dict(a)
         full["polyline"] = True
         if "prefetched" in inspect.signature(_build_plan).parameters:
@@ -325,3 +367,42 @@ async def update_location(
         "last_lat": lat, "last_lng": lng, "last_location_at": stamp,
     }).eq("id", user["sub"]).or_(f"last_location_at.is.null,last_location_at.lt.{stamp}").execute()
 
+
+
+from app.models.waypoint import TripStartIn, TripOutcomeIn
+
+@router.post("/trip-start")
+async def trip_start(body: TripStartIn, user: CurrentUser):
+    db = get_service_client()
+    now = datetime.now(timezone.utc)
+    departed = body.departed_at
+    if departed.tzinfo is None or departed > now + timedelta(minutes=2) or departed < now-timedelta(days=2):
+        raise HTTPException(422, "Departure time must be a recent time with a timezone.")
+    previous = db.table("trip_outcomes").select("*").eq("user_id", user["sub"]).eq("event_id", str(body.event_id)).execute().data
+    if previous and previous[0].get("actual_departed_at"):
+        return {"recorded": True}
+    observations = db.table("plan_observations").select("*").eq("user_id", user["sub"]).eq("event_id", str(body.event_id)).order("observed_at", desc=True).limit(1).execute().data
+    if not observations or not observations[0].get("planned_leave_at"):
+        raise HTTPException(409, "No saved trip estimate. Feedback will not be used for learning.")
+    p = observations[0]
+    dow, hour = correction.bucket(departed)
+    row = {
+        "user_id": user["sub"], "event_id": str(body.event_id), "observation_id": p["id"],
+        "route_key": p["route_key"], "travel_mode": p["travel_mode"],
+        "event_start": p["event_start"], "planned_leave_at": p["planned_leave_at"],
+        "provider_travel_s": p["travel_s"], "actual_departed_at": departed.isoformat(),
+        "departure_dow": dow, "departure_hour": hour, "updated_at": now.isoformat(),
+    }
+    db.table("trip_outcomes").upsert(row, on_conflict="user_id,event_id").execute()
+    return {"recorded": True}
+
+@router.post("/trip-outcome")
+async def trip_outcome(body: TripOutcomeIn, user: CurrentUser):
+    db = get_service_client()
+    rows = db.table("trip_outcomes").select("event_start").eq("user_id", user["sub"]).eq("event_id", str(body.event_id)).execute().data
+    if not rows:
+        raise HTTPException(409, "No departure recorded for this trip.")
+    if _parse_dt(rows[0]["event_start"]) > datetime.now(timezone.utc):
+        raise HTTPException(422, "Report an outcome after the event starts.")
+    db.table("trip_outcomes").update({"outcome": body.outcome, "updated_at": datetime.now(timezone.utc).isoformat()}).eq("user_id", user["sub"]).eq("event_id", str(body.event_id)).execute()
+    return {"recorded": True}

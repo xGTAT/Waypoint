@@ -10,11 +10,33 @@ class AlertReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_SNOOZE = "com.waypoint.app.alerts.SNOOZE"
         const val ACTION_SKIP = "com.waypoint.app.alerts.SKIP"
+        const val ACTION_OUTCOME = "com.waypoint.app.alerts.OUTCOME"
         const val ACTION_DEPARTED = "com.waypoint.app.alerts.DEPARTED"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
+            AlertScheduler.ACTION_READY -> {
+                val id = intent.getStringExtra(AlertScheduler.EXTRA_EVENT_ID) ?: return
+                val a = LeaveAlertStore.get(context,id) ?: return
+                val now = System.currentTimeMillis()
+                val readyAt = a.leaveAtMs - AlertPolicy.READY_LEAD_MS
+                if (now < readyAt - 30_000L) { AlertScheduler.scheduleReady(context,id,readyAt); return }
+                if (now >= a.leaveAtMs || a.eventStartMs <= now || DepartureStore.get(context)?.day == LocalDate.now().toString()) return
+                val prefs=context.getSharedPreferences("ready_notified",Context.MODE_PRIVATE)
+                if (prefs.getLong(id,0L) != a.eventStartMs) {
+                    prefs.edit().putLong(id,a.eventStartMs).commit()
+                    Notifier.getReady(context,a)
+                }
+                RefreshWorker.runNow(context)
+            }
+            ACTION_OUTCOME -> {
+                val id=intent.getStringExtra(AlertScheduler.EXTRA_EVENT_ID) ?: return
+                val value=intent.getStringExtra("outcome") ?: return
+                if (value !in setOf("on_time","late_5_10","late_15_plus")) return
+                TripFeedbackWorker.recordOutcome(context,id,value)
+                NotificationManagerCompat.from(context).cancel(("feedback"+id).hashCode())
+            }
             AlertScheduler.ACTION_LEAVE -> {
                 val id = intent.getStringExtra(AlertScheduler.EXTRA_EVENT_ID) ?: return
                 val a = LeaveAlertStore.get(context, id)
@@ -65,6 +87,7 @@ class AlertReceiver : BroadcastReceiver() {
                 val id = intent.getStringExtra(AlertScheduler.EXTRA_EVENT_ID) ?: return
                 val a = LeaveAlertStore.get(context, id)
                 if (a != null) {
+                    TripFeedbackWorker.recordDeparture(context,a)
                     DepartureStore.put(context, Departure(a.origin, a.originLat, a.originLng, LocalDate.now().toString(), a.destLat, a.destLng))
                 }
                 // Stop this event's reminders, and every other alert for the same destination today.

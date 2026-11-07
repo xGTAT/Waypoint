@@ -22,6 +22,7 @@ data class CalendarEventDto(
     @Json(name = "notif_scheduled") val notifScheduled: Boolean = false,
     @Json(name = "notif_sent") val notifSent: Boolean = false,
     @Json(name = "is_all_day") val isAllDay: Boolean = false,
+    @Json(name = "travel_mode") val travelMode: String? = null,
 )
 
 @JsonClass(generateAdapter = true)

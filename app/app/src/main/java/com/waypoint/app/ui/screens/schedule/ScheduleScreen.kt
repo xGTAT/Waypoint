@@ -247,6 +247,7 @@ fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, o
             onCheckTraffic = { vm.loadPlan(ev.id) },
             onClearPlace = { vm.clearPlace(ev.id); onClose() },
             modifier = Modifier.navigationBarsPadding(),
+            onModeSave = { vm.setMode(ev.id, it) },
         )
     }
 }

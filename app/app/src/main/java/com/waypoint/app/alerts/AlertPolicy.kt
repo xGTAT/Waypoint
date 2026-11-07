@@ -1,12 +1,13 @@
 package com.waypoint.app.alerts
 
 enum class FireAction { NOTIFY, REARM, SKIP }
-enum class AlarmKind { LEAVE, RECHECK }
+enum class AlarmKind { LEAVE, RECHECK, READY }
 data class Arm(val eventId: String, val kind: AlarmKind, val atMs: Long)
 
 /** Pure decisions for the alert path, kept free of Android types so they are unit-testable. */
 object AlertPolicy {
     const val RECHECK_LEAD_MS = 600_000L
+    const val READY_LEAD_MS = 600_000L
 
     /** True when the stored traffic is too old to show as current and a fired alert should kick a refresh. */
     fun staleTraffic(a: StoredAlert, nowMs: Long): Boolean = nowMs - a.computedAtMs > Notifier.FRESH_MS
@@ -24,6 +25,8 @@ object AlertPolicy {
         val out = mutableListOf(Arm(a.eventId, AlarmKind.LEAVE, a.leaveAtMs))
         val recheck = a.leaveAtMs - RECHECK_LEAD_MS
         if (recheck > nowMs) out.add(Arm(a.eventId, AlarmKind.RECHECK, recheck))
+        val ready = a.leaveAtMs - READY_LEAD_MS
+        if (ready > nowMs) out.add(Arm(a.eventId, AlarmKind.READY, ready))
         return out
     }
 
@@ -37,9 +40,9 @@ object AlertPolicy {
     }
 
     /** Google Maps directions to the stored destination, or null when the event has no coordinates. */
-    fun mapsUrl(lat: Double?, lng: Double?): String? {
+    fun mapsUrl(lat: Double?, lng: Double?, mode: String = "car"): String? {
         if (lat == null || lng == null) return null
-        return "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng + "&travelmode=driving"
+        return "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng + "&travelmode=" + when(mode) { "bicycle" -> "bicycling"; "pedestrian" -> "walking"; "metro" -> "transit"; else -> "driving" }
     }
 
     /** Alert delivery permissions that are off: "exact_alarms" (alerts may be late) and/or "notifications" (alerts never show). */

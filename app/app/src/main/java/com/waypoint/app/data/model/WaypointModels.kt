@@ -10,6 +10,7 @@ data class ProfileDto(
     @Json(name = "home_lat") val homeLat: Double? = null,
     @Json(name = "home_lng") val homeLng: Double? = null,
     @Json(name = "default_buffer_minutes") val defaultBufferMinutes: Int = 10,
+    @Json(name = "default_travel_mode") val defaultTravelMode: String = "car",
 )
 
 @JsonClass(generateAdapter = true)
@@ -75,5 +76,20 @@ data class DispatchPlanDto(
     val alternative: RouteSummaryDto? = null,
     val message: String,
     @Json(name = "computed_at") val computedAt: String,
+    @Json(name = "travel_mode") val travelMode: String = "car",
+    @Json(name = "travel_low_minutes") val travelLowMinutes: Int = 0,
+    @Json(name = "travel_high_minutes") val travelHighMinutes: Int = 0,
+    @Json(name = "allowance_minutes") val allowanceMinutes: Int = 0,
+    @Json(name = "estimate_note") val estimateNote: String = "",
+    @Json(name = "get_ready_at") val getReadyAt: String? = null,
 )
 
+
+@JsonClass(generateAdapter = true)
+data class PreferredModeRequest(@Json(name = "default_travel_mode") val mode: String)
+@JsonClass(generateAdapter = true)
+data class EventModeRequest(@Json(name = "travel_mode") val mode: String?)
+@JsonClass(generateAdapter = true)
+data class TripStartRequest(@Json(name = "event_id") val eventId: String, @Json(name = "departed_at") val departedAt: String)
+@JsonClass(generateAdapter = true)
+data class TripOutcomeRequest(@Json(name = "event_id") val eventId: String, val outcome: String)

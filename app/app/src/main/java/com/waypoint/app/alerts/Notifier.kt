@@ -37,12 +37,12 @@ object Notifier {
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(a.computedAtMs))
         val sb = StringBuilder()
         if (nowMs - a.computedAtMs <= FRESH_MS) {
-            sb.append("${a.travelMin} min drive")
+            sb.append("${a.travelMin}-${a.travelHighMin} min by ${modeLabel(a.travelMode)}")
             if (a.delayMin >= 3) sb.append(" (+${a.delayMin} min traffic)")
             sb.append(" + ${a.buffer} min early. Traffic checked ${if (age < 1) "just now" else "$age min ago"}.")
         } else {
             sb.append("Traffic could not be refreshed (last checked $time, ${age} min ago). ")
-            sb.append("Estimate then: ${a.travelMin} min drive + ${a.buffer} min early. Allow extra time.")
+            sb.append("Estimate then: ${a.travelMin}-${a.travelHighMin} min by ${modeLabel(a.travelMode)} + ${a.buffer} min early. Allow extra time.")
         }
         if (nowMs - a.computedAtMs <= FRESH_MS && a.altSavesMin >= 3 && a.altLabel != null) {
             sb.append(" Usual route is busy: ${a.altLabel} saves about ${a.altSavesMin} min.")
@@ -84,7 +84,7 @@ object Notifier {
             .addAction(0, "Left", departed)
             .addAction(0, "Skip", skip)
             .setContentIntent(open)
-        val url = AlertPolicy.mapsUrl(a.destLat, a.destLng)
+        val url = AlertPolicy.mapsUrl(a.destLat, a.destLng, a.travelMode)
         if (url != null) {
             val maps = PendingIntent.getActivity(
                 c, a.eventId.hashCode() + 1, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
@@ -93,5 +93,32 @@ object Notifier {
             n.addAction(0, "Maps", maps)
         }
         NotificationManagerCompat.from(c).notify(a.eventId.hashCode(), n.build())
+    }
+
+    private fun modeLabel(mode: String) = when(mode) { "bicycle" -> "bicycle"; "pedestrian" -> "foot"; "metro" -> "metro"; else -> "car" }
+
+    fun getReady(c: Context, a: StoredAlert) {
+        if (!canNotify(c)) return
+        ensureChannel(c)
+        val time = java.time.Instant.ofEpochMilli(a.leaveAtMs).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+        val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_waypoint)
+            .setContentTitle("Get ready to leave for ${a.title}")
+            .setContentText("Leave by $time").setAutoCancel(true).setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT).build()
+        NotificationManagerCompat.from(c).notify(("ready"+a.eventId).hashCode(), n)
+    }
+
+    fun askOutcome(c: Context, id: String, title: String) {
+        if (!canNotify(c)) return
+        ensureChannel(c)
+        val n = NotificationCompat.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_waypoint)
+            .setContentTitle("Did you make it to $title on time?").setAutoCancel(true)
+        for ((value,label) in listOf("on_time" to "On time", "late_5_10" to "5-10 late", "late_15_plus" to "15+ late")) {
+            val action = PendingIntent.getBroadcast(c,(id+value).hashCode(),Intent(c,AlertReceiver::class.java)
+                .setAction(AlertReceiver.ACTION_OUTCOME).putExtra(AlertScheduler.EXTRA_EVENT_ID,id).putExtra("outcome",value),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            n.addAction(0,label,action)
+        }
+        NotificationManagerCompat.from(c).notify(("feedback"+id).hashCode(),n.build())
     }
 }

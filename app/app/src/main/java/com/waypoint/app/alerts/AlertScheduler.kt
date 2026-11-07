@@ -16,6 +16,7 @@ import android.os.Build
 object AlertScheduler {
     const val EXTRA_EVENT_ID = "event_id"
     const val ACTION_LEAVE = "com.waypoint.app.LEAVE_ALERT"
+    const val ACTION_READY = "com.waypoint.app.GET_READY"
     const val ACTION_RECHECK = "com.waypoint.app.RECHECK"
 
     fun exactAllowed(c: Context): Boolean {
@@ -65,6 +66,7 @@ object AlertScheduler {
         for (arm in AlertPolicy.rearmPlan(a, now)) when (arm.kind) {
             AlarmKind.LEAVE -> scheduleLeave(c, arm.eventId, arm.atMs)
             AlarmKind.RECHECK -> scheduleRecheck(c, arm.eventId, arm.atMs)
+            AlarmKind.READY -> scheduleReady(c, arm.eventId, arm.atMs)
         }
     }
 
@@ -81,6 +83,14 @@ object AlertScheduler {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
     }
 
+    fun scheduleReady(c: Context, eventId: String, atMs: Long) {
+        reg(c).edit().putString(eventId, "1").commit()
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val p = pi(c, ACTION_READY, eventId)
+        if (exactAllowed(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, p)
+    }
+
     /** Inexact wake-up shortly before the alert to refresh traffic. */
     fun scheduleRecheck(c: Context, eventId: String, atMs: Long) {
         reg(c).edit().putString(eventId, "1").commit()
@@ -92,7 +102,8 @@ object AlertScheduler {
 
     fun cancel(c: Context, eventId: String) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        am.cancel(pi(c, ACTION_LEAVE, eventId)); am.cancel(pi(c, ACTION_RECHECK, eventId))
+        am.cancel(pi(c, ACTION_LEAVE, eventId)); am.cancel(pi(c, ACTION_RECHECK, eventId)); am.cancel(pi(c, ACTION_READY, eventId))
+        androidx.core.app.NotificationManagerCompat.from(c).cancel(("ready"+eventId).hashCode())
         androidx.core.app.NotificationManagerCompat.from(c).cancel(eventId.hashCode())
         LeaveAlertStore.remove(c, eventId)
         reg(c).edit().remove(eventId).commit()

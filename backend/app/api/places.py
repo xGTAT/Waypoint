@@ -15,7 +15,7 @@ from app.core.database import get_service_client
 from app.core.idempotency import run_once
 from app.core.security import CurrentUser
 from app.models.waypoint import (
-    BufferIn, GeocodeResult, HomeIn, PlaceIn, PlaceOut, ProfileOut,
+    TravelModeIn, BufferIn, GeocodeResult, HomeIn, PlaceIn, PlaceOut, ProfileOut,
 )
 from app.services import usage
 from app.services.saved_data import CapabilityOff, delete_saved_data_atomic
@@ -29,7 +29,7 @@ _geocode_lock = asyncio.Lock()
 async def get_profile(user: CurrentUser):
     res = (
         get_service_client().table("users")
-        .select("home_name, home_address, home_lat, home_lng, default_buffer_minutes")
+        .select("home_name, home_address, home_lat, home_lng, default_buffer_minutes, default_travel_mode")
         .eq("id", user["sub"]).execute()
     )
     return res.data[0] if res.data else ProfileOut()
@@ -243,3 +243,9 @@ async def _nominatim_search(q: str, bias: tuple[float, float] | None = None) -> 
         GeocodeResult(display_name=r["display_name"], lat=float(r["lat"]), lng=float(r["lon"]))
         for r in data
     ]
+
+
+@router.put("/profile/travel-mode", response_model=ProfileOut)
+async def set_preferred_mode(body: TravelModeIn, user: CurrentUser):
+    get_service_client().table("users").update(body.model_dump()).eq("id", user["sub"]).execute()
+    return await get_profile(user)

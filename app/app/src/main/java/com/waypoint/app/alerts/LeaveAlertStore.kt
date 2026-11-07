@@ -12,6 +12,8 @@ data class StoredAlert(
     val originLat: Double? = null, val originLng: Double? = null,
     /** When the leave notification last fired; null means the alarm never went off. */
     val firedAtMs: Long? = null,
+    val travelMode: String = "car",
+    val travelHighMin: Int = travelMin,
 )
 
 object LeaveAlertStore {
@@ -26,6 +28,7 @@ object LeaveAlertStore {
             .put("origin", a.origin).put("destLat", a.destLat ?: JSONObject.NULL).put("destLng", a.destLng ?: JSONObject.NULL)
             .put("originLat", a.originLat ?: JSONObject.NULL).put("originLng", a.originLng ?: JSONObject.NULL)
             .put("firedAt", a.firedAtMs ?: JSONObject.NULL)
+            .put("travelMode", a.travelMode).put("travelHigh", a.travelHighMin)
         return prefs(c).edit().putString(a.eventId, o.toString()).commit()
     }
 
@@ -39,6 +42,7 @@ object LeaveAlertStore {
             if (o.isNull("destLat")) null else o.getDouble("destLat"), if (o.isNull("destLng")) null else o.getDouble("destLng"),
             if (o.isNull("originLat")) null else o.getDouble("originLat"), if (o.isNull("originLng")) null else o.getDouble("originLng"),
             if (o.isNull("firedAt")) null else o.getLong("firedAt"),
+            o.optString("travelMode", "car"), o.optInt("travelHigh", o.getInt("travel")),
         )
     }
 

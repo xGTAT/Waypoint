@@ -93,6 +93,15 @@ interface WaypointApi {
     suspend fun searchAddress(@Query("q") q: String): List<GeocodeResultDto>
 
     // ── Dispatch ─────────────────────────────────────────────
+    @PUT("/profile/travel-mode")
+    suspend fun setPreferredMode(@Body body: PreferredModeRequest): ProfileDto
+    @PUT("/calendar/events/{id}/travel-mode")
+    suspend fun setEventMode(@Path("id") id: String, @Body body: EventModeRequest)
+    @POST("/dispatch/trip-start")
+    suspend fun tripStart(@Body body: TripStartRequest)
+    @POST("/dispatch/trip-outcome")
+    suspend fun tripOutcome(@Body body: TripOutcomeRequest)
+
     @GET("/dispatch/plan/{id}")
     suspend fun getPlan(@Path("id") id: String, @retrofit2.http.Query("polyline") polyline: Boolean, @retrofit2.http.Query("origin") origin: String): DispatchPlanDto
 

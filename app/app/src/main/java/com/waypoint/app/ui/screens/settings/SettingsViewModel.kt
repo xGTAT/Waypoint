@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SettingsUiState(
+    val preferredMode: String = "car",
+    val modeSaving: Boolean = false,
     val categories: List<CategoryDto> = emptyList(),
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
@@ -46,8 +48,9 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
+                val mode = planRepo.profile().defaultTravelMode
                 val categories = preferencesRepo.getCategories()
-                _uiState.value = SettingsUiState(categories = categories, isLoading = false)
+                _uiState.value = SettingsUiState(categories = categories, isLoading = false, preferredMode = mode)
             } catch (e: Exception) {
                 _uiState.value = SettingsUiState(
                     isLoading = false,
@@ -56,6 +59,18 @@ class SettingsViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    fun setPreferredMode(mode: String, ctx: android.content.Context) = viewModelScope.launch {
+        if (_uiState.value.modeSaving) return@launch
+        _uiState.value = _uiState.value.copy(modeSaving = true, errorMessage = null)
+        try {
+            val p = planRepo.setPreferredMode(mode)
+            _uiState.value = _uiState.value.copy(preferredMode = p.defaultTravelMode)
+            com.waypoint.app.alerts.RefreshWorker.runNow(ctx)
+        } catch(e: Exception) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Could not save preferred mode. Try again.")
+        } finally { _uiState.value = _uiState.value.copy(modeSaving = false) }
     }
 
     private val deleteGuard = SubmitGuard()

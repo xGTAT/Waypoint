@@ -139,7 +139,7 @@ async def get_todays_events(
 
 EVENT_COLS = (
     "id, title, start_time, end_time, location_name, lat, lng, category_id, "
-    "block_id, place_id, location_source, buffer_override_minutes, notif_scheduled, notif_sent, "
+    "block_id, place_id, location_source, buffer_override_minutes, travel_mode, notif_scheduled, notif_sent, "
     "is_all_day"
 )
 
@@ -270,3 +270,13 @@ async def set_event_buffer(event_id: UUID, body: BufferOverrideIn, user: Current
         raise HTTPException(404, "Event not found.")
     return res.data[0]
 
+
+
+from app.models.waypoint import EventTravelModeIn
+
+@router.put("/events/{event_id}/travel-mode")
+async def set_event_travel_mode(event_id: UUID, body: EventTravelModeIn, user: CurrentUser):
+    result = get_service_client().table("calendar_events").update(body.model_dump()).eq("id", str(event_id)).eq("user_id", user["sub"]).execute()
+    if not result.data:
+        raise HTTPException(404, "Event not found.")
+    return {"updated": 1}
