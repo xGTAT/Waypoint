@@ -21,3 +21,7 @@ EMULATOR PASS 5265031 - Nov8 2026 02:04 IST
 - Private test Google event qjho9om2l95o097jk1comm5t58 synced. App event 79e69e49-9e29-4fc6-9cee-c90c8f2ef119. Its app location saved to existing College pin; no existing event edited.
 - NEW BUG: after save, real plan GET 503 but Today still says Add a location. It should distinguish provider failure from missing location. Not fixed during pass.
 - Real route/early notification/main notification/feedback blocked by 503; diagnosing provider status, not substituting synthetic results.
+- Metro override saved on test event only. Real app plan request422 at02:11 and same misleading Add a location fallback. Exact metro reason not surfaced. No motorcycle in either picker.
+- Dark Settings + dropdown pixels passed. Font scale1.5 actual Settings captured02:12, inspected readable/wrapping/no overlaps. Original1.0 restored and readback verified.
+- Road provider key invalid: one bounded real request HTTP401, monthly usage105/18000 before diagnostic. Secure refresh request sent via parent; not retrying stale key.
+- Pending due provider block: real route/leave span, early/main alarm timings, departure/outcome persistence. Metro available not verified; test is before service hours and College is not necessarily near a station. Never count blocked scenarios as passed.
