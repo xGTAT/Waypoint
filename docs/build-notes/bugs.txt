@@ -36,3 +36,7 @@ BULK FIX PASS 2c70ff4/e49ba88 - Nov8 2026 02:21 IST
 - 02:22 actual override reset PASSED: selected Use preferred mode, Save, PUT200 for only test event, reopened and Preferred mode persisted; screenshot bulk-preferred-reset.png visually inspected.
 - e49ba88 signed build/test EXIT0, installed with adb install-r Success. No wipe. Laptop synced5ae50d7 and root bug log updated.
 - Feedback visibility caveat: current notices require Android notification permission. A notification-blocked case still needs an in-app persistent status before claiming feedback visibility in every configuration; not covered by the emulator pass yet.
+- 02:29 c341ae8 signed build/test EXIT0 installed Success, no wipe. Actual Settings Trip feedback empty state visually inspected clean. Queued/permanent status remains unverified end to end.
+- Actual road503 fallback now correctly says Live traffic is unavailable right now; screenshot bulk-fixed-road.png inspected. Not a live route success.
+- Persistent account-scoped feedback status implemented, independent departure/outcome entries, signed-out work retries without crossing accounts. These are code fixes, pending real upload/error tests.
+- Only the existing private transparent Google test event moved from02:40 to06:45-06:50IST Nov8 to permit Metro during-service planning. No attendees or notifications. Same cleanup ID. Working on station destination pin via actual UI.
