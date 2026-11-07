@@ -33,3 +33,6 @@ BULK FIX PASS 2c70ff4/e49ba88 - Nov8 2026 02:21 IST
 - Test-tagged plan snapshots use test: route namespace and are excluded by duration_bounds, preserving real feedback learning. No historical user data rewritten or deleted.
 - Explicit empty/null override reset contract regression checks added; actual UI reset retest pending.
 - Backend129 pass/1 skip. Signed2c70ff4 assembleDebug/testDebugUnitTest EXIT0; updated e49ba88 rebuild running. Alarm READY expectation already fixed5265031.
+- 02:22 actual override reset PASSED: selected Use preferred mode, Save, PUT200 for only test event, reopened and Preferred mode persisted; screenshot bulk-preferred-reset.png visually inspected.
+- e49ba88 signed build/test EXIT0, installed with adb install-r Success. No wipe. Laptop synced5ae50d7 and root bug log updated.
+- Feedback visibility caveat: current notices require Android notification permission. A notification-blocked case still needs an in-app persistent status before claiming feedback visibility in every configuration; not covered by the emulator pass yet.
