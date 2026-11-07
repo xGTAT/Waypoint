@@ -36,7 +36,9 @@ object Notifier {
         val age = (nowMs - a.computedAtMs) / 60_000
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(a.computedAtMs))
         val sb = StringBuilder()
-        if (nowMs - a.computedAtMs <= FRESH_MS) {
+        if (a.travelMode == "metro") {
+            sb.append("${a.travelMin}-${a.travelHighMin} min by metro + ${a.buffer} min early. Scheduled estimate, no live delays. Walking access is approximate. Schedule checked $time.")
+        } else if (nowMs - a.computedAtMs <= FRESH_MS) {
             sb.append("${a.travelMin}-${a.travelHighMin} min by ${modeLabel(a.travelMode)}")
             if (a.delayMin >= 3) sb.append(" (+${a.delayMin} min traffic)")
             sb.append(" + ${a.buffer} min early. Traffic checked ${if (age < 1) "just now" else "$age min ago"}.")
