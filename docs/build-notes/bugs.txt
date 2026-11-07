@@ -12,3 +12,12 @@ FIRST PASS ff482d9 - findings recorded before fixes
 
 App install and all emulator flows: BLOCKED by #1, no old APK substituted.
 No production deploy, main/dev-loop merge, live APK replacement or data deletion.
+
+EMULATOR PASS 5265031 - Nov8 2026 02:04 IST
+- Build fixed; laptop build and 239 Android tests pass. Backend 127 pass / 1 skip.
+- Signed APK install passed; no uninstall. Google OAuth real saved account sign-in passed.
+- Login dev-control removal: actual pixels inspected and screenshot sent.
+- Preferred mode menu: actual pixels inspected, Car/Bicycle/Walking/Metro only. Bicycle PUT 200 and persisted UI verified. Revert Car requested, verify final profile.
+- Private test Google event qjho9om2l95o097jk1comm5t58 synced. App event 79e69e49-9e29-4fc6-9cee-c90c8f2ef119. Its app location saved to existing College pin; no existing event edited.
+- NEW BUG: after save, real plan GET 503 but Today still says Add a location. It should distinguish provider failure from missing location. Not fixed during pass.
+- Real route/early notification/main notification/feedback blocked by 503; diagnosing provider status, not substituting synthetic results.

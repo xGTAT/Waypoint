@@ -11,3 +11,5 @@ if($Stage -eq 'capture') {
 & $adb shell uiautomator dump /data/local/tmp/bulk.xml | Out-Null
 [xml]$ui=(& $adb shell cat /data/local/tmp/bulk.xml) -join ''
 $ui.SelectNodes('//node') | Where-Object { $_.text -or $_.'content-desc' } | ForEach-Object { $_.text+' | '+$_.'content-desc'+' | '+$_.bounds }
+
+Write-Host ("DONE:"+$Tag)
