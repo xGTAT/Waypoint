@@ -87,7 +87,7 @@ def _log_plan_observation(db, user_id, ev, origin, origin_kind, start, minutes_t
             "origin_lng": olng,
             "dest_lat": dlat,
             "dest_lng": dlng,
-            "provider": "tomtom",
+            "provider": "pune_scheduled" if mode == "metro" else "tomtom",
             "route_key": f"{olat},{olng}>{dlat},{dlng}",
             "observed_dow": now.isoweekday(),
             "observed_hour": now.hour,
@@ -149,7 +149,7 @@ async def _build_plan(
     # origin: in "auto" mode a fresh phone location (< 15 min) if we have one, otherwise home.
     # In "home" mode always the saved home, even when the phone location is fresh.
     origin, origin_kind = None, "home"
-    if origin_mode != "home" and prof.get("last_lat") is not None and prof.get("last_location_at, default_travel_mode"):
+    if origin_mode != "home" and prof.get("last_lat") is not None and prof.get("last_location_at"):
         age = (now - _parse_dt(prof["last_location_at"])).total_seconds()
         if age < 15 * 60:
             origin, origin_kind = (prof["last_lat"], prof["last_lng"]), "last_location"
@@ -214,8 +214,7 @@ async def _build_plan(
     high_min = ceil((usual.travel_s + extra_s) / 60)
     leave = d.leave_at(start, high_min * 60, buffer_min)
     observation_id = None
-    if mode != "metro":
-        observation_id = _log_plan_observation(
+    observation_id = _log_plan_observation(
             db, user_id, ev, origin, origin_kind, start, minutes_to_start,
             False, usual, now, mode, depart, leave, high_min * 60,
         )
@@ -297,7 +296,7 @@ async def build_plan(*args, **kwargs):
         cat = db.table("event_categories").select("*").eq("id", ev[0]["category_id"]).eq("user_id", user_id).execute().data
     prof0 = dict(prof[0]) if prof else {}
     fresh = False
-    if prof0.get("last_lat") is not None and prof0.get("last_location_at, default_travel_mode"):
+    if prof0.get("last_lat") is not None and prof0.get("last_location_at"):
         fresh = (datetime.now(timezone.utc) - _parse_dt(prof0["last_location_at"])).total_seconds() < 900
     for k in ("last_location_at", "updated_at"):
         prof0.pop(k, None)
@@ -381,7 +380,10 @@ async def trip_start(body: TripStartIn, user: CurrentUser):
     previous = db.table("trip_outcomes").select("*").eq("user_id", user["sub"]).eq("event_id", str(body.event_id)).execute().data
     if previous and previous[0].get("actual_departed_at"):
         return {"recorded": True}
-    observations = db.table("plan_observations").select("*").eq("user_id", user["sub"]).eq("event_id", str(body.event_id)).order("observed_at", desc=True).limit(1).execute().data
+    query = db.table("plan_observations").select("*").eq("user_id", user["sub"]).eq("event_id", str(body.event_id)).lte("observed_at", departed.isoformat())
+    if body.observation_id:
+        query = query.eq("id", str(body.observation_id))
+    observations = query.order("observed_at", desc=True).limit(1).execute().data
     if not observations or not observations[0].get("planned_leave_at"):
         raise HTTPException(409, "No saved trip estimate. Feedback will not be used for learning.")
     p = observations[0]

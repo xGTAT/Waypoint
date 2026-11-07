@@ -16,6 +16,7 @@ class EventTravelModeIn(BaseModel):
 class TripStartIn(BaseModel):
     event_id: UUID
     departed_at: datetime
+    observation_id: UUID | None = None
 
 class TripOutcomeIn(BaseModel):
     event_id: UUID

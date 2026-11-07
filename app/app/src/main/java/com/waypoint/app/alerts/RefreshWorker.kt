@@ -100,7 +100,7 @@ class RefreshWorker(private val ctx: Context, params: WorkerParameters) : Corout
                 p.bufferMinutes, p.usual.travelMinutes, p.usual.trafficDelayMinutes,
                 if (alt != null) p.usual.travelMinutes - alt.travelMinutes else 0, alt?.label, p.origin, ev.lat, ev.lng,
                 originLat, originLng,
-                travelMode = p.travelMode, travelHighMin = p.travelHighMinutes.takeIf { it > 0 } ?: p.usual.travelMinutes,
+                observationId = p.observationId, travelMode = p.travelMode, travelHighMin = p.travelHighMinutes.takeIf { it > 0 } ?: p.usual.travelMinutes,
             )
             if (!AlertPolicy.persisted { LeaveAlertStore.put(ctx, a) }) continue   // not durable: never arm an alarm the receiver could not validate; retry next run
             if (leave > now) {

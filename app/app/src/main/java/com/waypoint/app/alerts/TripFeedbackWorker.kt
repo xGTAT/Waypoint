@@ -13,7 +13,7 @@ class TripFeedbackWorker(private val ctx: Context, params: WorkerParameters): Co
         val repo=EntryPointAccessors.fromApplication(ctx,RefreshEntryPoint::class.java).planRepository()
         return try {
             when(inputData.getString("kind")) {
-                "depart" -> repo.tripStart(id,inputData.getString("at")!!)
+                "depart" -> repo.tripStart(id,inputData.getString("at")!!,inputData.getString("observation"))
                 "outcome" -> repo.tripOutcome(id,inputData.getString("value")!!)
                 "ask" -> {
                     val prefs=ctx.getSharedPreferences("outcome_asked",Context.MODE_PRIVATE)
@@ -22,12 +22,13 @@ class TripFeedbackWorker(private val ctx: Context, params: WorkerParameters): Co
             }
             Result.success()
         } catch(e: retrofit2.HttpException) {
-            if(e.code() in listOf(401,403,404,409,422)) Result.failure() else Result.retry()
+            if(e.code() == 409 && inputData.getString("kind") == "outcome" && runAttemptCount < 8) Result.retry()
+            else if(e.code() in listOf(401,403,404,409,422)) Result.failure() else Result.retry()
         } catch(e: Exception) { Result.retry() }
     }
     companion object {
         fun recordDeparture(c:Context,a:StoredAlert) {
-            val data=Data.Builder().putString("event",a.eventId).putString("kind","depart").putString("at",Instant.now().toString()).build()
+            val data=Data.Builder().putString("event",a.eventId).putString("kind","depart").putString("at",Instant.now().toString()).putString("observation",a.observationId).build()
             val request=OneTimeWorkRequestBuilder<TripFeedbackWorker>().setInputData(data).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
             WorkManager.getInstance(c).enqueueUniqueWork("trip-depart-${a.eventId}",ExistingWorkPolicy.KEEP,request)
             val ask=OneTimeWorkRequestBuilder<TripFeedbackWorker>().setInputData(Data.Builder().putString("event",a.eventId).putString("kind","ask").putString("title",a.title).build())

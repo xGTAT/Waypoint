@@ -103,7 +103,7 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
     suspend fun setEventMode(eventId: String, mode: String?) {
         api.setEventMode(eventId, EventModeRequest(mode)); invalidate()
     }
-    suspend fun tripStart(eventId: String, at: String) = api.tripStart(TripStartRequest(eventId, at))
+    suspend fun tripStart(eventId: String, at: String, observationId: String?) = api.tripStart(TripStartRequest(eventId, at, observationId))
     suspend fun tripOutcome(eventId: String, outcome: String) = api.tripOutcome(TripOutcomeRequest(eventId, outcome))
 
     suspend fun plan(eventId: String, polyline: Boolean = false, origin: String = "auto") = api.getPlan(eventId, polyline, origin)

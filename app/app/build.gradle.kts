@@ -49,7 +49,7 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "BACKEND_BASE_URL", "\"http://100.66.109.19:8000\"") // local dev backend
+            buildConfigField("String", "BACKEND_BASE_URL", "\"" + ((project.findProperty("waypointDebugUrl") as String?) ?: "http://10.0.2.2:8000").trim() + "\"") // local dev backend
             manifestPlaceholders["usesCleartext"] = "true"
         }
         release {

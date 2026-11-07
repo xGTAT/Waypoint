@@ -105,11 +105,14 @@ ExactAlarmNote(MaterialTheme.colorScheme.onSurfaceVariant)
                                 style = WpType.meta.copy(fontFeatureSettings = "tnum", fontSize = 12.5.sp), color = ink.copy(alpha = 0.85f),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (mins <= 0) Text("Leave now", style = WpType.heroTime.copy(fontFeatureSettings = "tnum", fontSize = 34.sp, lineHeight = 38.sp), color = ink)
-                            else Row(verticalAlignment = Alignment.Bottom) {
-                                Text("Leave by " + leave.format(DateTimeFormatter.ofPattern("h:mm")),
+                            else Column {
+                                Text("Leave by", style = MaterialTheme.typography.labelMedium, color = ink)
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                Text(leave.format(DateTimeFormatter.ofPattern("h:mm")),
                                     style = WpType.heroTime.copy(fontFeatureSettings = "tnum", fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-1).sp), color = ink)
                                 Text(leave.format(DateTimeFormatter.ofPattern("a")), style = WpType.rowTitle.copy(fontFeatureSettings = "tnum", fontSize = 15.sp), color = ink,
                                     modifier = Modifier.padding(start = 3.dp, bottom = 6.dp))
+                                }
                             }
                         }
                         p.usual.mapsUrl?.let { url ->

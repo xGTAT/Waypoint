@@ -57,6 +57,7 @@ fun SettingsScreen(
     val realState by viewModel.uiState.collectAsState()
     val uiState = debugSettingsState(realState)
     // Remember how many categories the user had, so the next load can reserve the same room. Synthetic debug state is never stored.
+    val context = androidx.compose.ui.platform.LocalContext.current
     val hintPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("wp_ui_hints", android.content.Context.MODE_PRIVATE)
     // The hint belongs to one account: no signed-in account means no hint, and another account never sees this one.
     val hintKey = remember { viewModel.accountId()?.let { "categories_count_$it" } }

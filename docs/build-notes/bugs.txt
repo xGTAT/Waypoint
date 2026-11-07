@@ -1,2 +1,14 @@
-Waypoint bulk build - full-pass bug findings
-No test pass has run yet. Findings will be recorded before the bulk-fix pass.
+FIRST PASS ff482d9 - findings recorded before fixes
+1. BLOCKER Android compile: SettingsScreen.kt context is undefined. New APK cannot install; every new emulator scenario is blocked, not passed.
+2. BLOCKER Windows backend suite: missing tzdata prevents local-time zone import (8 collection errors).
+3. Regression: fresh phone-origin checks accidentally query a combined column name; two cache/origin tests expose this.
+4. Contract updates: 8 old routing fake signatures/arrive-by expectations are incompatible with the authorized one departAt call.
+5. Ready alarm suppresses after ANY same-day departure, rather than only matching destination. Static review finding.
+6. Feedback records latest plan at upload time, not the immutable plan associated with departure; deferred upload risks the wrong baseline.
+7. Metro plans have no observation snapshot, so their feedback start fails. Static review finding.
+8. Windows batch launcher waits for Gradle descendant lifetime after compile exits, delaying independent unit stage. Manual independent unit command used.
+9. Initial synthetic holdout does not establish learning accuracy; no more synthetic effort per user's correction. Real emulator proof still required.
+10. No verified provider quota/account route yet for no-spend live tests. Laptop key must be checked without exposure.
+
+App install and all emulator flows: BLOCKED by #1, no old APK substituted.
+No production deploy, main/dev-loop merge, live APK replacement or data deletion.

@@ -22,7 +22,9 @@ class AlertReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 val readyAt = a.leaveAtMs - AlertPolicy.READY_LEAD_MS
                 if (now < readyAt - 30_000L) { AlertScheduler.scheduleReady(context,id,readyAt); return }
-                if (now >= a.leaveAtMs || a.eventStartMs <= now || DepartureStore.get(context)?.day == LocalDate.now().toString()) return
+                val departed = DepartureStore.get(context)
+                if (now >= a.leaveAtMs || a.eventStartMs <= now) return
+                if (departed != null && AlertPolicy.departureSuppressesDestination(departed.day,departed.destLat,departed.destLng,LocalDate.now().toString(),a.destLat,a.destLng)) return
                 val prefs=context.getSharedPreferences("ready_notified",Context.MODE_PRIVATE)
                 if (prefs.getLong(id,0L) != a.eventStartMs) {
                     prefs.edit().putLong(id,a.eventStartMs).commit()

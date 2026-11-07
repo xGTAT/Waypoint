@@ -82,6 +82,7 @@ data class DispatchPlanDto(
     @Json(name = "allowance_minutes") val allowanceMinutes: Int = 0,
     @Json(name = "estimate_note") val estimateNote: String = "",
     @Json(name = "get_ready_at") val getReadyAt: String? = null,
+    @Json(name = "observation_id") val observationId: String? = null,
 )
 
 
@@ -90,6 +91,6 @@ data class PreferredModeRequest(@Json(name = "default_travel_mode") val mode: St
 @JsonClass(generateAdapter = true)
 data class EventModeRequest(@Json(name = "travel_mode") val mode: String?)
 @JsonClass(generateAdapter = true)
-data class TripStartRequest(@Json(name = "event_id") val eventId: String, @Json(name = "departed_at") val departedAt: String)
+data class TripStartRequest(@Json(name = "event_id") val eventId: String, @Json(name = "departed_at") val departedAt: String, @Json(name = "observation_id") val observationId: String? = null)
 @JsonClass(generateAdapter = true)
 data class TripOutcomeRequest(@Json(name = "event_id") val eventId: String, val outcome: String)

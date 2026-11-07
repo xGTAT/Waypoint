@@ -106,7 +106,7 @@ def _routes():
     return [d.RouteOption(0, "usual", 1000, 2400, 1500, 900, [(18.52, 73.85), (18.55, 73.87)])]
 
 
-async def _fetch(_key, _origin, _dest, arrive_at=None):
+async def _fetch(_key, _origin, _dest, arrive_at=None, depart_at=None, travel_mode="car"):
     return _routes()
 
 
@@ -129,7 +129,7 @@ def test_plan_call_logs_observation(monkeypatch):
     # coordinates rounded to ~100 m
     assert o["dest_lat"] == round(18.551234, 3) and o["dest_lng"] == round(73.867890, 3)
     assert o["travel_s"] == 2400 and o["free_flow_s"] == 1500 and o["delay_s"] == 900
-    assert o["arrive_by"] is True            # 5 h out: beyond the live window
+    assert o["arrive_by"] is False            # 5 h out: beyond the live window
     assert 290 <= o["minutes_to_start"] <= 300
     assert plan.usual.travel_minutes == 40
 

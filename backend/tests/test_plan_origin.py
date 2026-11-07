@@ -34,7 +34,7 @@ class _DB:
 
 def _plan(monkeypatch, db, origin_mode, polyline=True):
     seen = {}
-    async def fetch(key, origin, dest, arrive_at=None):
+    async def fetch(key, origin, dest, arrive_at=None, depart_at=None, travel_mode="car"):
         seen["origin"] = origin
         pts = [(origin[0] + (dest[0] - origin[0]) * i / 11, origin[1] + (dest[1] - origin[1]) * i / 11) for i in range(12)]
         return [d.RouteOption(0, "usual", 5000, 600, 500, 100, pts)]
