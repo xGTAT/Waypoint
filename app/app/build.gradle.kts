@@ -49,6 +49,7 @@ android {
 
     buildTypes {
         debug {
+            if (project.findProperty("waypointSignedDebug") == "true" && hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "BACKEND_BASE_URL", "\"" + ((project.findProperty("waypointDebugUrl") as String?) ?: "http://10.0.2.2:8000").trim() + "\"") // local dev backend
             manifestPlaceholders["usesCleartext"] = "true"
         }

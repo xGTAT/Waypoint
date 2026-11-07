@@ -54,7 +54,7 @@ class AlertPolicyTest {
     // recheck restoration
     @Test fun future_leave_restores_leave_and_recheck() {
         val plan = AlertPolicy.rearmPlan(alert(now + 3_600_000L), now)
-        assertEquals(listOf(AlarmKind.LEAVE, AlarmKind.RECHECK), plan.map { it.kind })
+        assertEquals(listOf(AlarmKind.LEAVE, AlarmKind.RECHECK, AlarmKind.READY), plan.map { it.kind })
         assertEquals(now + 3_600_000L - 600_000L, plan[1].atMs)
     }
     @Test fun leave_within_ten_minutes_has_no_recheck() {
