@@ -52,7 +52,11 @@ class RequestedChangesTest {
         ui.setContent { com.waypoint.app.ui.theme.WaypointTheme { SearchDialog(Target.PLACE,emptyList(),false,false,null,{}, {}, { _,_-> }) } }
         ui.onNodeWithText("Use current location").assertIsEnabled()
         ui.onNodeWithText("Name (e.g. College)").assertExists()
-        shot("place-dialog")
+        val device=androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.waitForIdle()
+        ui.mainClock.advanceTimeBy(500)
+        ui.waitForIdle()
+        device.takeScreenshot(File(ctx.filesDir,"bulk-place-dialog.png"))
     }
     @Test fun locationTapOpensAndroidPermissionPrompt() {
         ui.setContent { com.waypoint.app.ui.theme.WaypointTheme { SearchDialog(Target.PLACE,emptyList(),false,false,null,{}, {}, { _,_-> }) } }
