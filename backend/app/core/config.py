@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     supabase_url: str
     supabase_anon_key: str
     supabase_service_role_key: str
-    # Not used: tokens are verified by Supabase (auth.get_user), so the legacy JWT secret is optional.
+    # Legacy HS256 secret, unused: this project signs ES256 and tokens are verified
+    # locally against its cached JWKS (auth/v1/.well-known/jwks.json), with
+    # auth.get_user as the fallback. Kept so old env files still parse.
     supabase_jwt_secret: str = ""
 
     # ── Google OAuth2 / Calendar API ───────────────────────
@@ -34,6 +36,8 @@ class Settings(BaseSettings):
     tomtom_api_key: str = ""
     # Routing free tier is 20K requests a month (docs.tomtom.com/pricing); stop at 90% so we never go over.
     tomtom_monthly_limit: int = 18000
+    # Set TRAFFIC_ENABLED=false to serve every other endpoint with live traffic switched off.
+    traffic_enabled: bool = True
 
     # ── App ────────────────────────────────────────────────
     allowed_origins: str = "http://localhost:3000"

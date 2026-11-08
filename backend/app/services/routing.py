@@ -47,10 +47,15 @@ async def fetch_routes(
     dest: tuple[float, float],
     *,
     arrive_at: datetime | None = None,
+    depart_at: datetime | None = None,
     alternatives: int = 2,
     travel_mode: str = "car",
     client: httpx.AsyncClient | None = None,
 ) -> list[RouteOption]:
+    if travel_mode not in {"car", "bicycle", "pedestrian"}:
+        raise RoutingError("Unsupported road travel mode")
+    if arrive_at is not None and depart_at is not None:
+        raise RoutingError("Specify only one routing time")
     if not api_key:
         raise RoutingError("TOMTOM_API_KEY is not configured")
     url = TOMTOM_ROUTE_URL.format(
@@ -66,6 +71,8 @@ async def fetch_routes(
     }
     if arrive_at is not None:
         params["arriveAt"] = arrive_at.isoformat()
+    if depart_at is not None:
+        params["departAt"] = depart_at.isoformat()
     own = client is None
     client = client or httpx.AsyncClient(timeout=15)
     try:

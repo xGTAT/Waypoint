@@ -80,7 +80,7 @@ class RecoveryLogicTest {
     @Test fun network_failures_say_server_unreachable_and_never_reconnect() {
         for (e in listOf(ConnectException("Failed to connect to /100.66.109.19:8000"), UnknownHostException("h"), java.net.SocketTimeoutException("t"))) {
             val f = FailureText.from(e)
-            assertFalse(f.needsReconnect); assertTrue(f.message.contains("Tailscale")); assertTrue(f.message.contains("Retry"))
+            assertFalse(f.needsReconnect); assertTrue(f.message.contains("Check your connection")); assertTrue(f.message.contains("try again", ignoreCase = true))
         }
     }
 }

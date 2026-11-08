@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.waypoint.app.alerts.RefreshWorker
 import com.waypoint.app.data.model.CalendarEventDto
+import com.waypoint.app.data.model.CategoryDto
 import com.waypoint.app.data.model.DispatchPlanDto
 import com.waypoint.app.data.model.PlaceDto
 import com.waypoint.app.data.repository.AuthRepository
@@ -24,6 +25,7 @@ data class ScheduleState(
     val syncing: Boolean = false,
     val events: List<CalendarEventDto> = emptyList(),
     val places: List<PlaceDto> = emptyList(),
+    val categories: List<CategoryDto> = emptyList(),
     val error: String? = null,
     val message: String? = null,
     /** Google Calendar is not readable (scope not granted, token missing or revoked). */
@@ -33,6 +35,7 @@ data class ScheduleState(
     val planLoading: Boolean = false,
     /** The user's general early-arrival minutes. */
     val general: Int = 10,
+    val loaded: Boolean = false,
 )
 
 @HiltViewModel
@@ -46,25 +49,35 @@ class ScheduleViewModel @Inject constructor(
 
     init { refresh() }
 
+    fun accountId(): String? = auth.currentUserId
+
     /**
      * Load the two-week view. The repository serves warm cached data, so
      * re-opening the Week tab is instant and only a cold cache hits the server.
      */
     fun refresh() = viewModelScope.launch {
-        if (_state.value.events.isEmpty()) _state.update { it.copy(loading = true, error = null) }
+        if (_state.value.events.isEmpty()) {
+            // Warm cache beats the skeleton: draw it now; a stale cache refetches below without blocking.
+            val warm = repo.peekRange(14)
+            if (warm != null) _state.update { it.copy(events = warm, loading = false, error = null) }
+            else _state.update { it.copy(loading = true, error = null) }
+        }
         try {
             coroutineScope {
                 val eventsD = async { repo.range(14) }
                 val placesD = async { repo.places() }
+                val catsD = async {
+                    try { repo.categories() } catch (e: Exception) { _state.value.categories }
+                }
                 val generalD = async {
                     try { repo.profile().defaultBufferMinutes } catch (e: Exception) { _state.value.general }
                 }
                 _state.update {
-                    it.copy(loading = false, events = eventsD.await(), places = placesD.await(), general = generalD.await())
+                    it.copy(loading = false, events = eventsD.await(), places = placesD.await(), categories = catsD.await(), general = generalD.await())
                 }
             }
         } catch (e: Exception) {
-            _state.update { it.copy(loading = false, error = e.message ?: "Could not load your schedule.") }
+            _state.update { it.copy(loading = false, error = friendly(e, "Could not load your schedule.")) }
         }
     }
 
@@ -73,7 +86,7 @@ class ScheduleViewModel @Inject constructor(
         try {
             repo.sync()
             val events = repo.range(14)
-            _state.update { it.copy(syncing = false, events = events, message = "Calendar synced.") }
+            _state.update { it.copy(syncing = false, events = events, loaded = true, message = "Calendar synced.") }
             RefreshWorker.runNow(ctx)
         } catch (e: HttpException) {
             val problem = e.code() == 409
@@ -84,14 +97,14 @@ class ScheduleViewModel @Inject constructor(
                 )
             }
         } catch (e: Exception) {
-            _state.update { it.copy(syncing = false, error = e.message ?: "Sync failed.") }
+            _state.update { it.copy(syncing = false, error = friendly(e, "Sync failed.")) }
         }
     }
 
     /** Re-run Google sign-in so the user can tick the Calendar permission. */
     fun reconnectGoogle() = viewModelScope.launch {
         try { auth.signInWithGoogle() } catch (e: Exception) {
-            _state.update { it.copy(error = e.message ?: "Could not open Google sign-in.") }
+            _state.update { it.copy(error = friendly(e, "Could not open Google sign-in.")) }
         }
     }
 
@@ -103,7 +116,7 @@ class ScheduleViewModel @Inject constructor(
         try {
             val n = repo.assignAllWithTitle(placeId, title, onlyMissing)
             reload("Location set on $n events.")
-        } catch (e: Exception) { _state.update { it.copy(error = e.message ?: "Could not save.") } }
+        } catch (e: Exception) { _state.update { it.copy(error = friendly(e, "Could not save.")) } }
     }
 
     fun setBuffer(eventId: String, minutes: Int?) = viewModelScope.launch {
@@ -112,6 +125,35 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
+    /** Assigns a category to an event (null clears it). The category's early-arrival
+     * minutes apply unless the event has its own override. */
+    fun setCategory(eventId: String, categoryId: Int?) = viewModelScope.launch {
+        run(if (categoryId == null) "Category removed." else "Category saved.") { repo.setEventCategory(eventId, categoryId) }
+    }
+
+    fun setMode(eventId: String, mode: String?) = viewModelScope.launch {
+        run("Travel mode saved.") { repo.setEventMode(eventId, mode) }
+    }
+
+    fun resetPlan() { _state.update { it.copy(plan = null, planError = null, planLoading = false) } }
+
+    /** Long-press add: a manual event on [day] at [startMin]/[endMin] minutes-of-day, optional saved place. */
+    fun createEvent(day: java.time.LocalDate, title: String, startMin: Int, endMin: Int, placeId: String?, categoryId: Int? = null) = viewModelScope.launch {
+        run("Event added.") {
+            val zone = java.time.ZoneId.systemDefault()
+            val start = day.atTime(startMin / 60, startMin % 60).atZone(zone).toOffsetDateTime().toString()
+            val end = day.atTime(endMin / 60, endMin % 60).atZone(zone).toOffsetDateTime().toString()
+            repo.createEvent(title, start, end, placeId, null, categoryId)
+        }
+    }
+
+    /** Long-press delete: removes the event in Waypoint only (Google is untouched). */
+    fun deleteEvent(eventId: String) = viewModelScope.launch {
+        run("Event deleted from Waypoint.") { repo.deleteEvent(eventId) }
+    }
+    fun clearPlace(eventId: String) = viewModelScope.launch {
+        run("Place removed.") { repo.clearPlace(eventId) }
+    }
     fun loadPlan(eventId: String) = viewModelScope.launch {
         _state.update { it.copy(plan = null, planError = null, planLoading = true) }
         val ev = _state.value.events.firstOrNull { it.id == eventId }
@@ -137,7 +179,16 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
-    /** FastAPI puts the reason in a {"detail": "..."} body. */
+    /** Plain-language failure text; never shows a raw exception message such as "HTTP 500". */
+    private fun friendly(e: Exception, fallback: String): String = when (e) {
+        is HttpException -> (if (e.code() == 401 || e.code() == 403) null else httpDetail(e)) ?: when (e.code()) {
+            401, 403 -> "Your session ended. Sign in again."
+            in 500..599 -> "The server had a problem. Try again in a moment."
+            else -> "$fallback (${e.code()})"
+        }
+        is java.io.IOException -> "No connection. Check your internet and try again."
+        else -> fallback
+    }    /** FastAPI puts the reason in a {"detail": "..."} body. */
     private fun httpDetail(e: HttpException): String? = try {
         Regex("\"detail\"\\s*:\\s*\"([^\"]+)\"")
             .find(e.response()?.errorBody()?.string() ?: "")
@@ -148,13 +199,13 @@ class ScheduleViewModel @Inject constructor(
 
     private suspend fun run(msg: String, block: suspend () -> Unit) {
         try { block(); reload(msg) } catch (e: Exception) {
-            _state.update { it.copy(error = e.message ?: "Could not save.") }
+            _state.update { it.copy(error = friendly(e, "Could not save.")) }
         }
     }
 
     private suspend fun reload(msg: String) {
         val events = repo.range(14)
-        _state.update { it.copy(events = events, message = msg) }
+        _state.update { it.copy(events = events, loaded = true, message = msg) }
         RefreshWorker.runNow(ctx)   // re-arm leave alarms with the new place or buffer
     }
 }

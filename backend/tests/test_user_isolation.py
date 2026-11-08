@@ -182,3 +182,16 @@ def test_failed_auth_logs_no_token(monkeypatch, capsys, caplog):
     assert secret not in r.text
     out = capsys.readouterr()
     assert secret not in out.out + out.err + caplog.text
+
+
+def test_clear_event_location_only_own_event(client):
+    c, db = client
+    r = c.delete(f"/calendar/events/{EV_A}/location")
+    assert r.status_code == 404
+    assert db.t["calendar_events"][0]["lat"] == 1.0
+    db.t["calendar_events"].append({"id": "66666666-6666-6666-6666-666666666666", "user_id": B, "title": "B", "lat": 4.0, "lng": 4.0, "place_id": PL_A, "location_name": "x", "location_source": "user", "buffer_override_minutes": 15})
+    r = c.delete("/calendar/events/66666666-6666-6666-6666-666666666666/location")
+    assert r.status_code == 200
+    row = db.t["calendar_events"][-1]
+    assert row["lat"] is None and row["place_id"] is None and row["location_name"] is None and row["location_source"] == "cleared"
+    assert row["buffer_override_minutes"] == 15

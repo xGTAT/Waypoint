@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,3 +42,9 @@ fun Modifier.enterRise(index: Int = 0): Modifier = composed {
 fun wpEnter(reduced: Boolean) = if (reduced) androidx.compose.animation.EnterTransition.None else
     androidx.compose.animation.fadeIn(tween(WpMediumMs, 40, WpEase)) + androidx.compose.animation.scaleIn(tween(WpMediumMs, 40, WpEase), 0.985f)
 fun wpExit(reduced: Boolean) = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(tween(WpFastMs))
+
+/** Size changes spring (interruptible, retargets mid-flight); jump straight to the end when animations are off. */
+fun Modifier.wpContentSize(): Modifier = composed {
+    val reduced = rememberReducedMotion()
+    animateContentSize(animationSpec = if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring())
+}

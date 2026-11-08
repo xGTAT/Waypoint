@@ -9,11 +9,11 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.sp
 import com.waypoint.app.R
 
-// ── Inter, bundled (SIL Open Font License 1.1, see assets/licenses/Inter-OFL.txt) ──
+// ── Plus Jakarta Sans, bundled (SIL Open Font License 1.1, see assets/licenses/PlusJakartaSans-OFL.txt) ──
 // A variable font, so no Google Play services are needed and every device renders the same.
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun inter(w: Int) = Font(
-    R.font.inter, FontWeight(w),
+    R.font.plus_jakarta_sans, FontWeight(w),
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 val InterFamily = FontFamily(inter(300), inter(400), inter(500), inter(600), inter(700), inter(800))

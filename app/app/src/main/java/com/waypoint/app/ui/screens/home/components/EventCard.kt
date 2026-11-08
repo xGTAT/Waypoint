@@ -1,5 +1,8 @@
 package com.waypoint.app.ui.screens.home.components
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MapPin as LuMapPin
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -83,12 +84,11 @@ fun TimelineEventChip(
                 .fillMaxSize()
                 .height(IntrinsicSize.Min),
         ) {
-            // ── Colored left accent border ──
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(accentColor),
+            // ── Left accent line: fills with the elapsed share while the event runs ──
+            com.waypoint.app.ui.design.ProgressAccentBar(
+                progress = com.waypoint.app.ui.design.eventProgress(event.startTime, event.endTime),
+                fillColor = accentColor,
+                modifier = Modifier.fillMaxHeight(),
             )
 
             // ── Content ──
@@ -110,7 +110,7 @@ fun TimelineEventChip(
 
                 Text(
                     text = "$startTime – $endTime",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
@@ -118,7 +118,7 @@ fun TimelineEventChip(
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Outlined.LocationOn,
+                            imageVector = Lucide.LuMapPin,
                             contentDescription = "Location",
                             modifier = Modifier.size(12.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -126,7 +126,7 @@ fun TimelineEventChip(
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
                             text = event.locationName,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

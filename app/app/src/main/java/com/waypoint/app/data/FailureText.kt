@@ -10,7 +10,7 @@ object FailureText {
     fun from(e: Throwable, fallback: String = "Something went wrong."): FailureInfo = when (e) {
         is HttpException -> fromHttp(e)
         is IOException -> FailureInfo(
-            "Can't reach the Waypoint server. Check that the backend is running and Tailscale is connected on both devices, then tap Retry.",
+            "Can't reach Waypoint right now. Check your connection and try again.",
         )
         else -> FailureInfo(e.message?.takeIf { it.isNotBlank() } ?: fallback)
     }
@@ -19,14 +19,14 @@ object FailureText {
         val body = try { e.response()?.errorBody()?.string().orEmpty() } catch (_: Exception) { "" }
         return when {
             e.code() == 409 && body.contains("token_unreadable") -> FailureInfo(
-                "The server can't read your saved Google connection (its encryption key changed). Reconnect Google: sign out, then sign in again.", true,
+                "Your saved Google connection can't be used any more. Please sign in again to reconnect Google.", true,
             )
             e.code() == 409 && (body.contains("not_connected") || body.contains("access_denied") || body.contains("access_revoked")) -> FailureInfo(
                 "Google Calendar isn't connected. Reconnect Google and tick the Calendar permission.", true,
             )
             e.code() == 401 -> FailureInfo("Your session has expired. Sign in again.", true)
-            e.code() >= 500 -> FailureInfo("The Waypoint server had an error (${e.code()}). Check its log, then tap Retry.")
-            else -> FailureInfo("The server rejected the request (${e.code()}).")
+            e.code() >= 500 -> FailureInfo("Something went wrong on our side. Tap Retry to try again.")
+            else -> FailureInfo("That didn't work. Try again.")
         }
     }
 }

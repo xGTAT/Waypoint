@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waypoint - Know exactly when to leave</title>
+<meta name="description" content="Waypoint reads your Google Calendar, works out the drive from where you are, and tells you the minute to head out.">
+<style>
+  :root {
+    --canvas: #fbfbf9;
+    --panel: #eff2ee;
+    --ink: #14171a;
+    --ink-2: #4b5560;
+    --ink-3: #7a8691;
+    --border: #e4e7e4;
+    --accent: #0b6e4f;
+    --accent-dark: #095c42;
+    --accent-ink: #ffffff;
+    --accent-soft: #e3f0ea;
+    --warn: #b3541e;
+    --danger: #b3261e;
+    --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --gutter: clamp(20px, 5vw, 72px);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-soft); }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px var(--gutter);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .brand svg { display: block; }
+  .brand span { font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+  nav { display: flex; align-items: center; gap: 28px; }
+  nav a.navlink { color: var(--ink-2); text-decoration: none; font-size: 15px; font-weight: 500; transition: color 160ms ease; }
+  nav a.navlink:hover { color: var(--ink); }
+  a:focus-visible, .btn:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--accent); color: var(--accent-ink);
+    font-weight: 600; font-size: 15px; text-decoration: none;
+    padding: 11px 22px; border-radius: 999px; border: 0; cursor: pointer;
+    transition: transform 240ms var(--spring), background-color 160ms ease;
+    will-change: transform;
+  }
+  .btn:hover { transform: scale(1.035); background: var(--accent-dark); }
+  .btn:active { transform: scale(0.98); }
+  .btn svg { flex: none; }
+
+  .rise { opacity: 0; transform: translateY(14px); animation: rise 560ms var(--spring) forwards; }
+  .rise.d1 { animation-delay: 70ms; } .rise.d2 { animation-delay: 160ms; }
+  .rise.d3 { animation-delay: 250ms; } .rise.d4 { animation-delay: 340ms; }
+  @keyframes rise { to { opacity: 1; transform: translateY(0); } }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity 620ms ease, transform 620ms var(--spring); }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+
+  details.value p { animation: dropin 320ms var(--spring); }
+  @keyframes dropin { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  details.value[open] summary svg.ico { animation: pop 340ms var(--spring); }
+  @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+  .brand { transition: transform 240ms var(--spring); }
+  .brand:hover { transform: scale(1.03); }
+
+
+  main { padding: 0 var(--gutter); }
+
+  .hero {
+    display: grid; grid-template-columns: 1fr 1fr; gap: clamp(36px, 6vw, 96px);
+    align-items: center;
+    max-width: 1360px; margin: 0 auto;
+    padding: clamp(56px, 11vh, 120px) 0 clamp(48px, 8vh, 88px);
+  }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+
+  h1 {
+    font-size: clamp(38px, 4.8vw, 60px); line-height: 1.05;
+    letter-spacing: -0.035em; font-weight: 700; margin-bottom: 18px;
+  }
+  .lede { font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-2); max-width: 44ch; margin-bottom: 30px; }
+  .hero-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .apk-note { margin-top: 16px; font-size: 13.5px; color: var(--ink-3); }
+
+  .demo { background: var(--panel); border-radius: 20px; padding: 28px 28px 24px; }
+  .demo-label { font-size: 13px; font-weight: 600; color: var(--ink-3); margin-bottom: 14px; }
+  .demo-event { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .demo-event .name { font-weight: 600; font-size: 16.5px; letter-spacing: -0.01em; }
+  .demo-event .start { color: var(--ink-2); font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .demo-place { color: var(--ink-3); font-size: 14px; margin-bottom: 18px; }
+
+  .leave-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .leave-time { font-size: clamp(30px, 3vw, 38px); font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .leave-state { font-size: 14px; font-weight: 600; color: var(--accent); transition: color 200ms ease; white-space: nowrap; }
+  .leave-state.now { color: var(--warn); }
+  .leave-state.late { color: var(--danger); }
+  .leave-math { font-size: 13.5px; color: var(--ink-3); margin-bottom: 20px; font-variant-numeric: tabular-nums; }
+
+  .route { display: block; width: 100%; height: auto; margin-bottom: 16px; }
+  .route-end { font-size: 12px; fill: var(--ink-3); font-weight: 500; }
+  .demo-count { font-size: 14.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .demo-count strong { color: var(--ink); font-weight: 600; }
+
+  .band { border-top: 1px solid var(--border); }
+  .band-inner { max-width: 1360px; margin: 0 auto; padding: clamp(40px, 6vh, 64px) 0; }
+
+  .values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .values { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 540px) { .values { grid-template-columns: 1fr; } }
+
+  details.value {
+    border-radius: 14px; padding: 4px 14px;
+    transition: background-color 160ms ease;
+  }
+  details.value:hover { background: var(--panel); }
+  details.value[open] { background: var(--panel); }
+  details.value summary {
+    list-style: none; cursor: pointer;
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 2px;
+    font-weight: 600; font-size: 15px; letter-spacing: -0.01em;
+  }
+  details.value summary::-webkit-details-marker { display: none; }
+  details.value summary svg.ico { flex: none; }
+  details.value summary .chev { margin-left: auto; flex: none; transition: transform 240ms var(--spring); }
+  details.value[open] summary .chev { transform: rotate(180deg); }
+  details.value p { font-size: 14px; color: var(--ink-2); padding: 0 2px 14px 34px; }
+
+  .how { display: flex; align-items: center; gap: clamp(14px, 3vw, 32px); flex-wrap: wrap; }
+  .how .step { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 500; }
+  .how .n {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; flex: none;
+  }
+  .how .arrow { color: var(--ink-3); flex: none; }
+  @media (max-width: 540px) { .how { flex-direction: column; align-items: flex-start; } .how .arrow { display: none; } }
+
+  .get { display: flex; align-items: center; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
+  .get h2 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -0.025em; font-weight: 700; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 28px var(--gutter) 44px;
+    display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    color: var(--ink-3); font-size: 14px;
+  }
+  footer a { color: var(--ink-2); text-decoration: none; font-weight: 500; }
+  footer a:hover { color: var(--ink); text-decoration: underline; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: background-color 120ms ease; }
+    .btn:hover, .btn:active, .brand:hover { transform: none; }
+    .brand { transition: none; }
+    .rise { animation: none; opacity: 1; transform: none; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    details.value p, details.value[open] summary svg.ico { animation: none; }
+    details.value summary .chev { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="brand" href="/" aria-label="Waypoint home">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path d="M5 20.5 L10.5 9.5 L14.5 15 L18.5 9.5" stroke="#0b6e4f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <circle cx="22" cy="8.5" r="2.4" fill="#0b6e4f"/>
+    </svg>
+    <span>Waypoint</span>
+  </a>
+  <nav>
+    <a class="navlink" href="/privacy.html">Privacy</a>
+    <a class="btn" href="/waypoint-release.apk" download>
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 13.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Download
+    </a>
+  </nav>
+</header>
+
+<main>
+  <div class="hero">
+    <div>
+      <h1 class="rise d1">Know exactly when to leave.</h1>
+      <p class="lede rise d2">Waypoint reads your Google Calendar, works out the drive from where you are, and tells you the minute to head out.</p>
+      <div class="hero-actions rise d3">
+        <a class="btn" href="/waypoint-release.apk" download>
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 13.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Download for Android
+        </a>
+      </div>
+      <p class="apk-note rise d4">Free. Installs as an APK. Sign in with Google inside the app.</p>
+    </div>
+
+    <div class="demo rise d2" role="img" aria-label="Example of a Waypoint leave alert: for a 3 o'clock product review across town, Waypoint says to leave at 2:26 PM and counts down live.">
+      <div class="demo-label">Live example</div>
+      <div class="demo-event">
+        <span class="name">Product review</span>
+        <span class="start" id="evStart">3:00 PM</span>
+      </div>
+      <div class="demo-place">Client office, across town</div>
+
+      <div class="leave-row">
+        <span class="leave-time" id="leaveTime">-</span>
+        <span class="leave-state" id="leaveState">upcoming</span>
+      </div>
+      <div class="leave-math" id="leaveMath">3:00 PM start - 24 min drive - 10 min buffer</div>
+
+      <svg class="route" viewBox="0 0 320 74" fill="none" aria-hidden="true">
+        <path id="routePath" d="M14 56 C 80 56, 90 18, 160 18 S 250 52, 306 30" stroke="#d7dcd8" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 7"/>
+        <circle cx="14" cy="56" r="5" fill="#14171a"/>
+        <text class="route-end" x="8" y="72">You</text>
+        <circle cx="306" cy="30" r="5" fill="#0b6e4f"/>
+        <text class="route-end" x="276" y="18">Office</text>
+        <circle id="marker" cx="14" cy="56" r="7" fill="#0b6e4f" stroke="#fff" stroke-width="2.5"/>
+      </svg>
+
+      <div class="demo-count" id="countdown">-</div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="band-inner">
+      <div class="values reveal-group">
+        <details class="value reveal">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="14" rx="2.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M2.5 7.5h15M6.5 2v3M13.5 2v3" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round"/></svg>
+            Read-only calendar
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Events sync so Waypoint knows your schedule. It cannot create, edit, or delete anything in your Google Calendar.</p>
+        </details>
+        <details class="value reveal">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17.5S4 12.6 4 8.2a6 6 0 1 1 12 0c0 4.4-6 9.3-6 9.3Z" stroke="#0b6e4f" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="8.2" r="2.2" stroke="#0b6e4f" stroke-width="1.7"/></svg>
+            Latest location only
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Travel time starts from where you are right now. Each new fix replaces the last; no location history is kept.</p>
+        </details>
+        <details class="value reveal">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.5" stroke="#0b6e4f" stroke-width="1.7"/><path d="M10 5.5V10l3 2" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Your buffer, your call
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Set how early you like to arrive, per event category. Waypoint builds it into every leave time.</p>
+        </details>
+        <details class="value reveal">
+          <summary>
+            <svg class="ico" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 5.5h12M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M6 5.5l.7 10a1.5 1.5 0 0 0 1.5 1.4h3.6a1.5 1.5 0 0 0 1.5-1.4l.7-10" stroke="#0b6e4f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Delete anytime
+            <svg class="chev" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 5.5L7 9l3.5-3.5" stroke="#7a8691" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p>Wipe saved places inside the app in one step. Full account deletion is one email away. Details in the <a href="/privacy.html" style="color: var(--accent); font-weight: 500;">privacy policy</a>.</p>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="band-inner">
+      <div class="how reveal">
+        <div class="step"><span class="n">1</span> Sign in with Google</div>
+        <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8h11m0 0L9.5 4M13.5 8l-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="step"><span class="n">2</span> Pin where events happen, once</div>
+        <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 8h11m0 0L9.5 4M13.5 8l-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="step"><span class="n">3</span> Get a leave alert for every event</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="band-inner get reveal">
+      <h2>Get Waypoint for Android</h2>
+      <a class="btn" href="/waypoint-release.apk" download>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v8m0 0L4.8 6.8M8 10l3.2-3.2M2.5 13.5h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download the APK
+      </a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>Waypoint. Questions or deletion requests: <a href="mailto:waypointgotime@gmail.com">waypointgotime@gmail.com</a></span>
+  <span><a href="/privacy.html">Privacy policy</a></span>
+</footer>
+
+<script>
+(function () {
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var TRAVEL_S = 24 * 60, BUFFER_S = 10 * 60;
+
+  function nextEvent() {
+    var now = new Date();
+    var ev = new Date(now.getTime() + 45 * 60000);
+    ev.setSeconds(0, 0);
+    ev.setMinutes(Math.ceil(ev.getMinutes() / 5) * 5);
+    return ev;
+  }
+  var eventStart = nextEvent();
+
+  function fmt(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? "PM" : "AM"; h = h % 12; if (h === 0) h = 12;
+    return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+  }
+
+  var path = document.getElementById("routePath");
+  var marker = document.getElementById("marker");
+  var total = path.getTotalLength();
+
+  var leaveTimeEl = document.getElementById("leaveTime");
+  var leaveStateEl = document.getElementById("leaveState");
+  var leaveMathEl = document.getElementById("leaveMath");
+  var countdownEl = document.getElementById("countdown");
+  document.getElementById("evStart").textContent = fmt(eventStart);
+
+  // Critically damped spring: damping = 2 * sqrt(stiffness).
+  var pos = 0, vel = 0, target = 0;
+  var STIFFNESS = 120, DAMPING = 2 * Math.sqrt(STIFFNESS);
+
+  function leaveAt() { return new Date(eventStart.getTime() - (TRAVEL_S + BUFFER_S) * 1000); }
+
+  function tick() {
+    var now = new Date();
+    if (eventStart.getTime() < now.getTime() - 30 * 60000) {
+      eventStart = nextEvent();
+      document.getElementById("evStart").textContent = fmt(eventStart);
+    }
+    var leave = leaveAt();
+    var diffS = Math.round((leave.getTime() - now.getTime()) / 1000);
+
+    leaveTimeEl.textContent = fmt(leave);
+    leaveMathEl.textContent = fmt(eventStart) + " start - " + (TRAVEL_S / 60) + " min drive - " + (BUFFER_S / 60) + " min buffer";
+
+    var state, stateText, countText;
+    if (diffS > 300) { state = ""; stateText = "upcoming"; }
+    else if (diffS > -300) { state = "now"; stateText = "leave now"; }
+    else { state = "late"; stateText = "running late"; }
+    leaveStateEl.className = "leave-state " + state;
+    leaveStateEl.textContent = stateText;
+
+    var a = Math.abs(diffS), mm = Math.floor(a / 60), ss = a % 60;
+    var span = mm >= 90 ? (Math.floor(mm / 60) + " hr " + (mm % 60) + " min") : (mm + " min " + (ss < 10 ? "0" : "") + ss + " s");
+    if (diffS >= 0) countText = "Leave in <strong>" + span + "</strong>";
+    else countText = "Leave time passed <strong>" + span + "</strong> ago";
+    countdownEl.innerHTML = countText;
+
+    var window0 = leave.getTime() - 30 * 60000;
+    target = Math.min(1, Math.max(0, (now.getTime() - window0) / (eventStart.getTime() - window0)));
+    if (reduced) { pos = target; place(); }
+  }
+
+  function place() {
+    var p = path.getPointAtLength(pos * total);
+    marker.setAttribute("cx", p.x); marker.setAttribute("cy", p.y);
+  }
+
+  var last = null;
+  function frame(ts) {
+    if (last === null) last = ts;
+    var dt = Math.min(0.05, (ts - last) / 1000); last = ts;
+    var a = -STIFFNESS * (pos - target) - DAMPING * vel;
+    vel += a * dt; pos += vel * dt;
+    place();
+    requestAnimationFrame(frame);
+  }
+
+
+  // Scroll reveals: one gentle entrance per element as it scrolls in.
+  var revealEls = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+  if (reduced || !("IntersectionObserver" in window)) {
+    revealEls.forEach(function (el) { el.classList.add("in"); });
+  } else {
+    document.querySelectorAll(".reveal-group").forEach(function (group) {
+      Array.prototype.slice.call(group.querySelectorAll(".reveal")).forEach(function (el, i) {
+        el.style.transitionDelay = (i * 80) + "ms";
+      });
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.2 });
+    revealEls.forEach(function (el) { io.observe(el); });
+  }
+
+  tick();
+  setInterval(tick, 1000);
+  if (!reduced) requestAnimationFrame(frame); else { pos = target; place(); }
+})();
+</script>
+</body>
+</html>

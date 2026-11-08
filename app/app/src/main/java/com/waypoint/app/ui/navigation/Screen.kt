@@ -11,4 +11,5 @@ sealed class Screen(val route: String) {
     data object Settings : Screen("settings")
     data object Schedule : Screen("schedule")
     data object Places : Screen("places")
+    data object ShareEvent : Screen("share_event")
 }

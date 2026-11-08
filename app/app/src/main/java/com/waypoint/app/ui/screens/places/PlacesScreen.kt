@@ -1,5 +1,21 @@
 package com.waypoint.app.ui.screens.places
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Bell as LuBell
+import com.composables.icons.lucide.Check as LuCheck
+import com.composables.icons.lucide.Clock as LuClock
+import com.composables.icons.lucide.House as LuHouse
+import com.composables.icons.lucide.LocateFixed as LuLocateFixed
+import com.composables.icons.lucide.MapPin as LuMapPin
+import com.composables.icons.lucide.Plus as LuPlus
+import com.composables.icons.lucide.Server as LuServer
+import com.composables.icons.lucide.Tag as LuTag
+import com.composables.icons.lucide.Trash2 as LuTrash2
+import com.composables.icons.lucide.TriangleAlert as LuTriangleAlert
+
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -8,18 +24,15 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.outlined.*
 import com.waypoint.app.ui.design.*
 import androidx.compose.foundation.background
 import androidx.compose.runtime.*
@@ -37,31 +50,47 @@ import com.waypoint.app.data.model.GeocodeResultDto
 
 internal enum class Target { HOME, PLACE }
 
+private fun hasLocationPermission(ctx: android.content.Context): Boolean =
+    androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+    androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
 @Composable
 fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltViewModel()) {
     val st by vm.state.collectAsState()
+    val pend by vm.pendingIds.collectAsState()
+    val started by vm.startedIds.collectAsState()
     val ctx = LocalContext.current
-    var target by remember { mutableStateOf<Target?>(null) }
+    var target by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Target?>(null) }
     var notifOk by remember { mutableStateOf(Notifier.canNotify(ctx)) }
     var exactOk by remember { mutableStateOf(AlertScheduler.exactAllowed(ctx)) }
+    var locOk by remember { mutableStateOf(hasLocationPermission(ctx)) }
+    var startFromLoc by remember { mutableStateOf(com.waypoint.app.alerts.OriginModeStore.get(ctx)) }
     LifecycleResumeEffect(Unit) {
-        notifOk = Notifier.canNotify(ctx); exactOk = AlertScheduler.exactAllowed(ctx); onPauseOrDispose { }
+        notifOk = Notifier.canNotify(ctx); exactOk = AlertScheduler.exactAllowed(ctx)
+        locOk = hasLocationPermission(ctx); startFromLoc = com.waypoint.app.alerts.OriginModeStore.get(ctx)
+        onPauseOrDispose { }
     }
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = it }
-    var locOk by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
-    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { locOk = it }
+    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        locOk = r.values.any { it }
+        if (locOk) {
+            com.waypoint.app.alerts.OriginModeStore.set(ctx, true); startFromLoc = true
+            android.widget.Toast.makeText(ctx, "Trips will start from your current location.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     PlacesBody(
-        st = st, notifOk = notifOk, exactOk = exactOk, locationOk = locOk, onOpenSettings = onOpenSettings,
+        st = st.copy(places = st.places.filter { it.id !in pend }), removed = st.places.filter { it.id in pend && it.id !in started }, onUndo = vm::undoDelete, notifOk = notifOk, exactOk = exactOk, locationOk = locOk, onOpenSettings = onOpenSettings,
+        startFromLoc = startFromLoc, onToggleStartFromLoc = { on -> com.waypoint.app.alerts.OriginModeStore.set(ctx, on); startFromLoc = on },
         onAskNotif = { if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS) },
         onAskExact = {
             if (Build.VERSION.SDK_INT >= 31) ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
         },
-        onAskLocation = { askLoc.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+        onAskLocation = { askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
         onBufferChosen = vm::setDefaultBuffer, onDelete = vm::deletePlace,
         onChangeHome = { target = Target.HOME; vm.clearResults() },
         onAddPlace = { target = Target.PLACE; vm.clearResults() },
-        serverCard = { ServerCard() },
+        onRetry = { vm.load() }, serverCard = { ServerCard() },
     )
 
     target?.let { t ->
@@ -74,9 +103,9 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
 
 @Composable
 private fun ServerCard() {
-    var showServer by remember { mutableStateOf(false) }
+    var showServer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     SetupCard(Modifier.padding(0.dp)) {
-        SetupRow(Icons.Outlined.Dns, "Server", "Waypoint backend on your computer", divider = false, onClick = { showServer = true }) { Chevron() }
+        SetupRow(Lucide.LuServer, "Server", "Waypoint backend on your computer", divider = false, onClick = { showServer = true }) { Chevron() }
     }
     if (showServer) com.waypoint.app.ui.screens.common.ServerAddressDialog(onDismiss = { showServer = false })
 }
@@ -86,32 +115,37 @@ private fun ServerCard() {
 @OptIn(ExperimentalMaterial3Api::class)
 fun PlacesBody(
     st: PlacesState, notifOk: Boolean, exactOk: Boolean, locationOk: Boolean = false,
+    startFromLoc: Boolean = true, onToggleStartFromLoc: (Boolean) -> Unit = {},
     onAskNotif: () -> Unit, onAskExact: () -> Unit, onAskLocation: () -> Unit,
-    onBufferChosen: (Int) -> Unit, onDelete: (String) -> Unit, onChangeHome: () -> Unit, onAddPlace: () -> Unit,
+    onBufferChosen: (Int) -> Unit, onDelete: (String) -> Unit, removed: List<com.waypoint.app.data.model.PlaceDto> = emptyList(), onUndo: (String) -> Unit = {}, onChangeHome: () -> Unit, onAddPlace: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onRetry: () -> Unit = {},
     serverCard: @Composable () -> Unit,
 ) {
     var buf by remember(st.profile.defaultBufferMinutes) { mutableFloatStateOf(st.profile.defaultBufferMinutes.toFloat()) }
-    var deleting by remember { mutableStateOf<com.waypoint.app.data.model.PlaceDto?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
         ScreenHeader("Setup", "Places and alerts")
-        st.error?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error) }
-        SetupCard {
-            SetupRow(Icons.Outlined.Home, st.profile.homeName ?: "Home", st.profile.homeAddress ?: "Not set. Needed to estimate your trips.",
+        if (!st.loaded && st.error == null) com.waypoint.app.ui.screens.home.components.PlacesListSkeleton()
+        st.error?.let { Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error); if (!st.loaded) androidx.compose.material3.TextButton(onClick = onRetry) { Text("Retry") } } }
+        if (st.loaded) SetupCard {
+            SetupRow(Lucide.LuHouse, st.profile.homeName ?: "Home", st.profile.homeAddress ?: (if (st.loaded) "Not set. Needed to estimate your trips." else if (st.error != null) "Could not load your places." else "Loading..."),
                 onClick = onChangeHome) { Chevron() }
             st.places.forEach { p ->
-                SetupRow(Icons.Outlined.Place, p.name, p.address ?: "${p.lat}, ${p.lng}", onClick = { deleting = p }) {
-                    Icon(Icons.Outlined.Delete, "Delete ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                SetupRow(Lucide.LuMapPin, p.name, p.address ?: "${p.lat}, ${p.lng}", onClick = { onDelete(p.id) }) {
+                    Icon(Lucide.LuTrash2, "Delete ${p.name}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(Modifier.fillMaxWidth().clickable(onClick = onAddPlace).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconTile(Icons.Outlined.Add)
+            Row(Modifier.fillMaxWidth().clickable(onClick = onAddPlace).padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(Lucide.LuPlus)
                 Spacer(Modifier.width(14.dp))
                 Text("Add a place", style = WpType.rowTitle, color = MaterialTheme.colorScheme.primary)
             }
         }
         Spacer(Modifier.height(14.dp))
-        SetupCard {
+        if (!st.loaded && st.error == null) com.waypoint.app.ui.screens.home.components.ArriveEarlySkeleton()
+        if (st.loaded) SetupCard {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Arrive early", style = WpType.rowTitle, modifier = Modifier.weight(1f))
@@ -131,46 +165,49 @@ fun PlacesBody(
         }
         Spacer(Modifier.height(14.dp))
         SetupCard {
-            SetupRow(Icons.Outlined.Notifications, "Notifications", if (notifOk) "On" else "Off, so you will not be told when to leave",
+            SetupRow(Lucide.LuBell, "Notifications", if (notifOk) "On" else "Off, so you will not be told when to leave",
                 onClick = if (notifOk) null else onAskNotif) {
-                if (notifOk) Icon(Icons.Outlined.Check, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
-                else Icon(Icons.Outlined.WarningAmber, "Off", tint = MaterialTheme.colorScheme.primary)
+                if (notifOk) Icon(Lucide.LuCheck, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
+                else Icon(Lucide.LuTriangleAlert, "Off", tint = MaterialTheme.colorScheme.primary)
             }
-            SetupRow(Icons.Outlined.Schedule, "Exact timing", if (exactOk) "Alerts fire at the exact time" else "Off, alerts can arrive a few minutes late",
+            SetupRow(Lucide.LuClock, "Exact timing", if (exactOk) "Allowed. Alerts are scheduled for the exact time." else "Not allowed. Alerts may arrive later than planned. Tap to change.",
                 onClick = if (exactOk) null else onAskExact) {
-                if (exactOk) Icon(Icons.Outlined.Check, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
-                else Icon(Icons.Outlined.WarningAmber, "Off", tint = MaterialTheme.colorScheme.primary)
+                if (exactOk) Icon(Lucide.LuCheck, "On", tint = MaterialTheme.colorScheme.tertiary.copy(alpha = 1f))
+                else Icon(Lucide.LuTriangleAlert, "Off", tint = MaterialTheme.colorScheme.primary)
             }
-            SetupRow(Icons.Outlined.MyLocation, "Start from my location", "Otherwise trips start from home", divider = false) {
-                WpSwitch(locationOk) { if (it) onAskLocation() }
+            SetupRow(Lucide.LuLocateFixed, "Start from my location",
+                if (locationOk && startFromLoc) "Trips start from your current location" else "Otherwise trips start from home", divider = false) {
+                WpSwitch(locationOk && startFromLoc) { want ->
+                    when (com.waypoint.app.alerts.OriginPolicy.onToggle(want, locationOk)) {
+                        com.waypoint.app.alerts.OriginPolicy.ToggleAction.TURN_ON -> onToggleStartFromLoc(true)
+                        com.waypoint.app.alerts.OriginPolicy.ToggleAction.ASK_PERMISSION -> onAskLocation()
+                        com.waypoint.app.alerts.OriginPolicy.ToggleAction.TURN_OFF -> onToggleStartFromLoc(false)
+                    }
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
         SetupCard {
-            SetupRow(Icons.Outlined.Category, "Event categories and account", "Category buffers, sign out", divider = false, onClick = onOpenSettings) { Chevron() }
+            SetupRow(Lucide.LuTag, "Event categories and account", "Category buffers, sign out", divider = false, onClick = onOpenSettings) { Chevron() }
         }
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.padding(horizontal = 16.dp)) { serverCard() }
+        if (com.waypoint.app.BuildConfig.DEBUG) Box(Modifier.padding(horizontal = 16.dp)) { serverCard() }
         Spacer(Modifier.height(24.dp))
     }
-    deleting?.let { p ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete ${p.name}?") },
-            text = { Text("Events using this place keep no location until you assign another.") },
-            confirmButton = { TextButton(onClick = { onDelete(p.id); deleting = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
-        )
+        removed.lastOrNull()?.let { p -> Snackbar(modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, action = { TextButton(onClick = { onUndo(p.id) }) { Text("Undo") } }) { Text("Removed ${p.name}") } }
     }
+    
 }
 
 @Composable
+@android.annotation.SuppressLint("MissingPermission")
 internal fun SearchDialog(
     t: Target, results: List<GeocodeResultDto>, searching: Boolean, attempted: Boolean, error: String?,
     onSearch: (String) -> Unit, onDismiss: () -> Unit, onPick: (GeocodeResultDto, String) -> Unit,
 ) {
-    var q by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf(if (t == Target.HOME) "Home" else "") }
+    val ctx = LocalContext.current
+    var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (t == Target.HOME) "Home" else "") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (t == Target.HOME) "Set home" else "Add a place") },
@@ -179,13 +216,24 @@ internal fun SearchDialog(
                 if (t == Target.PLACE) OutlinedTextField(name, { name = it }, label = { Text("Name (e.g. College)") }, singleLine = true)
                 OutlinedTextField(q, { q = it }, label = { Text("Search address") }, singleLine = true,
                     trailingIcon = { TextButton(onClick = { onSearch(q) }) { Text("Search") } })
+                TextButton(onClick = {
+                    val fine = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    val coarse = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (fine || coarse) {
+                        val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                        val loc = lm.getProviders(true).mapNotNull { p0 -> runCatching { lm.getLastKnownLocation(p0) }.getOrNull() }.maxByOrNull { it.time }
+                        if (loc != null) {
+                            onPick(GeocodeResultDto("Current location", loc.latitude, loc.longitude), name)
+                        } else android.widget.Toast.makeText(ctx, "No location fix yet. Open Maps once, then retry.", android.widget.Toast.LENGTH_LONG).show()
+                    } else android.widget.Toast.makeText(ctx, "Location permission is off. Enable it for Waypoint in Android settings.", android.widget.Toast.LENGTH_LONG).show()
+                }) { Text("Use current location") }
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 if (!searching && error == null && attempted && results.isEmpty())
                     Text("No matches. Try a fuller address.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 LazyColumn(Modifier.heightIn(max = 240.dp)) {
                     items(results) { r ->
-                        Text(r.displayName, Modifier.fillMaxWidth().clickable { onPick(r, name) }.padding(vertical = 10.dp),
+                        Text(r.displayName, Modifier.fillMaxWidth().clickable { onPick(r, name) }.minimumInteractiveComponentSize(),
                             style = MaterialTheme.typography.bodyMedium)
                         HorizontalDivider()
                     }

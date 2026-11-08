@@ -1,5 +1,11 @@
 package com.waypoint.app.ui.screens.settings
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ArrowLeft as LuArrowLeft
+import com.composables.icons.lucide.LogOut as LuLogOut
+import com.composables.icons.lucide.Plus as LuPlus
+import com.composables.icons.lucide.Trash2 as LuTrash2
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,15 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -52,9 +54,37 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val realState by viewModel.uiState.collectAsState()
+    val uiState = debugSettingsState(realState)
+    // Remember how many categories the user had, so the next load can reserve the same room. Synthetic debug state is never stored.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val hintPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("wp_ui_hints", android.content.Context.MODE_PRIVATE)
+    // The hint belongs to one account: no signed-in account means no hint, and another account never sees this one.
+    val hintKey = remember { viewModel.accountId()?.let { "categories_count_$it" } }
+    val debugHint = if (uiState !== realState) debugCategoryHint() else null
+    val lastCategoryCount = remember { debugHint ?: hintKey?.let { hintPrefs.getInt(it, -1) } ?: -1 }
+    androidx.compose.runtime.LaunchedEffect(realState.isLoading, realState.categories.size, realState.errorMessage, realState.loadFailed) {
+        if (hintKey != null && uiState === realState && !realState.isLoading && realState.errorMessage == null && !realState.loadFailed) hintPrefs.edit().putInt(hintKey, realState.categories.size).apply()
+    }
+    val feedbackAccount = remember { viewModel.accountId() }
+    var feedbackMessages by remember { mutableStateOf(com.waypoint.app.alerts.FeedbackStatusStore.messages(context, feedbackAccount)) }
+    androidx.compose.runtime.DisposableEffect(context, feedbackAccount) {
+        val prefs = com.waypoint.app.alerts.FeedbackStatusStore.prefs(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            feedbackMessages = com.waypoint.app.alerts.FeedbackStatusStore.messages(context, feedbackAccount)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var submitted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(uiState.isCreating) {
+        if (submitted && !uiState.isCreating) {
+            if (closeAfterCreate(submitted, uiState.isCreating, uiState.createSucceeded)) showAddDialog = false
+            submitted = false
+        }
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -63,7 +93,7 @@ fun SettingsScreen(
                 title = { Text("Settings") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Lucide.LuArrowLeft, "Back")
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -77,7 +107,20 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // ── Section: Event Categories ────────────────────
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Section: Event Categories Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+            item {
+                com.waypoint.app.ui.design.ModePicker(
+                    value = uiState.preferredMode, label = "Preferred mode", enabled = !uiState.modeSaving && !uiState.isLoading,
+                    onChange = { viewModel.setPreferredMode(it ?: "car", context) },
+                )
+                Text("Get-ready alert 10 minutes before leave time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
+            item {
+                Column(Modifier.fillMaxWidth()) {
+                    Text("Trip feedback", style = MaterialTheme.typography.titleMedium)
+                    Text(if (feedbackMessages.isEmpty()) "No feedback waiting to sync." else if (feedbackMessages.any { it.contains("could not") }) "Some feedback could not be saved. Check your connection and account." else "Feedback is saved on this device and waiting to sync. Waypoint will retry when connected.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -89,12 +132,18 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Outlined.Add, "Add Category")
+                        Icon(Lucide.LuPlus, "Add Category")
                     }
                 }
             }
 
-            items(
+            if (!showAddDialog) { uiState.errorMessage?.let { msg -> item { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } } }
+            if (!showAddDialog && uiState.loadFailed) { item { TextButton(onClick = { viewModel.loadCategories() }) { Text("Retry") } } }
+            if (uiState.isLoading && uiState.errorMessage == null && uiState.categories.isEmpty()) { item { com.waypoint.app.ui.screens.home.components.CategoriesSkeleton(lastCategoryCount) } }
+
+if (!uiState.isLoading && uiState.errorMessage == null && uiState.categories.isEmpty()) { item { Text("No categories yet. Tap + to add one.", style = MaterialTheme.typography.bodyMedium) } }
+
+                items(
                 items = uiState.categories,
                 key = { it.id },
             ) { category ->
@@ -107,7 +156,7 @@ fun SettingsScreen(
                 )
             }
 
-            // ── Section: Account ─────────────────────────────
+            // Ã¢â€â‚¬Ã¢â€â‚¬ Section: Account Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider()
@@ -119,26 +168,65 @@ fun SettingsScreen(
             }
 
             item {
+                val signedInEmail = remember { viewModel.accountEmail() }
+                if (signedInEmail != null) Column(Modifier.fillMaxWidth()) {
+                    Text("Signed in as", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(signedInEmail, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+
+            item {
                 FilledTonalButton(
                     onClick = { viewModel.signOut() },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Outlined.Logout, contentDescription = null)
+                    Icon(Lucide.LuLogOut, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Sign Out")
                 }
-                uiState.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                
             }
+
+            if (SavedDataDeleteCapability.AVAILABLE) {
+                item {
+                    var confirmOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    androidx.compose.material3.TextButton(onClick = { confirmOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Delete saved data") }
+                    if (confirmOpen) DeleteSavedDataDialog(onConfirm = { t -> confirmOpen = false; viewModel.deleteSavedData(t) }, onDismiss = { confirmOpen = false })
+                    uiState.deleteMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+
+        item {
+            var showPrivacy by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                androidx.compose.material3.TextButton(onClick = { showPrivacy = !showPrivacy }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Privacy and data", modifier = Modifier.weight(1f))
+                    Text(if (showPrivacy) "Hide" else "Show")
+                }
+                if (showPrivacy) {
+                    Text(
+                        "Your calendar events are read from Google Calendar and stored in your Waypoint account.\n\n" +
+                            "You sign in with Google. Google handles the sign-in, and Supabase hosts your Waypoint account and sign-in session.\n\n" +
+                            "Map tiles load from OpenFreeMap (tiles.openfreemap.org), which can see your IP address and the map area you view. Map data is from OpenStreetMap contributors.\n\n" +
+                            "To estimate travel time, Waypoint sends your Home and event locations to its server, which asks TomTom for traffic-aware routes. If you allow location access and a recent fix exists, your approximate location is used as the start instead of Home.\n\n" +
+                            "Google Maps opens only when you tap Open in Google Maps, and Google may adjust the route.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
         }
     }
 
-    // ── Add Category Dialog ──────────────────────────────────
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Add Category Dialog Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     if (showAddDialog) {
         AddCategoryDialog(
+            creating = uiState.isCreating,
+            error = uiState.createError,
             onDismiss = { showAddDialog = false },
             onConfirm = { name, buffer ->
                 viewModel.createCategory(name, buffer)
-                showAddDialog = false
+                submitted = true
             },
         )
     }
@@ -160,7 +248,7 @@ private fun CategoryItem(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), // same 48dp header row for default and deletable cards, matching the loading skeleton
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -179,7 +267,7 @@ private fun CategoryItem(
                 if (!category.isDefault) {
                     IconButton(onClick = onDelete) {
                         Icon(
-                            Icons.Outlined.Delete,
+                            Lucide.LuTrash2,
                             contentDescription = "Delete",
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -202,9 +290,11 @@ private fun CategoryItem(
 private fun AddCategoryDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, bufferMinutes: Int) -> Unit,
+    creating: Boolean = false,
+    error: String? = null,
 ) {
-    var name by remember { mutableStateOf("") }
-    var buffer by remember { mutableFloatStateOf(10f) }
+    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var buffer by androidx.compose.runtime.saveable.rememberSaveable { mutableFloatStateOf(10f) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -218,6 +308,7 @@ private fun AddCategoryDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = "Buffer: ${buffer.toInt()} minutes",
@@ -234,9 +325,9 @@ private fun AddCategoryDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name, buffer.toInt()) },
-                enabled = name.isNotBlank(),
+                enabled = name.isNotBlank() && !creating,
             ) {
-                Text("Create")
+                Text(if (creating) "Adding..." else "Create")
             }
         },
         dismissButton = {
@@ -246,3 +337,6 @@ private fun AddCategoryDialog(
         },
     )
 }
+
+@androidx.compose.runtime.Composable
+internal fun CategoriesLoading() = com.waypoint.app.ui.screens.home.components.CategoriesSkeleton()

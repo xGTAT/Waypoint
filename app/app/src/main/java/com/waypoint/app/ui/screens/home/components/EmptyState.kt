@@ -1,5 +1,9 @@
 package com.waypoint.app.ui.screens.home.components
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.CalendarCheck as LuCalendarCheck
+import com.composables.icons.lucide.RefreshCw as LuRefreshCw
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -7,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EventAvailable
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +34,7 @@ fun EmptyState(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.EventAvailable,
+            imageVector = Lucide.LuCalendarCheck,
             contentDescription = "No events",
             modifier = Modifier.size(80.dp),
             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
@@ -61,7 +62,7 @@ fun EmptyState(
 
         FilledTonalButton(onClick = onSyncClick) {
             Icon(
-                imageVector = Icons.Rounded.Sync,
+                imageVector = Lucide.LuRefreshCw,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )

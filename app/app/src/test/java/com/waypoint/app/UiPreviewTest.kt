@@ -70,18 +70,19 @@ class UiPreviewTest {
     private val lab = CalendarEventDto("4", "Physics lab", at(10, 0).let { nowZ.plusDays(1).withHour(11).withMinute(0).toInstant().toString() }, nowZ.plusDays(1).withHour(12).toInstant().toString())
     private val plan = DispatchPlanDto(
         "1", "Data Structures lecture", at(10, 0), "home", 15, "general", at(9, 14), "upcoming",
-        RouteSummaryDto("Usual route", 9800, 31, 25, 6, true), RouteSummaryDto("Via Baner Road", 11000, 24, 23, 1, false),
+        RouteSummaryDto(label = "Usual route", distanceM = 9800, travelMinutes = 31, freeFlowMinutes = 25, trafficDelayMinutes = 6, congested = true), RouteSummaryDto(label = "Via Baner Road", distanceM = 11000, travelMinutes = 24, freeFlowMinutes = 23, trafficDelayMinutes = 1, congested = false),
         "m", at(8, 30),
     )
 
-    private fun shot(name: String, dark: Boolean, dialog: Boolean = false, freezeClock: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun shot(name: String, dark: Boolean, dialog: Boolean = false, freezeClock: Boolean = false, advanceMs: Long = 0, content: @androidx.compose.runtime.Composable () -> Unit) {
         val file = name.replace(".png", if (dark) "_dark.png" else "_light.png")
         // CI log (run 3): AppNotIdleException. The server field autofocuses and its cursor blinks forever, so the
         // Compose idling check never settles. Stop the test clock BEFORE composing, then step it by hand.
         if (freezeClock) rule.mainClock.autoAdvance = false
         try {
-            rule.setContent { WaypointTheme(darkTheme = dark) { Surface { content() } } }
+            rule.setContent { WaypointTheme(darkTheme = dark) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) { Surface { content() } } } }
             if (freezeClock) repeat(5) { rule.mainClock.advanceTimeByFrame() }
+            if (advanceMs > 0) { rule.mainClock.advanceTimeBy(advanceMs); rule.mainClock.advanceTimeByFrame() }
             if (dialog) rule.onNode(isDialog()).captureRoboImage(out + file) else rule.onRoot().captureRoboImage(out + file)
         } catch (t: Throwable) {
             // Keep the evidence: CI logs only show the exception class, so publish its message and stack with the PNGs.
@@ -120,7 +121,7 @@ class UiPreviewTest {
                     androidx.compose.foundation.layout.Box(Modifier.padding(top = 10.dp, bottom = 14.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)
                         .size(width = 36.dp, height = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
                         .background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-                    com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), plan, error, false, 15, { _, _, _ -> }, {})
+                    com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), plan, error, false, 15, emptyList(), { _, _, _, _ -> }, {})
                 }
             }
         }
@@ -130,6 +131,27 @@ class UiPreviewTest {
         notifOk = false, exactOk = true, locationOk = false, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
         onBufferChosen = {}, onDelete = {}, onChangeHome = {}, onAddPlace = {}, serverCard = {},
     )
+
+    @Composable private fun placesLoading() = PlacesBody(
+        PlacesState(),
+        notifOk = false, exactOk = true, locationOk = false, onAskNotif = {}, onAskExact = {}, onAskLocation = {},
+        onBufferChosen = {}, onDelete = {}, onChangeHome = {}, onAddPlace = {}, serverCard = {},
+    )
+    @Composable private fun weekLoading() = com.waypoint.app.ui.screens.schedule.WeekContent(
+        today0, emptyList(), today0, {}, {}, {}, false, false, {}, loading = true,
+    )
+    @Test fun week_skeleton_light() = shot("26_week_skeleton.png", false, freezeClock = true, advanceMs = 500) { shell("schedule") { weekLoading() } }
+    @Test fun week_skeleton_dark() = shot("26_week_skeleton.png", true, freezeClock = true, advanceMs = 500) { shell("schedule") { weekLoading() } }
+    @Test fun places_loading_light() = shot("21_places_loading.png", false, freezeClock = true) { shell("places") { placesLoading() } }
+    @Test fun places_loading_dark() = shot("21_places_loading.png", true, freezeClock = true) { shell("places") { placesLoading() } }
+    @Test fun places_skeleton_light() = shot("22_places_skeleton.png", false, freezeClock = true, advanceMs = 500) { shell("places") { placesLoading() } }
+    @Test fun places_skeleton_dark() = shot("22_places_skeleton.png", true, freezeClock = true, advanceMs = 500) { shell("places") { placesLoading() } }
+    @Test fun settings_loading_light() = shot("23_settings_loading.png", false, freezeClock = true, advanceMs = 500) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 120.dp)) { com.waypoint.app.ui.screens.settings.CategoriesLoading() } }
+    @Test fun home_skeleton_light() = shot("24_home_skeleton.png", false, freezeClock = true, advanceMs = 500) { com.waypoint.app.ui.screens.home.components.HomeSkeleton() }
+    @Test fun home_skeleton_dark() = shot("24_home_skeleton.png", true, freezeClock = true, advanceMs = 500) { com.waypoint.app.ui.screens.home.components.HomeSkeleton() }
+    @Test fun home_skeleton_shell_light() = shot("25_home_skeleton_shell.png", false, freezeClock = true, advanceMs = 500) { shell("home") { com.waypoint.app.ui.screens.home.components.HomeSkeleton() } }
+    @Test fun home_skeleton_shell_dark() = shot("25_home_skeleton_shell.png", true, freezeClock = true, advanceMs = 500) { shell("home") { com.waypoint.app.ui.screens.home.components.HomeSkeleton() } }
+    @Test fun settings_loading_dark() = shot("23_settings_loading.png", true, freezeClock = true, advanceMs = 500) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 120.dp)) { com.waypoint.app.ui.screens.settings.CategoriesLoading() } }
 
     @Test fun today_light() = shot("1_today.png", false) { shell("home") { today() } }
     @Test fun today_dark() = shot("1_today.png", true) { shell("home") { today() } }
@@ -179,14 +201,23 @@ class UiPreviewTest {
     @Test fun sync_error_light() = shot("17_today_error_retry.png", false) { shell("home") { syncError(false) } }
     @Test fun sync_error_dark() = shot("17_today_error_retry.png", true) { shell("home") { syncError(false) } }
     @Test fun sync_error_syncing_light() = shot("18_today_error_syncing.png", false, freezeClock = true) { shell("home") { syncError(true) } }
-    /** Behaviour: both buttons are visible, each fires exactly its own callback once, and both are disabled while a sync runs. */
-    @Test fun sync_error_buttons_behave() {
-        var retry = 0; var sync = 0
-        rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(false, { retry++ }, { sync++ }) } } }
-        rule.onNodeWithText("Retry").assertIsDisplayed().performClick()
-        rule.onNodeWithText("Sync calendar").assertIsDisplayed().performClick()
-        org.junit.Assert.assertEquals(1, retry); org.junit.Assert.assertEquals(1, sync)
-    }
+    /** Network error offers only Retry (no Sync calendar). The reconnect flow offers all three. */
+    @Test fun sync_error_network_shows_only_retry() {
+    var retry = 0; var sync = 0
+    rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(false, { retry++ }, { sync++ }) } } }
+    rule.onNodeWithText("Retry").assertIsDisplayed().performClick()
+    org.junit.Assert.assertEquals(1, retry); org.junit.Assert.assertEquals(0, sync)
+    org.junit.Assert.assertTrue(rule.onAllNodesWithText("Sync calendar").fetchSemanticsNodes().isEmpty())
+}
+/** Reconnect flow: Retry, Sync calendar and Reconnect Google each fire exactly their own callback once. */
+@Test fun sync_error_reconnect_flow_buttons_behave() {
+    var retry = 0; var sync = 0; var rec = 0
+    rule.setContent { WaypointTheme(darkTheme = false) { Surface { syncError(false, { retry++ }, { sync++ }, onReconnect = { rec++ }) } } }
+    rule.onNodeWithText("Retry").assertIsDisplayed().performClick()
+    rule.onNodeWithText("Sync calendar").assertIsDisplayed().performClick()
+    rule.onNodeWithText("Reconnect Google").assertIsDisplayed().performClick()
+    org.junit.Assert.assertEquals(1, retry); org.junit.Assert.assertEquals(1, sync); org.junit.Assert.assertEquals(1, rec)
+}
     /** While a sync runs the buttons are disabled and the Sync label is replaced by a spinner. Rendered directly in the syncing state (the clock is frozen because the spinner animates forever). */
     @Test fun sync_error_buttons_disabled_while_syncing() {
         rule.mainClock.autoAdvance = false
@@ -200,8 +231,8 @@ class UiPreviewTest {
     @Test fun today_header_sync_icon() {
         var sync = 0
         rule.setContent { WaypointTheme(darkTheme = false) { Surface {
-            com.waypoint.app.ui.screens.home.TodayContent(today0, LeavePlanState.Live(plan), listOf(e1), {}, {}, {}, {}, now = nowZ, onSync = { sync++ })
-        } } }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalInspectionMode provides true) { com.waypoint.app.ui.screens.home.TodayContent(today0, LeavePlanState.Live(plan), listOf(e1), {}, {}, {}, {}, now = nowZ, onSync = { sync++ })
+        } } } }
         rule.onNodeWithContentDescription("Sync calendar").assertIsDisplayed().performClick()
         org.junit.Assert.assertEquals(1, sync)
     }
@@ -241,7 +272,7 @@ class UiPreviewTest {
             ) {
                 WaypointTheme(darkTheme = false) {
                     Surface { androidx.compose.foundation.layout.Box(Modifier.size(width = 360.dp, height = 420.dp)) {
-                        com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, { _, _, _ -> }, {})
+                        com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, emptyList(), { _, _, _, _ -> }, {})
                     } }
                 }
             }
@@ -255,7 +286,7 @@ class UiPreviewTest {
     /** Quick sheet: expanding "Choose a place" at test-clock times. */
     @Test fun motion_sheet_expand() {
         rule.mainClock.autoAdvance = false
-        rule.setContent { WaypointTheme(darkTheme = false) { Surface { com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, { _, _, _ -> }, {}) } } }
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, emptyList(), { _, _, _, _ -> }, {}) } } }
         rule.mainClock.advanceTimeBy(50)
         rule.onNodeWithText("Choose a place").performClick()
         frames("14_motion_sheet", listOf(16L, 90L, 180L, 400L))

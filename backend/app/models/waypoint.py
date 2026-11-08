@@ -3,6 +3,24 @@
 from datetime import datetime
 from uuid import UUID
 from pydantic import BaseModel, Field
+from typing import Literal
+
+TravelMode = Literal["car", "bicycle", "pedestrian", "metro"]
+
+class TravelModeIn(BaseModel):
+    default_travel_mode: TravelMode = "car"
+
+class EventTravelModeIn(BaseModel):
+    travel_mode: TravelMode | None = None
+
+class TripStartIn(BaseModel):
+    event_id: UUID
+    departed_at: datetime
+    observation_id: UUID | None = None
+
+class TripOutcomeIn(BaseModel):
+    event_id: UUID
+    outcome: Literal["on_time", "late_5_10", "late_15_plus"]
 
 
 class HomeIn(BaseModel):
@@ -18,6 +36,7 @@ class ProfileOut(BaseModel):
     home_lat: float | None = None
     home_lng: float | None = None
     default_buffer_minutes: int = 10
+    default_travel_mode: TravelMode = "car"
 
 
 class BufferIn(BaseModel):
@@ -75,6 +94,7 @@ class RouteSummary(BaseModel):
     traffic_delay_minutes: int
     congested: bool
     polyline: list[tuple[float, float]] = []
+    maps_url: str | None = None
 
 
 class DispatchPlan(BaseModel):
@@ -90,3 +110,12 @@ class DispatchPlan(BaseModel):
     alternative: RouteSummary | None = None
     message: str
     computed_at: datetime
+    travel_mode: TravelMode = "car"
+    travel_low_minutes: int = 0
+    travel_high_minutes: int = 0
+    allowance_minutes: int = 0
+    estimate_note: str = ""
+    requested_depart_at: datetime | None = None
+    observation_id: UUID | None = None
+    get_ready_at: datetime | None = None
+

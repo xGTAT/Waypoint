@@ -61,6 +61,18 @@ class AuthInterceptor(
     }
 }
 
+/**
+ * HTTP logging that never writes tokens. Debug logs only method, URL path (query string hidden: it can hold coordinates) and status (no headers, no bodies);
+ * release logs nothing. Authorization, cookie and key headers are redacted as a second guard.
+ */
+fun safeLoggingInterceptor(
+    debug: Boolean,
+    logger: HttpLoggingInterceptor.Logger = HttpLoggingInterceptor.Logger.DEFAULT,
+): HttpLoggingInterceptor = HttpLoggingInterceptor { line -> logger.log(line.replace(Regex("\\?\\S*"), "?[query hidden]")) }.apply {
+    redactHeader("Authorization"); redactHeader("Cookie"); redactHeader("Set-Cookie"); redactHeader("apikey")
+    level = if (debug) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
@@ -94,13 +106,7 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideOkHttpClient(supabase: SupabaseClient, server: com.waypoint.app.data.ServerAddress): OkHttpClient {
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
-            } else {
-                HttpLoggingInterceptor.Level.NONE
-            }
-        }
+        val loggingInterceptor = safeLoggingInterceptor(BuildConfig.DEBUG)
 
         return OkHttpClient.Builder()
             .addInterceptor(server.interceptor)

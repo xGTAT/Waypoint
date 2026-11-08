@@ -1,5 +1,25 @@
 package com.waypoint.app.ui.screens.home
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw as LuRefreshCw
+import com.composables.icons.lucide.Settings as LuSettings
+import com.composables.icons.lucide.TriangleAlert as LuTriangleAlert
+
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.clickable
+
+import androidx.compose.ui.draw.alpha
+
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,10 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,7 +47,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,6 +61,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.waypoint.app.data.model.CalendarEventDto
 import com.waypoint.app.ui.design.EventRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onSizeChanged
 import com.waypoint.app.ui.design.ScreenHeader
 import com.waypoint.app.ui.design.SectionHeader
 import com.waypoint.app.ui.screens.schedule.EventSheet
@@ -69,21 +86,124 @@ fun TodayContent(
     today: LocalDate, leave: LeavePlanState, events: List<CalendarEventDto>,
     onSettings: () -> Unit, onRefreshLeave: () -> Unit, onSetPlace: () -> Unit, onEvent: (CalendarEventDto) -> Unit,
     now: ZonedDateTime = ZonedDateTime.now(),
-    onSync: () -> Unit = {}, isSyncing: Boolean = false,
+    onSync: () -> Unit = {}, isSyncing: Boolean = false, onBannerDp: (Float) -> Unit = {},
+    later: List<LaterPlan> = emptyList(),
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val mapEv = events.firstOrNull { it.lat != null && it.lng != null }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+val sheetStart = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetStart(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
+    val scrollSt = androidx.compose.foundation.rememberScrollState()
+val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(sheetStart) }
+    com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = (leave as? LeavePlanState.Live)?.plan?.usual?.polyline.orEmpty(), alt = (leave as? LeavePlanState.Live)?.plan?.alternative?.polyline.orEmpty(), more = later.mapNotNull { (it.state as? LeavePlanState.Live)?.plan?.usual?.polyline })
+        var pillOpen by remember { mutableStateOf(false) }
+        // The pill leads with the first event's plan, or the first later plan when the first event has no place.
+        val pillPlan = LaterSelection.pillPlan(leave, later)
+        pillPlan?.let { pp ->
+            val t = java.time.OffsetDateTime.parse(pp.leaveAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+            androidx.compose.material3.Surface(
+                modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 48.dp).clickable { pillOpen = !pillOpen }.minimumInteractiveComponentSize().zIndex(10f).alpha(if (scrollSt.value > 40) 0f else 1f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 6.dp
+            ) {
+                val pillCtx = androidx.compose.ui.platform.LocalContext.current
+                var exactOk by remember { mutableStateOf(com.waypoint.app.alerts.AlertScheduler.exactAllowed(pillCtx)) }
+                var notifOk by remember { mutableStateOf(com.waypoint.app.alerts.Notifier.canNotify(pillCtx)) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                    exactOk = com.waypoint.app.alerts.AlertScheduler.exactAllowed(pillCtx); notifOk = com.waypoint.app.alerts.Notifier.canNotify(pillCtx)
+                    onPauseOrDispose { }
+                }
+                val missingPerms = com.waypoint.app.alerts.AlertPolicy.missingPermissions(exactOk, notifOk)
+                var showPermNote by remember { mutableStateOf(false) }
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.Text((if (java.time.Duration.between(java.time.OffsetDateTime.parse(pp.computedAt).toInstant(), java.time.Instant.now()).toMinutes() >= 10) "Was $t" else "Leave at $t"), color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = if (missingPerms.isEmpty()) 16.dp else 6.dp))
+                    if (missingPerms.isNotEmpty()) {
+                        // Small tappable badge: tap explains which alert permission is off. Its own clickable, so the pill does not toggle.
+                        androidx.compose.material3.Icon(Lucide.LuTriangleAlert, contentDescription = "Alert permission warning", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.minimumInteractiveComponentSize().padding(end = 8.dp).size(18.dp).clickable { showPermNote = true })
+                    }
+                }
+                if (showPermNote) {
+                    val note = missingPerms.map { if (it == "exact_alarms") "Exact alarms are off, so leave alerts may arrive a few minutes late." else "Notifications are off, so you won't see leave alerts." }.joinToString("\n") + "\n\nTurn them on from the Places tab, or in Android Settings."
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { showPermNote = false },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { showPermNote = false }) { androidx.compose.material3.Text("OK") } },
+                        title = { androidx.compose.material3.Text("Alerts may not reach you") },
+                        text = { androidx.compose.material3.Text(note) },
+                    )
+                }
+            }
+        }
+    if (pillOpen && pillPlan != null && scrollSt.value <= 40) { Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 96.dp, start = 12.dp, end = 12.dp).zIndex(11f)) {
+        // Bounded height + scroll so every row (and its Maps button) is reachable at any font size or viewport; the pill above stays put and tapping it collapses the card.
+        // Available height = the measured height of this screen's content box (the nav host already ends above the bottom bar and the status bar is padded)
+        // minus the 96dp top offset applied to the Box above. No bottom margin: a gap there showed the list text under the card. No forced minimum, so a very small viewport scrolls instead of overflowing.
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
+                if (leave is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier, now = now)
+            }
+        } } }
+    var boxHpx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        Column(Modifier.fillMaxSize().onSizeChanged { boxHpx = it.height }) {
+                val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
+                val dens = androidx.compose.ui.platform.LocalDensity.current.density
+        val reducedMotionOn = com.waypoint.app.ui.design.rememberReducedMotion()
+        androidx.activity.compose.PredictiveBackHandler(enabled = sheetTop.value < sheetStart - 1f) { backEvents ->
+            val backFrom = sheetTop.value
+            try {
+                backEvents.collect { ev -> if (!reducedMotionOn) sheetTop.snapTo(backFrom + (sheetStart - backFrom) * ev.progress * 0.4f) }
+                sheetTop.animateTo(sheetStart)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                sheetTop.animateTo(backFrom)
+                throw e
+            }
+        }
+                Spacer(Modifier.height(sheetTop.value.dp))
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth().height(((boxHpx / dens) - sheetTop.value).coerceAtLeast(0f).dp), color = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetColor(), shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp, topEnd = com.waypoint.app.ui.screens.home.components.HomeLayout.SHEET_CORNER_DP.dp)) {
+    Column(Modifier.verticalScroll(scrollSt)) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth().height(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_ROW_DP.dp)
+                            .draggable(
+                                orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                                state = androidx.compose.foundation.gestures.rememberDraggableState { d ->
+                                    sheetScope.launch { sheetTop.snapTo((sheetTop.value + d / dens).coerceIn(130f, 560f)) }
+                                },
+                                onDragStopped = {
+                                    sheetScope.launch {
+                                        val a = listOf(130f, 260f, sheetStart, 560f).minByOrNull { kotlin.math.abs(it - sheetTop.value) }!!
+                                        sheetTop.animateTo(a)
+                                    }
+                                }
+                            )
+                            .semantics { contentDescription = "Drag handle"; customActions = listOf(
+androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the list") { sheetScope.launch { sheetTop.animateTo(130f) }; true },
+androidx.compose.ui.semantics.CustomAccessibilityAction("Show more of the map") { sheetScope.launch { sheetTop.animateTo(560f) }; true }) },
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.width(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_WIDTH_DP.dp).height(com.waypoint.app.ui.screens.home.components.HomeLayout.HANDLE_HEIGHT_DP.dp).background(
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+                                androidx.compose.foundation.shape.RoundedCornerShape(2.dp)))
+                    }
         ScreenHeader(today.format(kickerFormatter), "Today") {
             IconButton(onClick = onSync, enabled = !isSyncing) {
                 if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Outlined.Sync, "Sync calendar")
+                else Icon(Lucide.LuRefreshCw, "Sync calendar")
             }
-            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
+            IconButton(onClick = onSettings) { Icon(Lucide.LuSettings, "Settings") }
         }
-        LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
+        val bannerDensity = androidx.compose.ui.platform.LocalDensity.current.density
+        Box(Modifier.fillMaxWidth().onSizeChanged { onBannerDp(it.height / bannerDensity) }) {
+            if (leave !is LeavePlanState.Live) LeaveBanner(leave, onRefreshLeave, onSetPlace, Modifier.padding(horizontal = 20.dp), now = now)
+        }
         Spacer(Modifier.height(20.dp))
-        SectionHeader("Your day", if (events.size == 1) "1 event" else "${events.size} events")
-        events.forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
+        val upcoming = upcomingOnly(events)
+        SectionHeader("Your day", if (upcoming.isEmpty()) "Nothing left today" else if (upcoming.size == 1) "1 event" else "${upcoming.size} events")
+        upcoming.forEachIndexed { i, e -> EventRow(e, { onEvent(e) }, i) }
         Spacer(Modifier.height(24.dp))
+    }
+    }
+    }
     }
 }
 
@@ -93,7 +213,7 @@ fun SyncErrorBody(message: String, isSyncing: Boolean, onRetry: () -> Unit, onSy
     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
         androidx.compose.material3.Button(onClick = onRetry, enabled = !isSyncing) { Text("Retry") }
-        androidx.compose.material3.OutlinedButton(onClick = onSync, enabled = !isSyncing) {
+        if (onReconnect != null) androidx.compose.material3.OutlinedButton(onClick = onSync, enabled = !isSyncing) {
             if (isSyncing) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             else Text("Sync calendar")
         }
@@ -110,31 +230,41 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     schedule: ScheduleViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.loadEvents() }
+    val realUiState by viewModel.uiState.collectAsState()
+    val uiState = debugHomeState(realUiState)
+    val shapeCtx = androidx.compose.ui.platform.LocalContext.current
+    val shapeKey = remember { com.waypoint.app.ui.screens.home.components.HomeShapeCache.key(shapeCtx, viewModel.accountId()) }
+    val skeletonShape = remember { debugHomeShape(shapeCtx) ?: shapeKey?.let { com.waypoint.app.ui.screens.home.components.HomeShapeCache.read(shapeCtx, it) } }
+    var bannerDp by remember { mutableStateOf<Float?>(null) }
+    val loadedCount = (uiState as? HomeUiState.Success)?.events?.size
+    androidx.compose.runtime.LaunchedEffect(bannerDp, loadedCount) {
+        val b = bannerDp
+        if (shapeKey != null && b != null && loadedCount != null && !debugHomeActive(shapeCtx)) {
+            com.waypoint.app.ui.screens.home.components.HomeShapeCache.write(shapeCtx, shapeKey, com.waypoint.app.ui.screens.home.components.HomeShape(b, loadedCount))
+        }
+    }
     val isSyncing by viewModel.isSyncing.collectAsState()
     val leave by viewModel.leave.collectAsState()
+    val later by viewModel.later.collectAsState()
     val sched by schedule.state.collectAsState()
     var selected by remember { mutableStateOf<CalendarEventDto?>(null) }
     val notice by viewModel.notice.collectAsState()
 
-    PullToRefreshBox(
-        isRefreshing = isSyncing,
-        onRefresh = { viewModel.syncCalendar() },
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-    ) {
+    Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         when (val state = uiState) {
-            is HomeUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is HomeUiState.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            is HomeUiState.Loading -> com.waypoint.app.ui.screens.home.components.DelayedHomeSkeleton(skeletonShape)
+            is HomeUiState.Error -> com.waypoint.app.ui.screens.home.components.ErrorWithMap {
                 SyncErrorBody(state.message, isSyncing, onRetry = { viewModel.loadEvents() }, onSync = { viewModel.syncCalendar() },
                     onReconnect = if (state.needsReconnect) ({ viewModel.reconnectGoogle() }) else null)
             }
             is HomeUiState.Success ->
-                if (state.events.isEmpty()) EmptyState(onSyncClick = { viewModel.syncCalendar() })
-                else TodayContent(
+                TodayContent(
                     LocalDate.now(), leave, state.events,
                     onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
-                    onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing,
-                    onEvent = { selected = it; schedule.loadPlan(it.id) },
+                    onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing, onBannerDp = { bannerDp = it },
+                    later = later,
+                    onEvent = { selected = it; schedule.refresh(); schedule.loadPlan(it.id) },
                 )
         }
         notice?.let { n ->
@@ -152,4 +282,11 @@ fun HomeScreen(
     selected?.let { ev ->
         EventSheet(ev, sched, schedule, onClose = { selected = null; viewModel.loadEvents() }, onOpenPlaces = onOpenPlaces)
     }
+}
+
+
+// Today shows only what is still ahead: events already ended are dropped (they stay visible on the Week tab).
+private fun upcomingOnly(events: List<com.waypoint.app.data.model.CalendarEventDto>): List<com.waypoint.app.data.model.CalendarEventDto> {
+    val now = java.time.OffsetDateTime.now()
+    return events.filter { e -> try { !java.time.OffsetDateTime.parse(e.endTime).isBefore(now) } catch (_: Exception) { true } }
 }

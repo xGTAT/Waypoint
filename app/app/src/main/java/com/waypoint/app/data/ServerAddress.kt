@@ -15,7 +15,7 @@ import javax.inject.Singleton
 class ServerAddress @Inject constructor(@ApplicationContext ctx: Context) {
     private val prefs = ctx.getSharedPreferences("server", Context.MODE_PRIVATE)
 
-    fun current(): String = prefs.getString("url", null) ?: BuildConfig.BACKEND_BASE_URL
+    fun current(): String = BuildConfig.BACKEND_BASE_URL
 
     /** Returns an error message, or null when saved. */
     fun set(raw: String): String? {

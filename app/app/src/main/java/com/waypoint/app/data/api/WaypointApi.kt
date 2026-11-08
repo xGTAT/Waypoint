@@ -9,6 +9,7 @@ import com.waypoint.app.data.model.GoogleTokenResponse
 import com.waypoint.app.data.model.SyncResponse
 import com.waypoint.app.data.model.*
 import retrofit2.http.Body
+import retrofit2.http.Header
 import retrofit2.http.PUT
 import retrofit2.http.Query
 import retrofit2.http.DELETE
@@ -36,19 +37,32 @@ interface WaypointApi {
     suspend fun syncCalendar(): SyncResponse
 
     @GET("/calendar/events")
-    suspend fun getTodaysEvents(): List<CalendarEventDto>
+    suspend fun getTodaysEvents(@Query("tz_offset_min") tzOffsetMin: Int = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000): List<CalendarEventDto>
 
     @GET("/calendar/range")
     suspend fun getRange(
         @Query("days") days: Int = 14,
         @Query("needs_location") needsLocation: Boolean = false,
+        @Query("tz_offset_min") tzOffsetMin: Int = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000,
     ): List<CalendarEventDto>
+
+    @POST("/calendar/events")
+    suspend fun createEvent(@Body body: EventCreateRequest): CalendarEventDto
+
+    @DELETE("/calendar/events/{id}")
+    suspend fun deleteEvent(@Path("id") id: String)
 
     @PUT("/calendar/events/{id}/location")
     suspend fun setEventLocation(@Path("id") id: String, @Body body: EventLocationRequest)
 
     @POST("/calendar/events/assign-place")
     suspend fun assignPlace(@Body body: BulkAssignRequest): AssignResultDto
+
+    @DELETE("/calendar/events/{id}/location")
+    suspend fun clearEventLocation(@Path("id") id: String)
+
+    @PUT("/calendar/events/{id}/category")
+    suspend fun setEventCategory(@Path("id") id: String, @Body body: CategoryAssignRequest)
 
     @PUT("/calendar/events/{id}/buffer")
     suspend fun setEventBuffer(@Path("id") id: String, @Body body: BufferOverrideRequest)
@@ -67,7 +81,10 @@ interface WaypointApi {
     suspend fun getPlaces(): List<PlaceDto>
 
     @POST("/places")
-    suspend fun createPlace(@Body body: PlaceRequest): PlaceDto
+    suspend fun createPlace(@Header("Idempotency-Key") key: String, @Body body: PlaceRequest): PlaceDto
+
+    @DELETE("/data/saved")
+    suspend fun deleteSavedData(@Header("X-Confirm-Delete") confirm: String)
 
     @DELETE("/places/{id}")
     suspend fun deletePlace(@Path("id") id: String)
@@ -76,11 +93,20 @@ interface WaypointApi {
     suspend fun searchAddress(@Query("q") q: String): List<GeocodeResultDto>
 
     // ── Dispatch ─────────────────────────────────────────────
+    @PUT("/profile/travel-mode")
+    suspend fun setPreferredMode(@Body body: PreferredModeRequest): ProfileDto
+    @PUT("/calendar/events/{id}/travel-mode")
+    suspend fun setEventMode(@Path("id") id: String, @Body body: EventModeRequest)
+    @POST("/dispatch/trip-start")
+    suspend fun tripStart(@Body body: TripStartRequest)
+    @POST("/dispatch/trip-outcome")
+    suspend fun tripOutcome(@Body body: TripOutcomeRequest)
+
     @GET("/dispatch/plan/{id}")
-    suspend fun getPlan(@Path("id") id: String): DispatchPlanDto
+    suspend fun getPlan(@Path("id") id: String, @retrofit2.http.Query("polyline") polyline: Boolean, @retrofit2.http.Query("origin") origin: String): DispatchPlanDto
 
     @POST("/dispatch/location")
-    suspend fun postLocation(@Query("lat") lat: Double, @Query("lng") lng: Double)
+    suspend fun postLocation(@Query("lat") lat: Double, @Query("lng") lng: Double, @Query("age_s") ageSeconds: Long?)
 
     // ── Preferences ──────────────────────────────────────────
     @GET("/preferences/categories")
@@ -88,6 +114,7 @@ interface WaypointApi {
 
     @POST("/preferences/categories")
     suspend fun createCategory(
+        @Header("Idempotency-Key") key: String? = null,
         @Body body: CategoryCreateRequest,
     ): CategoryDto
 
@@ -106,3 +133,4 @@ interface WaypointApi {
     @GET("/health")
     suspend fun healthCheck(): Map<String, String>
 }
+

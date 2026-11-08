@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.rememberNavController
 import com.waypoint.app.data.repository.AuthRepository
+import com.waypoint.app.data.repository.CalendarRepository
+import com.waypoint.app.ui.screens.home.DebugRouteFixture
+import com.waypoint.app.ui.screens.home.HomePrefetch
 import com.waypoint.app.ui.navigation.WaypointNavHost
 import com.waypoint.app.ui.theme.WaypointTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -26,17 +29,40 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    /** Text shared into the app (Share -> Waypoint), waiting for the confirm screen. */
+    private val pendingShareText = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    private fun extractShare(intent: android.content.Intent?) {
+        if (intent?.action == android.content.Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let {
+                pendingShareText.value = it
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // Deep links (e.g. the Supabase OAuth callback) also arrive here when this
+        // singleTop activity is already on top - handleDeeplinks ignores non-auth intents.
+        supabaseClient.handleDeeplinks(intent)
+        extractShare(intent)
+    }
+
     @Inject
     lateinit var authRepository: AuthRepository
 
     @Inject
     lateinit var supabaseClient: SupabaseClient
 
+    @Inject
+    lateinit var calendarRepository: CalendarRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
         supabaseClient.handleDeeplinks(intent)
+        extractShare(intent)
 
         enableEdgeToEdge()
 
@@ -64,11 +90,25 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (isLoggedIn != null) {
+                        // Events-only prefetch: start before Home exists so its first load can reuse it.
+                        remember(isLoggedIn) {
+                            if (isLoggedIn == true) {
+                                authRepository.currentUserId?.let { uid ->
+                                    HomePrefetch.start(uid, DebugRouteFixture.active(applicationContext)) { calendarRepository.getTodaysEvents() }
+                                }
+                            }
+                        }
                         val navController = rememberNavController()
                         WaypointNavHost(
                             navController = navController,
                             isLoggedIn = isLoggedIn!!,
+                            pendingShareText = pendingShareText.value,
+                            onShareConsumed = { pendingShareText.value = null },
                         )
+                        if (isLoggedIn == true) {
+                            com.waypoint.app.alerts.BatteryPromptEffect()
+                            com.waypoint.app.alerts.MissedAlertEffect()
+                        }
                     }
                 }
             }
