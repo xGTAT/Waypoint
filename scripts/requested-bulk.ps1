@@ -5,7 +5,7 @@ $log='D:\requested-bulk-build.log'
 '=== BULK requested changes '+(Get-Date) | Out-File waypoint-bulk-bugs.txt -Append
 & $adb devices -l | Out-File waypoint-bulk-bugs.txt -Append
 Set-Location app
-& .\gradlew.bat --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease -PwaypointSignedDebug=true -PwaypointDebugUrl=https://waypoint-taupe-two.vercel.app -PwaypointReleaseUrl=https://waypoint-taupe-two.vercel.app *> $log
+& .\gradlew.bat --no-daemon --continue --max-workers=2 :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease -PwaypointSignedDebug=true -PwaypointDebugUrl=https://waypoint-taupe-two.vercel.app -PwaypointReleaseUrl=https://waypoint-taupe-two.vercel.app *> $log
 "COMPILE_EXIT=$LASTEXITCODE" | Add-Content $log
 Set-Location ..
 Get-Content $log -Tail 12
