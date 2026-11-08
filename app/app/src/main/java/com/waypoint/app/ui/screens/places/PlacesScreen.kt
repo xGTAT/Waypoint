@@ -212,6 +212,7 @@ internal fun SearchDialog(
     var locationError by remember { mutableStateOf<String?>(null) }
     var locating by remember { mutableStateOf(false) }
     var resumeLocation by remember { mutableStateOf(false) }
+    var deniedPermanently by remember { mutableStateOf(false) }
     val lm = remember { ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager }
     val scope = rememberCoroutineScope()
     fun locate() {
@@ -254,7 +255,11 @@ internal fun SearchDialog(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if(grants.values.any { it }) {
             if(lm.isLocationEnabled) locate() else { resumeLocation=true; enableLocation.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
-        } else locationError="Location wasn't allowed. Tap again to allow it, or search an address."
+        } else {
+            val activity=ctx as? android.app.Activity
+            deniedPermanently=activity!=null && !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity,Manifest.permission.ACCESS_COARSE_LOCATION)
+            locationError=if(deniedPermanently) "Location wasn't allowed. Open app settings to enable it, or search an address." else "Location wasn't allowed. Tap again to allow it, or search an address."
+        }
     }
 
     AlertDialog(
@@ -272,6 +277,7 @@ internal fun SearchDialog(
                     else locate()
                 }) { Icon(Lucide.LuLocateFixed,null,Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if(locating) "Finding location..." else "Use current location") }
                 locationError?.let { Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium) }
+                if(deniedPermanently) TextButton(onClick={ ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:${ctx.packageName}"))) }) { Text("Open app settings") }
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 if (!searching && error == null && attempted && results.isEmpty())

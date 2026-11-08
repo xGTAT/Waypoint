@@ -69,10 +69,10 @@ class PlanRepository @Inject constructor(private val api: WaypointApi, private v
     suspend fun search(q: String) = api.searchAddress(q)
 
     suspend fun setHome(name: String, address: String?, lat: Double, lng: Double) =
-        api.setHome(HomeRequest(name, address, lat, lng)).also { invalidate() }
+        api.setHome(HomeRequest(name, address, lat, lng)).also { p -> invalidate(); profileCache=System.currentTimeMillis() to p; saved?.write("profile",ProfileDto::class.java,p) }
 
     suspend fun setDefaultBuffer(min: Int) =
-        api.setDefaultBuffer(BufferRequest(min)).also { invalidate() }
+        api.setDefaultBuffer(BufferRequest(min)).also { p -> invalidate(); profileCache=System.currentTimeMillis() to p; saved?.write("profile",ProfileDto::class.java,p) }
 
     suspend fun addPlace(key: String, name: String, address: String?, lat: Double, lng: Double) =
         api.createPlace(key, PlaceRequest(name, address, lat, lng)).also { invalidate() }
@@ -105,7 +105,7 @@ class PlanRepository @Inject constructor(private val api: WaypointApi, private v
 
     /** Live traffic leave time. Not cached here: the backend keeps one plan per event for a short window, so repeat reads are free. polyline = true also asks for the route geometry for the map. origin "home" plans from the saved home even when the phone location is fresh; "auto" (alerts) keeps the old rule. */
     suspend fun setPreferredMode(mode: String): ProfileDto {
-        val p = api.setPreferredMode(PreferredModeRequest(mode)); invalidate(); return p
+        val p = api.setPreferredMode(PreferredModeRequest(mode)); invalidate(); profileCache=System.currentTimeMillis() to p; saved?.write("profile",ProfileDto::class.java,p); return p
     }
     suspend fun setEventMode(eventId: String, mode: String?) {
         api.setEventMode(eventId, EventModeRequest(mode)); invalidate()

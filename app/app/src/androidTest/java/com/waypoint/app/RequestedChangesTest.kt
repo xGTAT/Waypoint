@@ -20,13 +20,14 @@ import org.junit.Test
 import org.junit.Assert.*
 import java.io.File
 
+@org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
 class RequestedChangesTest {
     @get:Rule val ui=createComposeRule()
     private val ctx get()=InstrumentationRegistry.getInstrumentation().targetContext
     private fun shot(name:String) {
         ui.waitForIdle()
         val f=File(ctx.filesDir,"bulk-$name.png")
-        f.outputStream().use { ui.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot(f)
     }
     @Test fun settingsModesHaveSelectedAndDisabledButtons() {
         ui.setContent { var mode by remember { mutableStateOf<String?>("car") }; com.waypoint.app.ui.theme.WaypointTheme { ModePicker(mode,"Preferred mode",metroAvailable=false) { mode=it } } }
@@ -53,7 +54,10 @@ class RequestedChangesTest {
         ui.setContent { com.waypoint.app.ui.theme.WaypointTheme { SearchDialog(Target.PLACE,emptyList(),false,false,null,{}, {}, { _,_-> }) } }
         ui.onNodeWithText("Use current location").performClick()
         val device=androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        assertTrue("Expected native Android permission prompt",device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg("com.android.permissioncontroller")),5000))
+        val prompt=device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg(java.util.regex.Pattern.compile(".*permissioncontroller.*"))),5000)
+        device.takeScreenshot(File(ctx.filesDir,"bulk-native-permission.png"))
+        device.dumpWindowHierarchy(File(ctx.filesDir,"bulk-native-permission.xml"))
+        assertTrue("Expected native Android permission prompt",prompt)
         device.pressBack()
     }
     @Test fun recreatedCacheKeepsPlacesAndSeparatesAccounts() {
@@ -74,7 +78,7 @@ class RequestedChangesTest {
         ui.onNodeWithText("Metro").assertIsDisplayed()
         shot("large-text")
     }
-    @Test fun deviceLocationOffOpensNativeLocationSettings() {
+    @Test fun zDeviceLocationOffOpensNativeLocationSettings() {
         val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
         automation.executeShellCommand("pm grant ${ctx.packageName} android.permission.ACCESS_COARSE_LOCATION").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
         automation.executeShellCommand("cmd location set-location-enabled false").use { android.os.ParcelFileDescriptor.AutoCloseInputStream(it).readBytes() }
@@ -82,7 +86,10 @@ class RequestedChangesTest {
             ui.setContent { com.waypoint.app.ui.theme.WaypointTheme { SearchDialog(Target.PLACE,emptyList(),false,false,null,{}, {}, { _,_-> }) } }
             ui.onNodeWithText("Use current location").performClick()
             val device=androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            assertTrue(device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg("com.android.settings")),5000))
+            val settings=device.wait(androidx.test.uiautomator.Until.hasObject(androidx.test.uiautomator.By.pkg("com.android.settings")),5000)
+            device.takeScreenshot(File(ctx.filesDir,"bulk-native-settings.png"))
+            device.dumpWindowHierarchy(File(ctx.filesDir,"bulk-native-settings.xml"))
+            assertTrue("Expected location settings",settings)
             device.pressBack()
         } finally { automation.executeShellCommand("cmd location set-location-enabled true").close() }
     }
