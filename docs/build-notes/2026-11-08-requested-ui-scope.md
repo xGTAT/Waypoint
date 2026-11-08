@@ -11,3 +11,9 @@ Implementation:
 - Remove dead login server state; existing Places server control remains DEBUG-only and is removed by release build shrinking.
 
 Validation in progress, not yet a completion claim. Laptop root waypoint-bulk-bugs.txt is the testing log; earlier log preserved as waypoint-bulk-bugs-before-2004.txt. First compile gate found positional parameter incompatibility with old sheet preview tests, logged then fixed in batch. Backend136passed1skipped. All runtime visual and emulator evidence still pending.
+
+Code-review findings queued for the post-pass bulk fix (do not silently claim covered):
+- Cache invalidation clears all display snapshots; mutations such as setting home must repopulate saved profile so reopen immediately after mutation does not lose the warm snapshot.
+- Persistent profile may be available while places fetch is unavailable; avoid hiding usable data behind the combined loaded flag.
+- Metro initial eligibility checks station coverage and broad hours, but should use the backend's graph/service-time calculation to disable unavailable late/same-station trips accurately.
+- Native permission denial after repeated refusal needs an app-settings recovery route rather than an endless request loop.
