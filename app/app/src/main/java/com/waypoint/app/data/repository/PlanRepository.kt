@@ -18,6 +18,9 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
 
     /** Bumped by invalidate(); a read that began before it must not refill the cache. */
     @Volatile private var generation = 0
+
+    /** Changes made on Week/Places invalidate Today on its next return. */
+    val changeVersion: Int get() = generation
     private val rangeCache = HashMap<Int, Pair<Long, List<CalendarEventDto>>>()
     private var placesCache: Pair<Long, List<PlaceDto>>? = null
     private var profileCache: Pair<Long, ProfileDto>? = null

@@ -139,6 +139,17 @@ class HomeViewModel @Inject constructor(
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    private var loadedDay: java.time.LocalDate? = null
+    private var loadedVersion: Int? = null
+
+    /** Ordinary tab returns reuse data; a new day or an edit elsewhere refreshes in place. */
+    fun onVisible() {
+        if (uiState.value is HomeUiState.Success && todayNeedsReload(
+                loadedDay, java.time.LocalDate.now(), loadedVersion, planRepository.changeVersion)) {
+            startLoad(usePrefetch = false, showLoading = false)
+        }
+    }
+
     // Initialize before init starts the load, so the in-flight handle is not reset.
     private var loadJob: kotlinx.coroutines.Job? = null
 
@@ -158,14 +169,17 @@ class HomeViewModel @Inject constructor(
     fun loadEvents() = startLoad(usePrefetch = false)
 
     /** usePrefetch is true only for the first load from init; refresh, retry and sync never reuse it. */
-    private fun startLoad(usePrefetch: Boolean) {
+    private fun startLoad(usePrefetch: Boolean, showLoading: Boolean = true) {
         if (DebugRouteFixture.active(ctx)) { applyRouteFixture(); return }
         if (loadJob?.isActive == true) return  // ignore taps while a load is running
         val pre = if (usePrefetch) HomePrefetch.consume(authRepository.currentUserId) else null
+        val day = java.time.LocalDate.now()
+        val version = planRepository.changeVersion
         loadJob = viewModelScope.launch {
-            _uiState.value = HomeUiState.Loading
+            if (showLoading) _uiState.value = HomeUiState.Loading
             try {
                 val events = pre?.await()?.getOrThrow() ?: kotlinx.coroutines.withTimeout(20000) { calendarRepository.getTodaysEvents() }
+                loadedDay = day; loadedVersion = version
                 _uiState.value = HomeUiState.Success(events); loadLeavePlan(events)
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 _uiState.value = HomeUiState.Error("Waypoint is taking too long to respond. Check your connection and try again.", false)
