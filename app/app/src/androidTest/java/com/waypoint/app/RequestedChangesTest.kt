@@ -50,9 +50,6 @@ class RequestedChangesTest {
         shot("place-dialog")
     }
     @Test fun locationTapOpensAndroidPermissionPrompt() {
-        val pkg=ctx.packageName
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("pm revoke $pkg android.permission.ACCESS_FINE_LOCATION").close()
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("pm revoke $pkg android.permission.ACCESS_COARSE_LOCATION").close()
         ui.setContent { MaterialTheme { SearchDialog(Target.PLACE,emptyList(),false,false,null,{}, {}, { _,_-> }) } }
         ui.onNodeWithText("Use current location").performClick()
         val device=androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
