@@ -251,8 +251,8 @@ private fun RoundStep(icon: ImageVector, desc: String, onClick: () -> Unit) {
 fun EventSheetContent(
     ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean, general: Int,
     categories: List<CategoryDto> = emptyList(),
-    homeLat: Double? = null, homeLng: Double? = null,
     onSave: (placeId: String?, applyAll: Boolean, buffer: Int?, categoryId: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier, onModeSave: (String?) -> Unit = {},
+    homeLat: Double? = null, homeLng: Double? = null,
 ) {
     var chosenMode by remember(ev.id) { mutableStateOf(ev.travelMode) }
     var chosen by remember { mutableStateOf(ev.placeId) }

@@ -3,3 +3,4 @@ Implementation phase: mode icon buttons/disabled states, current-location native
 Testing order: complete code, compile, run all unit/backend tests and all targeted emulator cases, log findings during pass without fixing, then bulk-fix and retest.
 Test scope: mode settings and event overrides, unavailable Bike/Metro, Metro supported coverage, location permission allow/deny/device-location-off, warm and killed-process reopen, sign-out account isolation, no dev UI, light/dark/large text, Today switch regression.
 Findings (append during bulk pass):
+20:11 Compile gate: EventSheetContent new optional coordinates inserted before positional callbacks broke UiPreviewTest call sites. Logged after full compile attempt. Bulk compile fix: move new optional parameters to end to preserve API compatibility. No runtime pass could run before compile gate.
