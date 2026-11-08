@@ -35,7 +35,7 @@ class SettingsViewModel @Inject constructor(
     private val planRepo: com.waypoint.app.data.repository.PlanRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SettingsUiState())
+    private val _uiState = MutableStateFlow(SettingsUiState(categories=preferencesRepo.peekCategories().orEmpty(), preferredMode=planRepo.peekProfile()?.defaultTravelMode ?: "car", homeLat=planRepo.peekProfile()?.homeLat, homeLng=planRepo.peekProfile()?.homeLng, isLoading=preferencesRepo.peekCategories()==null))
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     fun accountId(): String? = authRepo.currentUserId
@@ -48,7 +48,7 @@ class SettingsViewModel @Inject constructor(
 
     fun loadCategories() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = _uiState.value.copy(isLoading = preferencesRepo.peekCategories()==null)
             try {
                 val profile = planRepo.profile()
                 val mode = profile.defaultTravelMode

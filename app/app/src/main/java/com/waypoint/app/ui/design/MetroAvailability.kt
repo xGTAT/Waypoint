@@ -18,6 +18,15 @@ object MetroAvailability {
         if(lat==null || lng==null) return emptySet()
         return stations(ctx).mapIndexedNotNull { i,p -> if(distance(lat,lng,p.first,p.second)*1.4<=1500) i else null }.toSet()
     }
+    @android.annotation.SuppressLint("MissingPermission")
+    fun origin(ctx:Context,homeLat:Double?,homeLng:Double?):Pair<Double?,Double?> {
+        if(!com.waypoint.app.alerts.OriginModeStore.get(ctx)) return homeLat to homeLng
+        return runCatching {
+            val lm=ctx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+            val fix=lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.elapsedRealtimeNanos }
+            if(fix!=null && (android.os.SystemClock.elapsedRealtimeNanos()-fix.elapsedRealtimeNanos) in 0..60_000_000_000L) fix.latitude to fix.longitude else null to null
+        }.getOrDefault(null to null)
+    }
     fun home(ctx:Context,lat:Double?,lng:Double?)=runCatching { near(ctx,lat,lng).isNotEmpty() }.getOrDefault(false)
     fun event(ctx:Context,homeLat:Double?,homeLng:Double?,lat:Double?,lng:Double?,start:String):Boolean=runCatching {
         val origin=near(ctx,homeLat,homeLng);val destination=near(ctx,lat,lng)

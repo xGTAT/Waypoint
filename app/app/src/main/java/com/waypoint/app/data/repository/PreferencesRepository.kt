@@ -10,9 +10,13 @@ import javax.inject.Singleton
 @Singleton
 class PreferencesRepository @Inject constructor(
     private val api: WaypointApi,
+    private val saved: com.waypoint.app.data.SavedReadCache? = null,
 ) {
+    private val listType=com.squareup.moshi.Types.newParameterizedType(List::class.java,CategoryDto::class.java)
+    fun peekCategories(): List<CategoryDto>? = saved?.read("categories",listType)
     suspend fun getCategories(): List<CategoryDto> {
-        return api.getCategories()
+        val scope=saved?.scope()
+        return api.getCategories().also { saved?.write("categories",listType,it,scope) }
     }
 
     /** One key per create intent: a retry of the same category reuses it, so the server returns the first result. */
@@ -25,6 +29,7 @@ class PreferencesRepository @Inject constructor(
             body = CategoryCreateRequest(name = name, bufferMinutes = bufferMinutes),
         )
         synchronized(this) { intent.clear() }
+        saved?.remove("categories")
         return made
     }
 
@@ -35,10 +40,11 @@ class PreferencesRepository @Inject constructor(
         return api.updateCategory(
             categoryId = categoryId,
             body = CategoryUpdateRequest(bufferMinutes = bufferMinutes),
-        )
+        ).also { saved?.remove("categories") }
     }
 
     suspend fun deleteCategory(categoryId: Int) {
         api.deleteCategory(categoryId = categoryId)
+        saved?.remove("categories")
     }
 }

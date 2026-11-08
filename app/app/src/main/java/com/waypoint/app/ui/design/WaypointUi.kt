@@ -307,8 +307,11 @@ fun EventSheetContent(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+        val modeCtx=androidx.compose.ui.platform.LocalContext.current
+        val origin=MetroAvailability.origin(modeCtx,homeLat,homeLng)
+        val destination=places.firstOrNull { it.id==chosen }
         ModePicker(chosenMode, "Getting there by", allowDefault = true,
-            metroAvailable = MetroAvailability.event(androidx.compose.ui.platform.LocalContext.current, homeLat, homeLng, ev.lat, ev.lng, ev.startTime), onChange = { chosenMode = it })
+            metroAvailable = MetroAvailability.event(modeCtx, origin.first, origin.second, destination?.lat ?: ev.lat, destination?.lng ?: ev.lng, ev.startTime), onChange = { chosenMode = it })
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         SheetRow(Lucide.LuClock, "Arrive early", "General is $general min") {
