@@ -5,6 +5,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -27,10 +29,12 @@ class RequestedChangesTest {
     private fun shot(name:String) {
         ui.waitForIdle()
         val f=File(ctx.filesDir,"bulk-$name.png")
-        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot(f)
+        val roots=ui.onAllNodes(isRoot()).fetchSemanticsNodes()
+        val index=roots.indices.maxBy { roots[it].boundsInRoot.width*roots[it].boundsInRoot.height }
+        f.outputStream().use { ui.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
     }
     @Test fun settingsModesHaveSelectedAndDisabledButtons() {
-        ui.setContent { var mode by remember { mutableStateOf<String?>("car") }; com.waypoint.app.ui.theme.WaypointTheme { ModePicker(mode,"Preferred mode",metroAvailable=false) { mode=it } } }
+        ui.setContent { var mode by remember { mutableStateOf<String?>("car") }; com.waypoint.app.ui.theme.WaypointTheme(darkTheme=false) { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { ModePicker(mode,"Preferred mode",metroAvailable=false) { mode=it } } } } }
         ui.onNodeWithText("Car").assertIsSelected()
         ui.onNodeWithText("Bike").assertIsNotEnabled()
         ui.onNodeWithText("Metro").assertIsNotEnabled()
@@ -92,6 +96,19 @@ class RequestedChangesTest {
             assertTrue("Expected location settings",settings)
             device.pressBack()
         } finally { automation.executeShellCommand("cmd location set-location-enabled true").close() }
+    }
+    @Test fun yCurrentLocationReturnsFreshEmulatorFix() {
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.executeShellCommand("pm grant ${ctx.packageName} android.permission.ACCESS_FINE_LOCATION").close()
+        automation.executeShellCommand("cmd location set-location-enabled true").close()
+        var picked=false
+        ui.setContent { com.waypoint.app.ui.theme.WaypointTheme { SearchDialog(Target.PLACE,emptyList(),false,false,null,{}, {}, { _,_-> picked=true }) } }
+        ui.onNodeWithText("Use current location").performClick()
+        ui.waitUntil(timeoutMillis=25000) { picked }
+    }
+    @Test fun seedPersistentProcessCheck() {
+        val c=SavedReadCache(ctx) { "process-test" }
+        c.write("process-check",SavedReadCache.PLACES,listOf(PlaceDto("keep","Survives process kill",null,18.5,73.8)))
     }
     @Test fun supportedAndUnsupportedMetroCoverage() {
         assertTrue(MetroAvailability.home(ctx,18.50712,73.80525))
