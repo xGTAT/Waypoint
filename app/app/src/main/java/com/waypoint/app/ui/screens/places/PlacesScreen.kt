@@ -36,6 +36,7 @@ import androidx.compose.foundation.clickable
 import com.waypoint.app.ui.design.*
 import androidx.compose.foundation.background
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -208,6 +209,54 @@ internal fun SearchDialog(
     val ctx = LocalContext.current
     var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (t == Target.HOME) "Home" else "") }
+    var locationError by remember { mutableStateOf<String?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    var resumeLocation by remember { mutableStateOf(false) }
+    val lm = remember { ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager }
+    val scope = rememberCoroutineScope()
+    fun locate() {
+        if (locating) return
+        locating = true; locationError = null
+        scope.launch {
+            try {
+                val loc = kotlinx.coroutines.withTimeout(20000) {
+                    kotlinx.coroutines.suspendCancellableCoroutine<android.location.Location> { cont ->
+                        val signal = android.os.CancellationSignal()
+                        cont.invokeOnCancellation { signal.cancel() }
+                        val provider = if (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) android.location.LocationManager.GPS_PROVIDER else android.location.LocationManager.NETWORK_PROVIDER
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            lm.getCurrentLocation(provider, signal, ctx.mainExecutor) { fix ->
+                                if(cont.isActive) { if(fix!=null) cont.resumeWith(Result.success(fix)) else cont.resumeWith(Result.failure(IllegalStateException("No fix"))) }
+                            }
+                        } else {
+                            val listener = object: android.location.LocationListener {
+                                override fun onLocationChanged(fix:android.location.Location) { lm.removeUpdates(this); if(cont.isActive) cont.resumeWith(Result.success(fix)) }
+                                override fun onProviderEnabled(p:String) {}
+                                override fun onProviderDisabled(p:String) {}
+                                @Deprecated("Android legacy callback") override fun onStatusChanged(p:String?,s:Int,b:android.os.Bundle?) {}
+                            }
+                            lm.requestSingleUpdate(provider,listener,android.os.Looper.getMainLooper())
+                            cont.invokeOnCancellation { lm.removeUpdates(listener) }
+                        }
+                    }
+                }
+                onPick(GeocodeResultDto("Current location",loc.latitude,loc.longitude),name)
+            } catch(e:kotlinx.coroutines.CancellationException) {
+                if(e is kotlinx.coroutines.TimeoutCancellationException) locationError="Couldn't get a location yet. Try again outdoors, or search an address." else throw e
+            } catch(e:Exception) { locationError="Couldn't get your location. Check location is on, or search an address." }
+            finally { locating=false }
+        }
+    }
+    val enableLocation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if(resumeLocation && lm.isLocationEnabled && hasLocationPermission(ctx)) { resumeLocation=false; locate() }
+        else { resumeLocation=false; locationError="Location is off. Turn it on or search an address." }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if(grants.values.any { it }) {
+            if(lm.isLocationEnabled) locate() else { resumeLocation=true; enableLocation.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+        } else locationError="Location wasn't allowed. Tap again to allow it, or search an address."
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (t == Target.HOME) "Set home" else "Add a place") },
@@ -216,17 +265,13 @@ internal fun SearchDialog(
                 if (t == Target.PLACE) OutlinedTextField(name, { name = it }, label = { Text("Name (e.g. College)") }, singleLine = true)
                 OutlinedTextField(q, { q = it }, label = { Text("Search address") }, singleLine = true,
                     trailingIcon = { TextButton(onClick = { onSearch(q) }) { Text("Search") } })
-                TextButton(onClick = {
-                    val fine = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    val coarse = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                    if (fine || coarse) {
-                        val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                        val loc = lm.getProviders(true).mapNotNull { p0 -> runCatching { lm.getLastKnownLocation(p0) }.getOrNull() }.maxByOrNull { it.time }
-                        if (loc != null) {
-                            onPick(GeocodeResultDto("Current location", loc.latitude, loc.longitude), name)
-                        } else android.widget.Toast.makeText(ctx, "No location fix yet. Open Maps once, then retry.", android.widget.Toast.LENGTH_LONG).show()
-                    } else android.widget.Toast.makeText(ctx, "Location permission is off. Enable it for Waypoint in Android settings.", android.widget.Toast.LENGTH_LONG).show()
-                }) { Text("Use current location") }
+                OutlinedButton(enabled=!locating, onClick = {
+                    locationError=null
+                    if(!hasLocationPermission(ctx)) permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
+                    else if(!lm.isLocationEnabled) { resumeLocation=true; enableLocation.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                    else locate()
+                }) { Icon(Lucide.LuLocateFixed,null,Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if(locating) "Finding location..." else "Use current location") }
+                locationError?.let { Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium) }
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 if (!searching && error == null && attempted && results.isEmpty())

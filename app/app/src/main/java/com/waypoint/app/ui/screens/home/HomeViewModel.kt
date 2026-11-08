@@ -133,7 +133,7 @@ class HomeViewModel @Inject constructor(
     }
 
 
-    private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
+    private val _uiState = MutableStateFlow<HomeUiState>(calendarRepository.peekToday()?.let { HomeUiState.Success(it) } ?: HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private val _isSyncing = MutableStateFlow(false)
@@ -154,7 +154,7 @@ class HomeViewModel @Inject constructor(
     private var loadJob: kotlinx.coroutines.Job? = null
 
     init {
-        startLoad(usePrefetch = true)
+        startLoad(usePrefetch = true, showLoading = _uiState.value !is HomeUiState.Success)
     }
 
     /** Debug fixture only (see DebugRouteFixture): synthetic events and plans, no repository, network or worker. */

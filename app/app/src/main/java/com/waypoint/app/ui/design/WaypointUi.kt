@@ -251,6 +251,7 @@ private fun RoundStep(icon: ImageVector, desc: String, onClick: () -> Unit) {
 fun EventSheetContent(
     ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean, general: Int,
     categories: List<CategoryDto> = emptyList(),
+    homeLat: Double? = null, homeLng: Double? = null,
     onSave: (placeId: String?, applyAll: Boolean, buffer: Int?, categoryId: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier, onModeSave: (String?) -> Unit = {},
 ) {
     var chosenMode by remember(ev.id) { mutableStateOf(ev.travelMode) }
@@ -306,7 +307,8 @@ fun EventSheetContent(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        ModePicker(chosenMode, "Getting there by", allowDefault = true, onChange = { chosenMode = it })
+        ModePicker(chosenMode, "Getting there by", allowDefault = true,
+            metroAvailable = MetroAvailability.event(androidx.compose.ui.platform.LocalContext.current, homeLat, homeLng, ev.lat, ev.lng, ev.startTime), onChange = { chosenMode = it })
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         SheetRow(Lucide.LuClock, "Arrive early", "General is $general min") {

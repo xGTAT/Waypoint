@@ -9,7 +9,10 @@ import javax.inject.Singleton
 @Singleton
 class CalendarRepository @Inject constructor(
     private val api: WaypointApi,
+    private val saved: com.waypoint.app.data.SavedReadCache? = null,
 ) {
+    fun peekToday(): List<CalendarEventDto>? = saved?.read("today:${java.time.LocalDate.now()}", com.waypoint.app.data.SavedReadCache.EVENTS)
+
     /** Trigger a manual calendar sync on the backend. */
     suspend fun syncCalendar(): SyncResponse {
         return api.syncCalendar()
@@ -17,6 +20,7 @@ class CalendarRepository @Inject constructor(
 
     /** Fetch today's events from the backend. */
     suspend fun getTodaysEvents(): List<CalendarEventDto> {
-        return api.getTodaysEvents()
+        val scope=saved?.scope()
+        return api.getTodaysEvents().also { saved?.write("today:${java.time.LocalDate.now()}", com.waypoint.app.data.SavedReadCache.EVENTS, it, scope) }
     }
 }

@@ -175,7 +175,6 @@ fun LoginScreen(
                             )
                         }
                     }
-                    val showServer = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
                 }
             }
         }

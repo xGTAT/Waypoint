@@ -1,0 +1,251 @@
+{
+  "city": "Pune",
+  "timezone": "Asia/Kolkata",
+  "verified_on": "2026-11-08",
+  "sources": [
+    "https://www.punemetrorail.org/time-table",
+    "https://www.punemetrorail.org/assets/images/Time-Table-new-2-15Aug.jpg",
+    "https://www.punemetrorail.org/know-your-metro-stations"
+  ],
+  "caveats": [
+    "Station coordinates are secondary-source centroids, not verified pedestrian entrances.",
+    "Segment times are proportional estimates from operator end-to-end timings, not individual train schedules.",
+    "Range Hills operational status conflicts across secondary sources; operator currently lists 29 operational stations."
+  ],
+  "service": {
+    "start_hour": 6,
+    "end_hour": 23,
+    "peak_windows": [
+      [
+        8,
+        11
+      ],
+      [
+        16,
+        20
+      ]
+    ],
+    "peak_headway_min": 6,
+    "offpeak_headway_min": 10
+  },
+  "stations": {
+    "khadki": {
+      "name": "Khadki",
+      "lat": 18.56228,
+      "lng": 73.84175,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/khadki"
+    },
+    "shivaji-nagar": {
+      "name": "Shivaji Nagar",
+      "lat": 18.53228,
+      "lng": 73.84997,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/shivaji-nagar"
+    },
+    "civil-court": {
+      "name": "Civil Court",
+      "lat": 18.52725,
+      "lng": 73.85646,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/civil-court"
+    },
+    "kasba-peth": {
+      "name": "Kasba Peth",
+      "lat": 18.52157,
+      "lng": 73.85968,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/kasba-peth"
+    },
+    "pune-railway-station": {
+      "name": "Pune Railway Station",
+      "lat": 18.52967,
+      "lng": 73.87258,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/pune-railway-station"
+    },
+    "ruby-hall-clinic": {
+      "name": "Ruby Hall Clinic",
+      "lat": 18.5327,
+      "lng": 73.87784,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/ruby-hall-clinic"
+    },
+    "bund-garden": {
+      "name": "Bund Garden",
+      "lat": 18.54079,
+      "lng": 73.88358,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/bund-garden"
+    },
+    "yerwada": {
+      "name": "Yerwada",
+      "lat": 18.54569,
+      "lng": 73.88703,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/yerwada"
+    },
+    "kalyani-nagar": {
+      "name": "Kalyani Nagar",
+      "lat": 18.54515,
+      "lng": 73.90585,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/kalyani-nagar"
+    },
+    "ramwadi": {
+      "name": "Ramwadi",
+      "lat": 18.55762,
+      "lng": 73.90895,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/ramwadi"
+    },
+    "range-hills": {
+      "name": "Range Hills",
+      "lat": 18.55006,
+      "lng": 73.84581,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/range-hills"
+    },
+    "sant-tukaram-nagar": {
+      "name": "Sant Tukaram Nagar",
+      "lat": 18.61453,
+      "lng": 73.81572,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/sant-tukaram-nagar"
+    },
+    "mandai": {
+      "name": "Mandai",
+      "lat": 18.51268,
+      "lng": 73.8574,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/mandai"
+    },
+    "nashik-phata": {
+      "name": "Nashik Phata",
+      "lat": 18.60943,
+      "lng": 73.8199,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/nashik-phata"
+    },
+    "pcmc-bhavan": {
+      "name": "PCMC Bhavan",
+      "lat": 18.62939,
+      "lng": 73.80336,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/pcmc-bhavan"
+    },
+    "kasarwadi": {
+      "name": "Kasarwadi",
+      "lat": 18.59968,
+      "lng": 73.82734,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/kasarwadi"
+    },
+    "phugewadi": {
+      "name": "Phugewadi",
+      "lat": 18.59117,
+      "lng": 73.83122,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/phugewadi"
+    },
+    "dapodi": {
+      "name": "Dapodi",
+      "lat": 18.5838,
+      "lng": 73.83383,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/dapodi"
+    },
+    "bopodi": {
+      "name": "Bopodi",
+      "lat": 18.56976,
+      "lng": 73.83815,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/bopodi"
+    },
+    "garware-college": {
+      "name": "Garware College",
+      "lat": 18.51201,
+      "lng": 73.83804,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/garware-college"
+    },
+    "deccan-gymkhana": {
+      "name": "Deccan Gymkhana",
+      "lat": 18.51629,
+      "lng": 73.84445,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/deccan-gymkhana"
+    },
+    "chhatrapati-sambhaji-udyan": {
+      "name": "Chhatrapati Sambhaji Udyan",
+      "lat": 18.52012,
+      "lng": 73.8476,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/chhatrapati-sambhaji-udyan"
+    },
+    "pmc-bhavan": {
+      "name": "PMC Bhavan",
+      "lat": 18.52275,
+      "lng": 73.8535,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/pmc-bhavan"
+    },
+    "mangalwar-peth": {
+      "name": "Mangalwar Peth",
+      "lat": 18.53004,
+      "lng": 73.86525,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/mangalwar-peth"
+    },
+    "swargate": {
+      "name": "Swargate",
+      "lat": 18.50095,
+      "lng": 73.85696,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/swargate"
+    },
+    "vanaz": {
+      "name": "Vanaz",
+      "lat": 18.50712,
+      "lng": 73.80525,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/vanaz"
+    },
+    "anand-nagar": {
+      "name": "Anand Nagar",
+      "lat": 18.50961,
+      "lng": 73.81408,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/anand-nagar"
+    },
+    "nal-stop": {
+      "name": "Nal Stop",
+      "lat": 18.50734,
+      "lng": 73.82875,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/nal-stop"
+    },
+    "ideal-colony": {
+      "name": "Ideal Colony",
+      "lat": 18.50905,
+      "lng": 73.82207,
+      "coordinate_source": "https://bharatmetrolocator.com/stations/pune/ideal-colony"
+    }
+  },
+  "lines": [
+    {
+      "id": "purple",
+      "stations": [
+        "pcmc-bhavan",
+        "sant-tukaram-nagar",
+        "nashik-phata",
+        "kasarwadi",
+        "phugewadi",
+        "dapodi",
+        "bopodi",
+        "khadki",
+        "range-hills",
+        "shivaji-nagar",
+        "civil-court",
+        "kasba-peth",
+        "mandai",
+        "swargate"
+      ],
+      "end_to_end_min": 34
+    },
+    {
+      "id": "aqua",
+      "stations": [
+        "vanaz",
+        "anand-nagar",
+        "ideal-colony",
+        "nal-stop",
+        "garware-college",
+        "deccan-gymkhana",
+        "chhatrapati-sambhaji-udyan",
+        "pmc-bhavan",
+        "civil-court",
+        "mangalwar-peth",
+        "pune-railway-station",
+        "ruby-hall-clinic",
+        "bund-garden",
+        "yerwada",
+        "kalyani-nagar",
+        "ramwadi"
+      ],
+      "end_to_end_min": 37
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+Waypoint full requested changes - 2026-11-08 20:04 IST
+Implementation phase: mode icon buttons/disabled states, current-location native permission and fresh fix, account-scoped persistent read snapshots, production diagnostics audit.
+Testing order: complete code, compile, run all unit/backend tests and all targeted emulator cases, log findings during pass without fixing, then bulk-fix and retest.
+Test scope: mode settings and event overrides, unavailable Bike/Metro, Metro supported coverage, location permission allow/deny/device-location-off, warm and killed-process reopen, sign-out account isolation, no dev UI, light/dark/large text, Today switch regression.
+Findings (append during bulk pass):

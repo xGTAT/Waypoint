@@ -234,6 +234,7 @@ fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, o
     ) {
         EventSheetContent(
             ev, st.places, st.plan, st.planError, st.planLoading, st.general, st.categories,
+            homeLat = st.homeLat, homeLng = st.homeLng,
             onSave = { placeId, applyAll, buffer, categoryId ->
                 val title = ev.title ?: ""
                 if (placeId != null && (placeId != ev.placeId || applyAll)) {

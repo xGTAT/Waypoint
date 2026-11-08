@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SettingsUiState(
+    val homeLat: Double? = null,
+    val homeLng: Double? = null,
     val preferredMode: String = "car",
     val modeSaving: Boolean = false,
     val categories: List<CategoryDto> = emptyList(),
@@ -48,9 +50,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                val mode = planRepo.profile().defaultTravelMode
+                val profile = planRepo.profile()
+                val mode = profile.defaultTravelMode
                 val categories = preferencesRepo.getCategories()
-                _uiState.value = SettingsUiState(categories = categories, isLoading = false, preferredMode = mode)
+                _uiState.value = SettingsUiState(categories = categories, isLoading = false, preferredMode = mode, homeLat=profile.homeLat, homeLng=profile.homeLng)
             } catch (e: Exception) {
                 _uiState.value = SettingsUiState(
                     isLoading = false,

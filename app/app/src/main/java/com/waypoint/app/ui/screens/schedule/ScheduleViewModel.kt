@@ -21,6 +21,8 @@ import retrofit2.HttpException
 import javax.inject.Inject
 
 data class ScheduleState(
+    val homeLat: Double? = null,
+    val homeLng: Double? = null,
     val loading: Boolean = true,
     val syncing: Boolean = false,
     val events: List<CalendarEventDto> = emptyList(),
@@ -70,7 +72,7 @@ class ScheduleViewModel @Inject constructor(
                     try { repo.categories() } catch (e: Exception) { _state.value.categories }
                 }
                 val generalD = async {
-                    try { repo.profile().defaultBufferMinutes } catch (e: Exception) { _state.value.general }
+                    try { repo.profile().also { p -> _state.update { it.copy(homeLat=p.homeLat, homeLng=p.homeLng) } }.defaultBufferMinutes } catch (e: Exception) { _state.value.general }
                 }
                 _state.update {
                     it.copy(loading = false, events = eventsD.await(), places = placesD.await(), categories = catsD.await(), general = generalD.await())

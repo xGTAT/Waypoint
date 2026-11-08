@@ -33,7 +33,7 @@ class PlacesViewModel @Inject constructor(
     private val repo: PlanRepository,
     @ApplicationContext private val ctx: Context,
 ) : ViewModel() {
-    private val _s = MutableStateFlow(PlacesState())
+    private val _s = MutableStateFlow(PlacesState(profile = repo.peekProfile() ?: ProfileDto(), places = repo.peekPlaces().orEmpty(), loaded = repo.peekPlaces() != null && repo.peekProfile() != null))
     val state: StateFlow<PlacesState> = _s.asStateFlow()
 
     private val pending = PlaceDeleteQueue.shared.also {

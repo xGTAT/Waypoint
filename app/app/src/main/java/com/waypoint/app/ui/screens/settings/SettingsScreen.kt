@@ -110,7 +110,8 @@ fun SettingsScreen(
             // Ã¢â€â‚¬Ã¢â€â‚¬ Section: Event Categories Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
             item {
                 com.waypoint.app.ui.design.ModePicker(
-                    value = uiState.preferredMode, label = "Preferred mode", enabled = !uiState.modeSaving && !uiState.isLoading,
+                    value = uiState.preferredMode, label = "Preferred mode",
+                    metroAvailable = com.waypoint.app.ui.design.MetroAvailability.home(androidx.compose.ui.platform.LocalContext.current, uiState.homeLat, uiState.homeLng), enabled = !uiState.modeSaving && !uiState.isLoading,
                     onChange = { viewModel.setPreferredMode(it ?: "car", context) },
                 )
                 Text("Get-ready alert 10 minutes before leave time", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))

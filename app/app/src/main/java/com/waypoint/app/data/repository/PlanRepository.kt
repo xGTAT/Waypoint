@@ -12,7 +12,7 @@ import javax.inject.Singleton
  * for one minute; live traffic plans are never cached.
  */
 @Singleton
-class PlanRepository @Inject constructor(private val api: WaypointApi) {
+class PlanRepository @Inject constructor(private val api: WaypointApi, private val saved: com.waypoint.app.data.SavedReadCache? = null) {
 
     private companion object { const val TTL_MS = 60_000L }
 
@@ -32,6 +32,7 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
 
     /** Drop cached reads after anything changes events, places or the profile. */
     fun invalidate() {
+        saved?.clear()
         generation++
         rangeCache.clear()
         placesCache = null
@@ -39,26 +40,29 @@ class PlanRepository @Inject constructor(private val api: WaypointApi) {
     }
 
     /** Last cached list, fresh or stale, with no network call: a reopened tab draws it instantly while a stale cache refetches in the background. */
-    fun peekRange(days: Int = 14): List<CalendarEventDto>? = rangeCache[days]?.second
+    fun peekRange(days: Int = 14): List<CalendarEventDto>? = rangeCache[days]?.second ?: saved?.read("range:$days", com.waypoint.app.data.SavedReadCache.EVENTS)
+
+    fun peekPlaces(): List<PlaceDto>? = placesCache?.second ?: saved?.read("places", com.waypoint.app.data.SavedReadCache.PLACES)
+    fun peekProfile(): ProfileDto? = profileCache?.second ?: saved?.read("profile", ProfileDto::class.java)
 
     suspend fun range(days: Int = 14, force: Boolean = false): List<CalendarEventDto> {
         if (!force) rangeCache[days]?.let { if (fresh(it.first)) return it.second }
-        val gen0 = generation; val r = api.getRange(days)
-        if (gen0 == generation) { rangeCache[days] = System.currentTimeMillis() to r }
+        val gen0 = generation; val savedScope=saved?.scope(); val r = api.getRange(days)
+        if (gen0 == generation) { rangeCache[days] = System.currentTimeMillis() to r; saved?.write("range:$days",com.waypoint.app.data.SavedReadCache.EVENTS,r,savedScope) }
         return r
     }
 
     suspend fun profile(force: Boolean = false): ProfileDto {
         if (!force) profileCache?.let { if (fresh(it.first)) return it.second }
-        val gen0 = generation; val r = api.getProfile()
-        if (gen0 == generation) { profileCache = System.currentTimeMillis() to r }
+        val gen0 = generation; val savedScope=saved?.scope(); val r = api.getProfile()
+        if (gen0 == generation) { profileCache = System.currentTimeMillis() to r; saved?.write("profile",ProfileDto::class.java,r,savedScope) }
         return r
     }
 
     suspend fun places(force: Boolean = false): List<PlaceDto> {
         if (!force) placesCache?.let { if (fresh(it.first)) return it.second }
-        val gen0 = generation; val r = api.getPlaces()
-        if (gen0 == generation) { placesCache = System.currentTimeMillis() to r }
+        val gen0 = generation; val savedScope=saved?.scope(); val r = api.getPlaces()
+        if (gen0 == generation) { placesCache = System.currentTimeMillis() to r; saved?.write("places",com.waypoint.app.data.SavedReadCache.PLACES,r,savedScope) }
         return r
     }
 
