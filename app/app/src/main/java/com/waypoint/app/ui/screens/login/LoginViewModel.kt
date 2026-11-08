@@ -26,15 +26,39 @@ class LoginViewModel @Inject constructor(
     val isLoggedIn = authRepository.isLoggedIn
     val signOutNotice = authRepository.signOutNotice
 
-    fun launchGoogleSignIn() {
+    private var authzDeferred: kotlinx.coroutines.CompletableDeferred<android.content.Intent?>? = null
+
+    /** Result Intent from the Google permission screen launched by the login screen. */
+    fun onAuthorizationResult(data: android.content.Intent?) {
+        authzDeferred?.complete(data)
+        authzDeferred = null
+    }
+
+    fun launchGoogleSignIn(activity: android.app.Activity, launchAuthz: (android.app.PendingIntent) -> Unit) {
         viewModelScope.launch {
             _uiState.value = LoginUiState(isLoading = true)
             try {
-                // Launches the Chrome Custom Tab
-                authRepository.signInWithGoogle()
-                
-                // Loading stops once the browser opens
+                // Native flow: Google's on-device sheets, no browser, no supabase.co.
+                authRepository.signInWithGoogleNative(activity) { pendingIntent ->
+                    val d = kotlinx.coroutines.CompletableDeferred<android.content.Intent?>()
+                    authzDeferred = d
+                    launchAuthz(pendingIntent)
+                    d.await()
+                }
                 _uiState.value = LoginUiState(isLoading = false)
+            } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                // User dismissed the account chooser: stay quiet, just stop loading.
+                _uiState.value = LoginUiState(isLoading = false)
+            } catch (e: androidx.credentials.exceptions.GetCredentialException) {
+                // Credential Manager unusable on this device: fall back to the web flow.
+                try {
+                    authRepository.signInWithGoogle()
+                    _uiState.value = LoginUiState(isLoading = false)
+                } catch (e2: Exception) {
+                    _uiState.value = LoginUiState(
+                        errorMessage = e2.message ?: "Could not launch Google Sign-In.",
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.value = LoginUiState(
                     errorMessage = e.message ?: "Could not launch Google Sign-In.",

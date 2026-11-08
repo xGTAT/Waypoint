@@ -5,6 +5,7 @@ import com.waypoint.app.data.model.GoogleTokenRequest
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
+import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.status.SessionStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -15,11 +16,15 @@ import javax.inject.Singleton
 /**
  * Handles all authentication operations.
  *
- * Flow:
- * 1. User signs in via Supabase Custom Tabs OAuth flow (opens a browser).
- * 2. Supabase requests the `calendar.readonly` scope from Google.
- * 3. Supabase receives the Google provider_refresh_token and stores it in the session.
- * 4. We send that provider_refresh_token to the FastAPI backend.
+ * Flow (native, default): Credential Manager shows Google's on-device account
+ * chooser, AuthorizationClient grants offline calendar access and returns a
+ * one-time server auth code, Supabase creates the session from the Google ID
+ * token, and the backend exchanges the code for the calendar refresh token.
+ * No browser is opened, so no supabase.co URL is ever shown.
+ *
+ * Flow (web fallback, signInWithGoogle): Supabase Custom Tabs OAuth; the
+ * session's provider_refresh_token is sent to the backend instead. Used when
+ * Credential Manager is unavailable, and by ScheduleViewModel's reconnect.
  */
 @Singleton
 class AuthRepository @Inject constructor(
@@ -56,12 +61,92 @@ class AuthRepository @Inject constructor(
         }
     }
 
+    class GoogleSignInException(message: String) : Exception(message)
+
+    /** One-time offline-access code from the current native sign-in, awaiting backend exchange. */
+    private var pendingServerAuthCode: String? = null
+
     /**
-     * After a successful OAuth flow, the Supabase session will contain
-     * the Google provider_refresh_token. We must send this to the backend
-     * so it can sync the calendar offline.
+     * Native Google Sign-In: no browser, no supabase.co on any screen.
+     *
+     * 1. Credential Manager shows Google's native account chooser (branded with
+     *    the OAuth consent screen's app name, never a domain).
+     * 2. AuthorizationClient grants offline access for `calendar.readonly` and
+     *    returns a one-time server auth code; first-time users see Google's
+     *    native consent sheet here. When the consent UI must be shown, the
+     *    PendingIntent is handed to [launchResolution], which launches it and
+     *    returns the result Intent (null when the user cancels).
+     * 3. Supabase creates the session from the Google ID token. Same project
+     *    and the same user identities as the web flow, so existing users land
+     *    on their existing accounts.
+     *
+     * The server auth code is stashed for [saveGoogleTokenToBackend], which the
+     * caller runs once the session flips to authenticated.
+     */
+    suspend fun signInWithGoogleNative(
+        activity: android.app.Activity,
+        launchResolution: suspend (android.app.PendingIntent) -> android.content.Intent?,
+    ) {
+        val credentialManager = androidx.credentials.CredentialManager.create(activity)
+        val googleIdOption = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder()
+            .setServerClientId(com.waypoint.app.BuildConfig.WEB_CLIENT_ID)
+            .setFilterByAuthorizedAccounts(false)
+            .build()
+        val credentialRequest = androidx.credentials.GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+        val credential = credentialManager.getCredential(activity, credentialRequest)
+        val googleId = com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+            .createFrom(credential.credential.data)
+
+        val authzClient = com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(activity)
+        val authzRequest = com.google.android.gms.auth.api.identity.AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/calendar.readonly")))
+            .requestOfflineAccess(com.waypoint.app.BuildConfig.WEB_CLIENT_ID)
+            .build()
+        var authz = authzClient.authorize(authzRequest).awaitResult()
+        if (authz.hasResolution()) {
+            val data = launchResolution(
+                authz.pendingIntent ?: throw GoogleSignInException("Could not open Google's permission screen."),
+            ) ?: throw GoogleSignInException("Sign-in cancelled.")
+            authz = authzClient.getAuthorizationResultFromIntent(data)
+        }
+        val code = authz.serverAuthCode
+            ?: throw GoogleSignInException("Google did not grant offline calendar access. Waypoint needs it to sync your events.")
+
+        supabase.auth.signInWith(IDToken) {
+            idToken = googleId.idToken
+            provider = Google
+        }
+        pendingServerAuthCode = code
+    }
+
+    private suspend fun <T> com.google.android.gms.tasks.Task<T>.awaitResult(): T =
+        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            addOnSuccessListener { cont.resumeWith(Result.success(it)) }
+            addOnFailureListener { cont.resumeWith(Result.failure(it)) }
+        }
+
+    /**
+     * Hand the Google connection to the backend so it can sync the calendar
+     * offline. Native sign-in sends the one-time server auth code (the backend
+     * exchanges it); the web flow sends the session's provider_refresh_token.
+     *
+     * Note: server auth codes are single-use. If the save fails and a Sync
+     * retry re-sends the same code, Google's exchange answers invalid_grant;
+     * signing in again mints a fresh code.
      */
     suspend fun saveGoogleTokenToBackend(): TokenSaveOutcome {
+        val code = pendingServerAuthCode
+        if (code != null) {
+            val outcome = saveTokenTracked(
+                code,
+                send = { api.saveGoogleToken(body = GoogleTokenRequest(serverAuthCode = it)) },
+                setPending = { prefs.edit().putBoolean("pending_token_save", it).apply() },
+            )
+            if (outcome == TokenSaveOutcome.Saved) pendingServerAuthCode = null
+            return outcome
+        }
         val token = supabase.auth.currentSessionOrNull()?.providerRefreshToken
         return saveTokenTracked(
             token,

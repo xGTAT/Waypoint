@@ -138,6 +138,8 @@ dependencies {
     implementation(libs.credentials)
     implementation(libs.credentials.play.services)
     implementation(libs.googleid)
+    // Offline access (server auth code) for Calendar scope
+    implementation(libs.play.services.auth)
 
     // Image loading
     implementation(libs.coil.compose)

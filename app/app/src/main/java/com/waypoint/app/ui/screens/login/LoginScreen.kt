@@ -129,9 +129,15 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(48.dp))
 
                     // Google Sign-In Button
+                    val activity = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
+                    val authzLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(),
+                    ) { result -> viewModel.onAuthorizationResult(result.data) }
                     Button(
                         onClick = {
-                            viewModel.launchGoogleSignIn()
+                            viewModel.launchGoogleSignIn(activity) { pendingIntent ->
+                                authzLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(pendingIntent).build())
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
