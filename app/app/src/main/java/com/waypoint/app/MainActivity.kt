@@ -106,8 +106,7 @@ class MainActivity : ComponentActivity() {
                             onShareConsumed = { pendingShareText.value = null },
                         )
                         if (isLoggedIn == true) {
-                            com.waypoint.app.alerts.BatteryPromptEffect()
-                            com.waypoint.app.alerts.MissedAlertEffect()
+                            com.waypoint.app.alerts.FirstLaunchPermissionFlow()
                         }
                     }
                 }

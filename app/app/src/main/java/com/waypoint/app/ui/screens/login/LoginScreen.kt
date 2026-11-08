@@ -5,6 +5,10 @@ import com.composables.icons.lucide.Lucide
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,11 +144,14 @@ fun LoginScreen(
                             }
                         },
                         modifier = Modifier
+                            .widthIn(max = 270.dp)
                             .fillMaxWidth()
-                            .height(56.dp),
-                        shape = MaterialTheme.shapes.large,
+                            .heightIn(min = 48.dp)
+                            .border(1.dp, androidx.compose.ui.graphics.Color(0xFF8E918F), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
+                            containerColor = androidx.compose.ui.graphics.Color(0xFF131314),
+                            contentColor = androidx.compose.ui.graphics.Color(0xFFE3E3E3),
                         ),
                         enabled = !uiState.isLoading,
                     ) {
@@ -155,8 +162,15 @@ fun LoginScreen(
                                 strokeWidth = 2.dp,
                             )
                         } else {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(com.waypoint.app.R.drawable.google_g),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Text(
                                 text = "Continue with Google",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }
