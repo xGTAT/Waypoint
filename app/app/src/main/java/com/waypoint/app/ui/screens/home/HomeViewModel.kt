@@ -139,11 +139,12 @@ class HomeViewModel @Inject constructor(
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    // Initialize before init starts the load, so the in-flight handle is not reset.
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     init {
         startLoad(usePrefetch = true)
     }
-
-    private var loadJob: kotlinx.coroutines.Job? = null
 
     /** Debug fixture only (see DebugRouteFixture): synthetic events and plans, no repository, network or worker. */
     private fun applyRouteFixture() {

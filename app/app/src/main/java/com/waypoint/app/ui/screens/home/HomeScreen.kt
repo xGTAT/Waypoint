@@ -230,7 +230,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     schedule: ScheduleViewModel = hiltViewModel(),
 ) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.loadEvents() }
+    // HomeViewModel owns the initial load. Re-entering this retained back-stack
+    // entry must not clear its events or start another network/plan request.
     val realUiState by viewModel.uiState.collectAsState()
     val uiState = debugHomeState(realUiState)
     val shapeCtx = androidx.compose.ui.platform.LocalContext.current
