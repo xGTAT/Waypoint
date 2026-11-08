@@ -59,7 +59,9 @@ fun FirstLaunchPermissionFlow() {
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                WaypointMark(Modifier.size(44.dp))
+                MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(background = Color.Black)) {
+                    WaypointMark(Modifier.size(44.dp))
+                }
                 Spacer(Modifier.height(96.dp))
                 Icon(if (battery) Icons.Outlined.BatteryChargingFull else Icons.Outlined.Notifications,
                     contentDescription = null, tint = Color(0xFFF2F2F2), modifier = Modifier.size(48.dp))
