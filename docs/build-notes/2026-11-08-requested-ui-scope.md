@@ -10,10 +10,25 @@ Implementation:
 - Persist account-scoped events/places/profile display snapshots in private non-backed-up app storage. Retain warm screen data while server reads refresh. Mutation invalidation clears snapshots; in-flight writes check account and invalidation generation. Plans/live routing are never persisted as current results.
 - Remove dead login server state; existing Places server control remains DEBUG-only and is removed by release build shrinking.
 
-Validation in progress, not yet a completion claim. Laptop root waypoint-bulk-bugs.txt is the testing log; earlier log preserved as waypoint-bulk-bugs-before-2004.txt. First compile gate found positional parameter incompatibility with old sheet preview tests, logged then fixed in batch. Backend136passed1skipped. All runtime visual and emulator evidence still pending.
+Validation complete for product source46d52bf:
+-259 Android unit tests passed;136 backend tests passed,1 skipped.
+- Final requested bulk emulator batch:10passed, including mode semantics, unavailable Bike/Metro, station/time eligibility, native permission, device-location-off settings, fresh current-fix callback, cached recreation/account isolation and200% text.
+- Separate instrumented invocation after app force-stop:1passed, reading persisted saved-place data from the earlier process.
+- Dialog settled-window capture retest:1passed. Final light, dark, large-text and dialog pixels inspected; actual native permission and Location Settings pixels inspected.
+- Evidence PNGs and process-pass.txt are under docs/build-notes/requested-emulator. The pass.txt file records the earlier8case baseline; it is not the final10case count.
+- Root waypoint-bulk-bugs.txt has findings, harness issues and fixes. Laptop runtime/conflict copies are preserved separately.
+- All queued cache, origin, Metro schedule and permission recovery findings were addressed before the final product batch.
 
-Code-review findings queued for the post-pass bulk fix (do not silently claim covered):
-- Cache invalidation clears all display snapshots; mutations such as setting home must repopulate saved profile so reopen immediately after mutation does not lose the warm snapshot.
-- Persistent profile may be available while places fetch is unavailable; avoid hiding usable data behind the combined loaded flag.
-- Metro initial eligibility checks station coverage and broad hours, but should use the backend's graph/service-time calculation to disable unavailable late/same-station trips accurately.
-- Native permission denial after repeated refusal needs an app-settings recovery route rather than an endless request loop.
+Limits: component and separate-process tests verify the persistence mechanism, not a complete authenticated phone OAuth/restart journey. Metro eligibility uses bundled schedule/station data, not live operational status. Account/UI data still refresh from the server after immediate saved display.
+
+Main push: cf24157, followed by upload-helper8606cf6 and actual release pixel evidence6440226. Signed main release built successfully in1m2s (exit0), installed and launched on emulator. Actual authenticated Today and Settings pixels inspected: no developer controls.
+
+Release published Nov8 20:53 IST:
+- https://waypoint-taupe-two.vercel.app/waypoint-release.apk
+- https://waypoint-taupe-two.vercel.app/waypoint-latest-20261108.apk
+- Both downloaded publicly and verified against laptop bytes:46,696,526bytes.
+- SHA256 a444763659ba7f7445c0237935fff1c4dcef960824e31a4ab87e8698b62cf557
+- Existing release signing certificate SHA1 142a10850e41fb4b984cec771da909021ab18bac verified with apksigner.
+- Production deployment dpl_7CWqJDi2LAESwJGbXYHASFTGZ3bH READY and canonical alias verified. All five previous test APKs, homepage and privacy page unchanged by SHA256. Backend schema still has trip-outcome and native Google server-auth-code support.
+- Tunnel temporarily disconnected itself during final build dispatch; offered reconnect succeeded without user help. No lease release or tunnel exit performed. User instruction to keep session is preserved.
+

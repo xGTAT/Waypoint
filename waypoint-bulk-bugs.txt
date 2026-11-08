@@ -13,3 +13,4 @@ Findings (append during bulk pass):
 20:31 Revision audit found laptop bug-log stash conflict prevented pulling later test revision; preserved entire conflict file as waypoint-bulk-conflict-preserved.txt, restored only tracked log index, then pulled final source. Previous8passes valid for old revision, not substituted for latest10case pass. No code lost; latest batch rerunning.
 
 20:37 Final10case pass and separate-process1case pass confirmed. Light and200% text pixel captures verified. Dialog root bitmap was blank despite successful assertions; use whole-device settled capture for this separate window. No product-code failure found.
+20:53 Final signedmainbuild exit0/1m2s;259unit,10finalemulator,1separateprocess,136backend/1skip pass. ActualreleaseToday/Settings pixels verified. Publiccanonical+versioned APK bytes/signature verified, prior5testAPKs/static unchanged. Tunnel selfdisconnect recovered without releasing. No further product bug found.
