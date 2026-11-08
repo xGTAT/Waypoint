@@ -41,6 +41,7 @@ fun FirstLaunchPermissionFlow() {
     var stage by remember {
         mutableStateOf(firstLaunchStage(prefs.getString("stage", null), BatteryOpt.asked(ctx), BatteryOpt.isIgnoring(ctx), Notifier.canNotify(ctx)))
     }
+    LaunchedEffect(Unit) { prefs.edit().putString("stage", stage).commit() }
     fun move(next: String) { prefs.edit().putString("stage", next).commit(); stage = next }
     fun afterBattery() { move(if (Notifier.canNotify(ctx)) "done" else "notifications") }
     val batteryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { afterBattery() }
