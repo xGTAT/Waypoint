@@ -153,6 +153,23 @@ class ScheduleViewModel @Inject constructor(
     fun deleteEvent(eventId: String) = viewModelScope.launch {
         run("Event deleted from Waypoint.") { repo.deleteEvent(eventId) }
     }
+    /** Bulk delete from the selection view: Waypoint-only (Google is untouched and a later sync
+     * does not bring them back). Deletes one by one so one failure does not stop the rest. */
+    fun deleteEvents(eventIds: List<String>) = viewModelScope.launch {
+        var failed = 0
+        for (id in eventIds) {
+            try { repo.deleteEvent(id) } catch (_: Exception) { failed++ }
+        }
+        val done = eventIds.size - failed
+        reload(
+            when {
+                failed == 0 && eventIds.size == 1 -> "Event deleted from Waypoint."
+                failed == 0 -> "$done events deleted from Waypoint."
+                done == 0 -> "Could not delete those events."
+                else -> "$done deleted, $failed could not be deleted."
+            }
+        )
+    }
     fun clearPlace(eventId: String) = viewModelScope.launch {
         run("Place removed.") { repo.clearPlace(eventId) }
     }

@@ -17,6 +17,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -120,14 +121,37 @@ fun ProgressAccentBar(progress: Float, fillColor: Color, modifier: Modifier = Mo
     }
 }
 
-/** One event: 24-hour time, progress accent line, title, then the place or a "Where is this?" chip. */
+/** Round selection indicator for the multi-select view: an empty circle, filled with a check when selected. */
+@Composable
+fun SelectionCheck(selected: Boolean, modifier: Modifier = Modifier) {
+    val line = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    Box(
+        modifier.size(24.dp).clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent).border(2.dp, line, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) Icon(Lucide.LuCheck, "Selected", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** One event: 24-hour time, progress accent line, title, then the place or a "Where is this?" chip.
+ * In selection mode the row shows a check circle and highlights when selected (tap toggles; the
+ * caller owns both callbacks). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun EventRow(ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0, onLongClick: () -> Unit = {}) {
+fun EventRow(
+    ev: CalendarEventDto, onClick: () -> Unit, index: Int = 0, onLongClick: () -> Unit = {},
+    selectionMode: Boolean = false, selected: Boolean = false,
+) {
     Row(
-        Modifier.enterRise(index).fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.enterRise(index).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
+        if (selectionMode) {
+            SelectionCheck(selected, Modifier.padding(top = 2.dp))
+            Spacer(Modifier.width(14.dp))
+        }
         Text(if (ev.isAllDay) "All day" else localTime(ev.startTime).format(time24), style = WpType.time, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.widthIn(min = 56.dp).padding(top = 2.dp), maxLines = 1, softWrap = false)
         ProgressAccentBar(eventProgress(ev.startTime, ev.endTime), MaterialTheme.colorScheme.primary, Modifier.height(52.dp))
