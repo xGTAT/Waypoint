@@ -67,7 +67,6 @@ fun StrictDismissSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = false,
         containerColor = containerColor,
         shape = shape,
     ) {
