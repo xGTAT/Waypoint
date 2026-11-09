@@ -19,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -307,47 +306,13 @@ fun CreateEventDialog(day: LocalDate, places: List<com.waypoint.app.data.model.P
  * tap, Back, and the Save/close actions still dismiss immediately: Material requires a
  * non-gesture way out. The other popups in the app are Material dialogs, which have no
  * swipe-to-dismiss gesture, so this sheet is the only place the rule applies. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, onClose: () -> Unit, onOpenPlaces: () -> Unit) {
-    var sheetHeightPx by remember { mutableIntStateOf(0) }
-    var dragVelocityPxS by remember { mutableFloatStateOf(0f) }
-    // Holder so confirmValueChange can read the state's own offset even though the lambda
-    // is passed to the state's initializer. Reads happen at gesture-settle time, when the
-    // state exists.
-    val stateRef = remember { arrayOfNulls<SheetState>(1) }
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { target ->
-            target != SheetValue.Hidden || run {
-                val offset = try { stateRef[0]?.requireOffset() } catch (_: Exception) { null } ?: 0f
-                com.waypoint.app.ui.design.SheetDismiss.allowDismiss(offset, sheetHeightPx, dragVelocityPxS)
-            }
-        },
-    )
-    stateRef[0] = sheetState
-    // Track the finger's recent downward speed (px/s, downward positive) so a hard fling
-    // dismisses even from a short drag, while a slow short drag always tugs back.
-    LaunchedEffect(sheetState) {
-        var lastOffset = Float.NaN
-        var lastTime = 0L
-        snapshotFlow { try { sheetState.requireOffset() } catch (_: Exception) { Float.NaN } }
-            .collect { off ->
-                val now = System.nanoTime()
-                if (!off.isNaN() && !lastOffset.isNaN() && lastTime != 0L) {
-                    val dt = (now - lastTime) / 1_000_000_000f
-                    if (dt > 0f) dragVelocityPxS = (off - lastOffset) / dt
-                }
-                if (!off.isNaN()) { lastOffset = off; lastTime = now }
-            }
-    }
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = sheetState,
+    com.waypoint.app.ui.design.StrictDismissSheet(
+        onDismiss = onClose,
         containerColor = MaterialTheme.colorScheme.background,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Box(Modifier.onSizeChanged { sheetHeightPx = it.height }) {
         EventSheetContent(
             ev, st.places, st.plan, st.planError, st.planLoading, st.general, st.categories,
             homeLat = st.homeLat, homeLng = st.homeLng,
@@ -366,6 +331,5 @@ fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, o
             modifier = Modifier.navigationBarsPadding(),
             onModeSave = { vm.setMode(ev.id, it) },
         )
-        }
     }
 }

@@ -29,11 +29,12 @@ Code only this round; build + emulator test comes later when tunnel access is gi
    - Confirmation copy now says this explicitly.
 
 4. **Harder swipe-down on the event card** (`EventSheet`)
-   - New `ui/design/SheetDismiss`: dismiss only when the sheet is dragged past 35% of its
-     own height, or flung downward faster than 2200 px/s. A smaller drag settles back with
-     the spring, which reads as the requested tug. A passing drag dismisses with the
-     normal swipe-down animation.
-   - Fling velocity is tracked from the sheet's offset via snapshotFlow.
+   - New `ui/design/SheetDismiss` + `StrictDismissSheet`: dismiss only when the sheet is
+     dragged past 35% of its own height. A smaller drag settles back with the spring,
+     which reads as the requested tug. A passing drag dismisses with the normal
+     swipe-down animation. Positional only (no velocity branch): the request was
+     "small motion tugs, big motion dismisses", so a fast full swipe still dismisses
+     but a short flick never does, and the rule stays deterministic and testable.
    - Scrim tap, Back, Save and close actions still dismiss immediately (non-gesture exits
      are never gated, per Material).
    - Other popups in the app are Material `AlertDialog`s with no swipe-dismiss gesture, so
@@ -55,4 +56,6 @@ Code only this round; build + emulator test comes later when tunnel access is gi
 - Delete a Google event, then Sync: it must not reappear (backend tombstones; verify end to end).
 - Event sheet: small drag tugs back, big drag dismisses with animation, hard short fling
   dismisses, scrim/Back still close; check at 200% font size.
-- New unit test `SheetDismissTest` (7 cases) is unrun; full unit + emulator suites pending.
+- New unit test `SheetDismissTest` (6 cases) and instrumented `EventInteractionsTest`
+  (6 cases: selection entry/toggle, Back exit, swipe confirm + row reset, bulk confirm,
+  sheet tug vs dismiss, sheet Back) run on the emulator; results in waypoint-bulk-bugs.txt.
