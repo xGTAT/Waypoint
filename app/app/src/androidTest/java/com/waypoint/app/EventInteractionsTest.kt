@@ -40,15 +40,11 @@ class EventInteractionsTest {
 
     private fun shot(name: String) {
         ui.waitForIdle()
-        val f = File(ctx.filesDir, "ei-$name.png")
         val roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes()
-        var index = 0
-        var best = -1L
-        for (i in roots.indices) {
-            val area = roots[i].boundsInRoot.width.toLong() * roots[i].boundsInRoot.height.toLong()
-            if (area >= best) { best = area; index = i }
+        roots.indices.forEach { i ->
+            val f = File(ctx.filesDir, "ei-$name-r$i.png")
+            f.outputStream().use { ui.onAllNodes(isRoot())[i].captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
-        f.outputStream().use { ui.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** Mirrors ScheduleScreen's selection/swipe/dialog wiring around the stateless WeekContent. */
