@@ -149,10 +149,10 @@ class EventInteractionsTest {
     fun t04bulkDeleteConfirmsAll() {
         val swipes = mutableListOf<String>(); val bulks = mutableListOf<List<String>>()
         ui.setContent { WeekHarness(swipes, bulks) }
+        // WeekContent renders only the selected day, so pick three of today's events.
         ui.onNodeWithText("[WP-TEST] Week event 1").performTouchInput { longClick() }
+        ui.onNodeWithText("[WP-TEST] Week event 2").performClick()
         ui.onNodeWithText("[WP-TEST] Week event 3").performClick()
-        // Event 5 sits on the next day, below the fold: scroll it into view first.
-        ui.onNodeWithText("[WP-TEST] Week event 5").performScrollTo().performClick()
         ui.onNodeWithText("3 selected").assertIsDisplayed()
         ui.onNodeWithContentDescription("Delete selected").performClick()
         ui.onNodeWithText("Delete 3 events?").assertIsDisplayed()
@@ -160,7 +160,7 @@ class EventInteractionsTest {
         shot("bulk-confirm")
         ui.onNodeWithText("Delete").performClick()
         ui.waitUntil(timeoutMillis = 5000) { bulks.size == 1 }
-        assertEquals(listOf("wp-fx-w1", "wp-fx-w3", "wp-fx-w5"), bulks[0].sorted())
+        assertEquals(listOf("wp-fx-w1", "wp-fx-w2", "wp-fx-w3"), bulks[0].sorted())
         ui.onNodeWithText("Next 14 days").assertIsDisplayed()
     }
 
