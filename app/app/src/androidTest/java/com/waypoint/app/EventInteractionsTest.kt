@@ -42,7 +42,12 @@ class EventInteractionsTest {
         ui.waitForIdle()
         val f = File(ctx.filesDir, "ei-$name.png")
         val roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes()
-        val index = roots.indices.maxBy { roots[it].boundsInRoot.width * roots[it].boundsInRoot.height }
+        var index = 0
+        var best = -1L
+        for (i in roots.indices) {
+            val area = roots[i].boundsInRoot.width.toLong() * roots[i].boundsInRoot.height.toLong()
+            if (area >= best) { best = area; index = i }
+        }
         f.outputStream().use { ui.onAllNodes(isRoot())[index].captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
