@@ -122,7 +122,7 @@ class EventInteractionsTest {
         ui.setContent { WeekHarness(swipes, bulks) }
         ui.onNodeWithText("[WP-TEST] Week event 1").performTouchInput { longClick() }
         ui.onNodeWithText("1 selected").assertIsDisplayed()
-        androidx.test.espresso.Espresso.pressBack()
+        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         ui.onNodeWithText("1 selected").assertDoesNotExist()
         ui.onNodeWithText("Next 14 days").assertIsDisplayed()
     }
@@ -208,7 +208,7 @@ class EventInteractionsTest {
             }
         }
         ui.waitForIdle()
-        androidx.test.espresso.Espresso.pressBack()
+        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         ui.waitForIdle()
         ui.onNodeWithText("Sheet body").assertDoesNotExist()
     }
