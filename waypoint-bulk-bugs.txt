@@ -14,3 +14,19 @@ Findings (append during bulk pass):
 
 20:37 Final10case pass and separate-process1case pass confirmed. Light and200% text pixel captures verified. Dialog root bitmap was blank despite successful assertions; use whole-device settled capture for this separate window. No product-code failure found.
 20:53 Final signedmainbuild exit0/1m2s;259unit,10finalemulator,1separateprocess,136backend/1skip pass. ActualreleaseToday/Settings pixels verified. Publiccanonical+versioned APK bytes/signature verified, prior5testAPKs/static unchanged. Tunnel selfdisconnect recovered without releasing. No further product bug found.
+
+=== event-interactions bulk run 2026-11-09 14:15 IST (HEAD 5a547cc) ===
+BUG-EI-1 t03swipeRightAsksAndNeverDeletesAlone: assertTrue failed at EventInteractionsTest.kt:138 after swipe-right gesture (confirm dialog assertion).
+BUG-EI-2 t04bulkDeleteConfirmsAll: Failed to inject touch input - node with text [WP-TEST] Week event 5 not found in tree.
+BUG-EI-3 t05sheetSmallDragTugsBackBigDragDismisses: Assert failed: The component is not displayed! at EventInteractionsTest.kt:186 (small drag dismissed or hid sheet).
+Status: LOGGED, fixing in bulk next.
+Fixes 2026-11-09 14:35 IST (f628df6):
+BUG-EI-1 FIXED: swipe-ask now gated on settled offset past 40% bar (velocity flicks no longer fire). Rerun: PASS.
+BUG-EI-2 FIXED: test selected a next-day event the Week view never renders; now selects three same-day events. Rerun: PASS.
+BUG-EI-3 FIXED: StrictDismissSheet owns content drags - small drag tugs and springs back, big drag slides out. Rerun: PASS.
+EventInteractionsTest rerun: OK (6 tests), 11.25s, HEAD f628df6.
+15:25 publish note: AlertDialog windows (swipe-delete confirm, bulk-delete confirm) and the bottom sheet do not rasterize into Compose captureToImage screenshots; ei-*.png files show only the underlying window. Dialog presence is verified by test assertions. ei-sheet-tug-r0.png came out 0 bytes on the device.
+
+R2-1 FIXED: week rows showed red bg + trash icon at rest. Root: SwipeToDeleteRow backgroundContent drawn unconditionally + EventRow transparent bg. Fix: reveal gated on active StartToEnd offset, fades/scales with drag (Gmail-style badge), EventRow opaque.
+R2-2 FIXED: trash icon overlapped time text (same root cause as R2-1).
+R2-note: partial swipe reveals badge then snaps back; delete only via confirm dialog (verified on emulator).

@@ -13,6 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -143,10 +146,19 @@ private fun SwipeToDeleteRow(onSwipeDelete: () -> Unit, content: @Composable () 
         state = state,
         enableDismissFromEndToStart = false,
         backgroundContent = {
-            Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(start = 24.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) { Icon(Lucide.LuTrash2, contentDescription = "Delete", tint = MaterialTheme.colorScheme.onErrorContainer) }
+            val off = try { state.requireOffset() } catch (_: Exception) { 0f }
+            if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd && off > 0f) {
+                val a = if (boxWidth > 0f) (off / (boxWidth * 0.4f)).coerceIn(0f, 1f) else 0f
+                Box(
+                    Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.error.copy(alpha = 0.16f * a)),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Box(
+                        Modifier.padding(start = 24.dp).scale(0.55f + 0.45f * a).alpha(a).size(36.dp).background(MaterialTheme.colorScheme.error, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Lucide.LuTrash2, contentDescription = "Delete", tint = MaterialTheme.colorScheme.onError, modifier = Modifier.size(18.dp)) }
+                }
+            }
         },
     ) { content() }
 }
