@@ -55,7 +55,10 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
             val single = if (lat != null && lng != null) listOf(lat, lng) else lastLoc
             drawRouteLayers(st, usual, alt, dark, more, single, isLastLoc)
             if (usual.size < 2 && more.isEmpty() && single != null) {
-                m.easeCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(single[0], single[1]), 14.0), 600)
+                // The last-seen dot opens centered in the visible strip above the sheet (padded
+                // camera); a single event dot keeps the plain full-map center it always had.
+                if (isLastLoc) easeToLastSeen(m, single, sheetTopDp)
+                else m.easeCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(single[0], single[1]), 14.0), 600)
             } else {
                 easeToRoutes(m, usual, alt, sheetTopDp, more)
             }
@@ -141,4 +144,5 @@ fun ErrorWithMap(content: @Composable () -> Unit) {
         ) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() } }
     }
 }
+
 

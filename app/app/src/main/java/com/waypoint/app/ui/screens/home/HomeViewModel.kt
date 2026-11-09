@@ -56,7 +56,14 @@ class HomeViewModel @Inject constructor(
     /** Where the user was last seen, for the quiet map state when nothing located is left today. */
     private fun computeLastSeen(events: List<CalendarEventDto>): LastLocation? {
         val startFromLocation = com.waypoint.app.alerts.OriginModeStore.get(ctx)
-        return LastLocationSelection.pick(events, startFromLocation, if (startFromLocation) freshestFix() else null)
+        if (!startFromLocation) return LastLocationSelection.pick(events, false, null)
+        // With the toggle on, the freshest fix is also cached on the device, so the Last seen state
+        // still has a point when location is off (or no fix is available) at load; without any fix
+        // it falls back to the last located event. With the toggle off nothing is read or written.
+        val live = freshestFix()
+        if (live != null) com.waypoint.app.alerts.LastSeenStore.write(ctx, live)
+        return LastLocationSelection.pick(events, true,
+            LastSeenCache.resolve(live, com.waypoint.app.alerts.LastSeenStore.read(ctx)))
     }
 
     /** Freshest last-known phone fix, or null without the location permission. Never requests a new fix. */
@@ -219,7 +226,7 @@ class HomeViewModel @Inject constructor(
     fun reconnectGoogle() {
         viewModelScope.launch {
             HomePrefetch.clear()
-            try { com.waypoint.app.ui.screens.places.PlaceDeleteQueue.onSignOut(); planRepository.invalidate(); preferencesRepository.onSignOut(); authRepository.signOut() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            try { com.waypoint.app.ui.screens.places.PlaceDeleteQueue.onSignOut(); planRepository.invalidate(); preferencesRepository.onSignOut(); com.waypoint.app.alerts.LastSeenStore.clear(ctx); authRepository.signOut() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 _uiState.value = HomeUiState.Error("Couldn't sign out: " + (e.message ?: "unknown error"))
             }
         }
@@ -251,4 +258,5 @@ class HomeViewModel @Inject constructor(
         }
     }
 }
+
 

@@ -23,3 +23,35 @@ object LastLocationSelection {
             }
     }
 }
+
+/** Encoding and live/cache merge for the device-local last-seen fix, free of Android types for unit tests. */
+object LastSeenCache {
+    fun encode(l: LastLocation): String = "${l.lat},${l.lng},${l.seenAtMs}"
+
+    fun decode(s: String?): LastLocation? {
+        val p = s?.split(',') ?: return null
+        if (p.size != 3) return null
+        val lat = p[0].toDoubleOrNull() ?: return null
+        val lng = p[1].toDoubleOrNull() ?: return null
+        val t = p[2].toLongOrNull() ?: return null
+        if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+        return LastLocation(lat, lng, t)
+    }
+
+    /** The live fix wins; the cached one stands in when location is off or no fix is available. */
+    fun resolve(live: LastLocation?, cached: LastLocation?): LastLocation? = live ?: cached
+}
+
+/** Camera framing for the last-seen point, kept free of Android types so it is unit-testable. */
+object LastSeenCamera {
+    /**
+     * Padding (px, left/top/right/bottom) that centers the point in the visible map strip above the
+     * sheet: everything below sheetTopPx is padded out, so the camera's focal point lands in the
+     * middle of what is still visible.
+     */
+    fun padding(mapHeightPx: Int, sheetTopPx: Float): DoubleArray {
+        val bottom = (mapHeightPx.toDouble() - sheetTopPx).coerceIn(0.0, mapHeightPx.toDouble())
+        return doubleArrayOf(0.0, 0.0, 0.0, bottom)
+    }
+}
+

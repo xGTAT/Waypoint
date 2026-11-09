@@ -1,5 +1,6 @@
 package com.waypoint.app.ui.screens.home.components
 
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -84,6 +85,19 @@ fun easeToRoutes(map: MapLibreMap, usual: List<List<Double>>, alt: List<List<Dou
     easeCameraToRoutes(map, usual, alt, extra, sheetTopDp)
 }
 
+/**
+ * Last-seen point: the same 600ms ease as everything else, but with the sheet's resting area
+ * padded out of the viewport so the dot opens centered in the visible strip above the sheet
+ * instead of at its edge. The padding lives on this camera position only; route framing (and the
+ * single-event dot) keeps the plain center it already had.
+ */
+fun easeToLastSeen(map: MapLibreMap, point: List<Double>, sheetTopDp: Float) {
+    val dm = android.content.res.Resources.getSystem().displayMetrics
+    val pad = com.waypoint.app.ui.screens.home.LastSeenCamera.padding(dm.heightPixels, sheetTopDp * dm.density)
+    map.easeCamera(CameraUpdateFactory.newCameraPosition(
+        CameraPosition.Builder().target(LatLng(point[0], point[1])).zoom(14.0).padding(pad).build()), 600)
+}
+
 private fun easeCameraToRoutes(map: MapLibreMap, usual: List<List<Double>>, alt: List<List<Double>>, extra: List<List<List<Double>>>, sheetTopDp: Float) {
     if (usual.size < 2 && extra.isEmpty()) return
     val b = LatLngBounds.Builder()
@@ -94,4 +108,5 @@ private fun easeCameraToRoutes(map: MapLibreMap, usual: List<List<Double>>, alt:
     val bot = minOf((hpx - sheetTopDp * dn + 24 * dn).toInt(), (hpx * 0.62).toInt()).coerceAtLeast((hpx * 0.1).toInt())
     map.easeCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 100, top, 100, bot), 600)
 }
+
 
