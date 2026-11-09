@@ -55,3 +55,15 @@ object LastSeenCamera {
     }
 }
 
+
+/** When the last-seen recenter button shows, kept free of Android types so it is unit-testable. */
+object LastSeenRecenter {
+    /** Matches MapLibre OnCameraMoveStartedListener.REASON_API_GESTURE: the user dragged or pinched the map. */
+    const val GESTURE_REASON = 1
+
+    /** A hand gesture moves the camera away from the opening view; programmed eases and animations do not. */
+    fun movedAway(currentlyAway: Boolean, moveReason: Int): Boolean = currentlyAway || moveReason == GESTURE_REASON
+
+    /** The button exists only in the last-seen state, and only once the user left the opening view. */
+    fun visible(isLastSeenState: Boolean, movedAway: Boolean): Boolean = isLastSeenState && movedAway
+}

@@ -1,6 +1,8 @@
 package com.waypoint.app.ui.screens.home.components
 
 import androidx.compose.ui.graphics.luminance
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.LocateFixed as LuLocateFixed
 import android.content.Context
 import android.view.View
 import androidx.compose.foundation.layout.Box
@@ -43,6 +45,9 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
     }
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     val mapRef = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    // Set when the user pans the map away from the opening view; the recenter button shows on top of it.
+    val lastSeenMovedAway = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val inLastSeenState = lat == null && lastLoc != null && usual.size < 2 && more.isEmpty()
     // The map shows only event places and routes. It never reads or draws the phone's location (the "show my location" display was dropped).
     // Route layers rebuild only when route data changes. Sheet moves re-ease the camera only:
     // rebuilding every GeoJSON source per drag event (sheetTopDp was an effect key) churned the
@@ -57,7 +62,7 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
             if (usual.size < 2 && more.isEmpty() && single != null) {
                 // The last-seen dot opens centered in the visible strip above the sheet (padded
                 // camera); a single event dot keeps the plain full-map center it always had.
-                if (isLastLoc) easeToLastSeen(m, single, sheetTopDp)
+                if (isLastLoc) { easeToLastSeen(m, single, sheetTopDp); lastSeenMovedAway.value = false }
                 else m.easeCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(single[0], single[1]), 14.0), 600)
             } else {
                 easeToRoutes(m, usual, alt, sheetTopDp, more)
@@ -98,6 +103,9 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
             factory = {
                 mapView.getMapAsync { map ->
                     mapRef.value = map
+                    map.addOnCameraMoveStartedListener { reason ->
+                        lastSeenMovedAway.value = com.waypoint.app.ui.screens.home.LastSeenRecenter.movedAway(lastSeenMovedAway.value, reason)
+                    }
                     mapView.addOnDidFinishLoadingStyleListener { styleTick.value = styleTick.value + 1 }
                     map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { st -> if (dark) darkenMapStyle(st) }
                     map.uiSettings.isAttributionEnabled = false
@@ -122,6 +130,35 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
                         m.animateCamera(if (label == "+") org.maplibre.android.camera.CameraUpdateFactory.zoomIn() else org.maplibre.android.camera.CameraUpdateFactory.zoomOut())
                     },
                 ) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Text(label, fontSize = 20.sp) } }
+            }
+            // Back to the opening view (dot centered above the sheet, zoom 14). Only in the
+            // last-seen state, and only once the user panned the camera away from it.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = com.waypoint.app.ui.screens.home.LastSeenRecenter.visible(inLastSeenState, lastSeenMovedAway.value),
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.8f),
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.8f),
+            ) {
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.padding(vertical = 3.dp).clickable {
+                        val m = mapRef.value ?: return@clickable
+                        val pt = lastLoc ?: return@clickable
+                        easeToLastSeen(m, pt, sheetTopDp)
+                        lastSeenMovedAway.value = false
+                    },
+                ) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(
+                            Lucide.LuLocateFixed,
+                            contentDescription = "Back to your last seen place",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
             }
         }
         Text(
