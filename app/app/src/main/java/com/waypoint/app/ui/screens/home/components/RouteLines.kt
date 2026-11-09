@@ -25,7 +25,7 @@ fun drawRoutes(map: MapLibreMap, style: Style, usual: List<List<Double>>, alt: L
 }
 
 /** Rebuilds the route/pin sources and layers. Heavy (GeoJSON strings): call only when route data changes. */
-fun drawRouteLayers(style: Style, usual: List<List<Double>>, alt: List<List<Double>>, dark: Boolean = false, more: List<List<List<Double>>> = emptyList(), single: List<Double>? = null) {
+fun drawRouteLayers(style: Style, usual: List<List<Double>>, alt: List<List<Double>>, dark: Boolean = false, more: List<List<List<Double>>> = emptyList(), single: List<Double>? = null, lastLocDot: Boolean = false) {
     listOf("wp-alt-l", "wp-usual-l", "wp-pins-l", "wp-more-pins-l", "wp-more-l").forEach { style.removeLayer(it) }
     listOf("wp-alt", "wp-usual", "wp-pins", "wp-more-pins", "wp-more").forEach { style.removeSource(it) }
     val ink = if (dark) "#F2F2F2" else "#211B17"
@@ -35,9 +35,11 @@ fun drawRouteLayers(style: Style, usual: List<List<Double>>, alt: List<List<Doub
     if (usual.size < 2 && extra.isEmpty()) {
         // One located event without a route: a dot anchored to its coordinates (replaces the old screen-centre emoji).
         if (single != null) {
+            // The last-seen dot is dark-filled in dark theme (his pick from the mockup); the event dot keeps the route style.
+            val fill = if (dark && lastLocDot) "#111111" else "#FFFFFF"
             style.addSource(GeoJsonSource("wp-pins", "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[${single[1]},${single[0]}]}}"))
             style.addLayer(CircleLayer("wp-pins-l", "wp-pins").withProperties(
-                PropertyFactory.circleRadius(8f), PropertyFactory.circleColor("#FFFFFF"),
+                PropertyFactory.circleRadius(8f), PropertyFactory.circleColor(fill),
                 PropertyFactory.circleStrokeColor(ink), PropertyFactory.circleStrokeWidth(4f)))
         }
         return
@@ -92,3 +94,4 @@ private fun easeCameraToRoutes(map: MapLibreMap, usual: List<List<Double>>, alt:
     val bot = minOf((hpx - sheetTopDp * dn + 24 * dn).toInt(), (hpx * 0.62).toInt()).coerceAtLeast((hpx * 0.1).toInt())
     map.easeCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 100, top, 100, bot), 600)
 }
+

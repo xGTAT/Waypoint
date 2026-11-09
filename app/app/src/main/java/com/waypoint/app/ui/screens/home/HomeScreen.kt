@@ -88,13 +88,20 @@ fun TodayContent(
     now: ZonedDateTime = ZonedDateTime.now(),
     onSync: () -> Unit = {}, isSyncing: Boolean = false, onBannerDp: (Float) -> Unit = {},
     later: List<LaterPlan> = emptyList(),
+    lastSeen: LastLocation? = null,
 ) {
     val mapEv = events.firstOrNull { it.lat != null && it.lng != null }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
 val sheetStart = com.waypoint.app.ui.screens.home.components.HomeLayout.sheetStart(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
     val scrollSt = androidx.compose.foundation.rememberScrollState()
 val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(sheetStart) }
-    com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = (leave as? LeavePlanState.Live)?.plan?.usual?.polyline.orEmpty(), alt = (leave as? LeavePlanState.Live)?.plan?.alternative?.polyline.orEmpty(), more = later.mapNotNull { (it.state as? LeavePlanState.Live)?.plan?.usual?.polyline })
+        val usualPoly = (leave as? LeavePlanState.Live)?.plan?.usual?.polyline.orEmpty()
+        val altPoly = (leave as? LeavePlanState.Live)?.plan?.alternative?.polyline.orEmpty()
+        val morePoly = later.mapNotNull { (it.state as? LeavePlanState.Live)?.plan?.usual?.polyline }
+        // Quiet state: nothing located left to route to, so the map would sit zoomed out on a default spot.
+        // Anchor it to where the user was last seen instead, with a "Last seen" pill.
+        val lastLoc = if (mapEv == null && usualPoly.isEmpty() && altPoly.isEmpty() && morePoly.isEmpty()) lastSeen else null
+    com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = usualPoly, alt = altPoly, more = morePoly, lastLoc = lastLoc?.let { listOf(it.lat, it.lng) })
         var pillOpen by remember { mutableStateOf(false) }
         // The pill leads with the first event's plan, or the first later plan when the first event has no place.
         val pillPlan = LaterSelection.pillPlan(leave, later)
@@ -134,6 +141,19 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
                 }
             }
         }
+    if (lastLoc != null && pillPlan == null) {
+        // Same pill styling as "Leave at", read-only: where the user was last seen, and when.
+        val seenT = java.time.Instant.ofEpochMilli(lastLoc.seenAtMs).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))
+        androidx.compose.material3.Surface(
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 48.dp).zIndex(10f).alpha(if (scrollSt.value > 40) 0f else 1f),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 6.dp
+        ) {
+            androidx.compose.material3.Text("Last seen $seenT", color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 16.dp))
+        }
+    }
     if (pillOpen && pillPlan != null && scrollSt.value <= 40) { Box(Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 96.dp, start = 12.dp, end = 12.dp).zIndex(11f)) {
         // Bounded height + scroll so every row (and its Maps button) is reachable at any font size or viewport; the pill above stays put and tapping it collapses the card.
         // Available height = the measured height of this screen's content box (the nav host already ends above the bottom bar and the status bar is padded)
@@ -249,6 +269,7 @@ fun HomeScreen(
     val isSyncing by viewModel.isSyncing.collectAsState()
     val leave by viewModel.leave.collectAsState()
     val later by viewModel.later.collectAsState()
+    val lastSeen by viewModel.lastSeen.collectAsState()
     val sched by schedule.state.collectAsState()
     var selected by remember { mutableStateOf<CalendarEventDto?>(null) }
     val notice by viewModel.notice.collectAsState()
@@ -266,6 +287,7 @@ fun HomeScreen(
                     onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
                     onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing, onBannerDp = { bannerDp = it },
                     later = later,
+                    lastSeen = lastSeen,
                     onEvent = { selected = it; schedule.refresh() },
                 )
         }
@@ -292,3 +314,4 @@ private fun upcomingOnly(events: List<com.waypoint.app.data.model.CalendarEventD
     val now = java.time.OffsetDateTime.now()
     return events.filter { e -> try { !java.time.OffsetDateTime.parse(e.endTime).isBefore(now) } catch (_: Exception) { true } }
 }
+

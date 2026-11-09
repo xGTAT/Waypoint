@@ -50,6 +50,24 @@ class HomeViewModel @Inject constructor(
     private val _leave = MutableStateFlow<LeavePlanState>(LeavePlanState.None)
     val leave: StateFlow<LeavePlanState> = _leave.asStateFlow()
 
+    private val _lastSeen = MutableStateFlow<LastLocation?>(null)
+    val lastSeen: StateFlow<LastLocation?> = _lastSeen.asStateFlow()
+
+    /** Where the user was last seen, for the quiet map state when nothing located is left today. */
+    private fun computeLastSeen(events: List<CalendarEventDto>): LastLocation? {
+        val startFromLocation = com.waypoint.app.alerts.OriginModeStore.get(ctx)
+        return LastLocationSelection.pick(events, startFromLocation, if (startFromLocation) freshestFix() else null)
+    }
+
+    /** Freshest last-known phone fix, or null without the location permission. Never requests a new fix. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun freshestFix(): LastLocation? {
+        if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        val lm = ctx.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+        val loc = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return null
+        return LastLocation(loc.latitude, loc.longitude, loc.time)
+    }
+
     private fun planFailure(e: HttpException): String {
         val raw = e.response()?.errorBody()?.string().orEmpty()
         val detail = try { org.json.JSONObject(raw).optString("detail") } catch (_: Exception) { "" }
@@ -67,6 +85,7 @@ class HomeViewModel @Inject constructor(
     /** Live-traffic leave time for the next upcoming event. */
     fun loadLeavePlan(events: List<CalendarEventDto>) {
         if (DebugRouteFixture.active(ctx)) { applyRouteFixture(); return }
+        _lastSeen.value = computeLastSeen(events)
         planJob?.cancel()
         val now = System.currentTimeMillis()
         val skips = com.waypoint.app.alerts.SkipStore.active(ctx, now)
@@ -232,3 +251,4 @@ class HomeViewModel @Inject constructor(
         }
     }
 }
+

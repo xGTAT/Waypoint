@@ -35,7 +35,7 @@ import org.maplibre.android.maps.Style
 
 /** Map layer for Today. Tiles come from OpenFreeMap (OpenStreetMap data); attribution is shown. */
 @Composable
-fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: List<List<Double>> = emptyList(), alt: List<List<Double>> = emptyList(), sheetTopDp: Float = 260f, more: List<List<List<Double>>> = emptyList()) {
+fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: List<List<Double>> = emptyList(), alt: List<List<Double>> = emptyList(), sheetTopDp: Float = 260f, more: List<List<List<Double>>> = emptyList(), lastLoc: List<Double>? = null) {
     // Preview and JVM-test seam: the real MapLibre view needs native libs that only exist on device.
     if (androidx.compose.ui.platform.LocalInspectionMode.current) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFE9E4DA)))
@@ -47,11 +47,18 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
     // Route layers rebuild only when route data changes. Sheet moves re-ease the camera only:
     // rebuilding every GeoJSON source per drag event (sheetTopDp was an effect key) churned the
     // main thread once live traffic returned real polylines and could hang the app.
-    androidx.compose.runtime.LaunchedEffect(usual, alt, more, lat, lng, mapRef.value, dark) {
+    androidx.compose.runtime.LaunchedEffect(usual, alt, more, lat, lng, lastLoc, mapRef.value, dark) {
         val m = mapRef.value
         m?.getStyle { st ->
-            drawRouteLayers(st, usual, alt, dark, more, if (lat != null && lng != null) listOf(lat, lng) else null)
-            easeToRoutes(m, usual, alt, sheetTopDp, more)
+            // The dot: the event place when there is one, else the last-seen point in the quiet state.
+            val isLastLoc = lat == null && lastLoc != null
+            val single = if (lat != null && lng != null) listOf(lat, lng) else lastLoc
+            drawRouteLayers(st, usual, alt, dark, more, single, isLastLoc)
+            if (usual.size < 2 && more.isEmpty() && single != null) {
+                m.easeCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(single[0], single[1]), 14.0), 600)
+            } else {
+                easeToRoutes(m, usual, alt, sheetTopDp, more)
+            }
         }
     }
     androidx.compose.runtime.LaunchedEffect(sheetTopDp) {
@@ -93,8 +100,8 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
                     map.uiSettings.isAttributionEnabled = false
                     map.uiSettings.isLogoEnabled = false
                     map.cameraPosition = CameraPosition.Builder()
-                        .target(LatLng(lat ?: 18.5204, lng ?: 73.8567))
-                        .zoom(if (lat != null) 14.0 else 11.5).build()
+                        .target(LatLng(lat ?: lastLoc?.get(0) ?: 18.5204, lng ?: lastLoc?.get(1) ?: 73.8567))
+                        .zoom(if (lat != null || lastLoc != null) 14.0 else 11.5).build()
                 }
                 mapView as View
             },
@@ -134,3 +141,4 @@ fun ErrorWithMap(content: @Composable () -> Unit) {
         ) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() } }
     }
 }
+
