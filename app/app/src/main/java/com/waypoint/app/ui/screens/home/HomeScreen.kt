@@ -266,7 +266,7 @@ fun HomeScreen(
                     onSettings = onNavigateToSettings, onRefreshLeave = { viewModel.refreshLeave() }, onSetPlace = onNavigateToSchedule,
                     onSync = { viewModel.syncCalendar() }, isSyncing = isSyncing, onBannerDp = { bannerDp = it },
                     later = later,
-                    onEvent = { selected = it; schedule.refresh(); schedule.loadPlan(it.id) },
+                    onEvent = { selected = it; schedule.refresh() },
                 )
         }
         notice?.let { n ->

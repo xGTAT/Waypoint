@@ -121,7 +121,7 @@ class UiPreviewTest {
                     androidx.compose.foundation.layout.Box(Modifier.padding(top = 10.dp, bottom = 14.dp).align(androidx.compose.ui.Alignment.CenterHorizontally)
                         .size(width = 36.dp, height = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
                         .background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-                    com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), plan, error, false, 15, emptyList(), { _, _, _, _ -> }, {})
+                    com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), 15, emptyList(), { _, _, _, _ -> }, {})
                 }
             }
         }
@@ -272,7 +272,7 @@ class UiPreviewTest {
             ) {
                 WaypointTheme(darkTheme = false) {
                     Surface { androidx.compose.foundation.layout.Box(Modifier.size(width = 360.dp, height = 420.dp)) {
-                        com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, emptyList(), { _, _, _, _ -> }, {})
+                        com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), 15, emptyList(), { _, _, _, _ -> }, {})
                     } }
                 }
             }
@@ -286,7 +286,7 @@ class UiPreviewTest {
     /** Quick sheet: expanding "Choose a place" at test-clock times. */
     @Test fun motion_sheet_expand() {
         rule.mainClock.autoAdvance = false
-        rule.setContent { WaypointTheme(darkTheme = false) { Surface { com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), null, null, false, 15, emptyList(), { _, _, _, _ -> }, {}) } } }
+        rule.setContent { WaypointTheme(darkTheme = false) { Surface { com.waypoint.app.ui.design.EventSheetContent(w3, listOf(college, gym), 15, emptyList(), { _, _, _, _ -> }, {}) } } }
         rule.mainClock.advanceTimeBy(50)
         rule.onNodeWithText("Choose a place").performClick()
         frames("14_motion_sheet", listOf(16L, 90L, 180L, 400L))

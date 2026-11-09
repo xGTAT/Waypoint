@@ -201,7 +201,7 @@ fun ScheduleScreen(
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         WeekContent(
             LocalDate.now(), if (fx != null) debugWeekEvents(fx) else if (dbgLoading) emptyList() else st.events, selectedDay, { selectedDay = it },
-            onEvent = { selectedEvent = it; vm.resetPlan() },
+            onEvent = { selectedEvent = it },
             onSync = { vm.syncCalendar() }, syncing = if (fx != null) fx == "loading" else st.loading || st.syncing || dbgLoading,
             loading = if (fx != null) fx == "loading" else st.loading || dbgLoading,
             loadError = if (fx != null) (if (fx == "error") "Could not load your schedule. (debug fixture)" else null) else lastError,
@@ -334,7 +334,7 @@ fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, o
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         EventSheetContent(
-            ev, st.places, st.plan, st.planError, st.planLoading, st.general, st.categories,
+            ev, st.places, st.general, st.categories,
             homeLat = st.homeLat, homeLng = st.homeLng,
             onSave = { placeId, applyAll, buffer, categoryId ->
                 val title = ev.title ?: ""
@@ -346,7 +346,6 @@ fun EventSheet(ev: CalendarEventDto, st: ScheduleState, vm: ScheduleViewModel, o
                 onClose()
             },
             onAddPlace = { onClose(); onOpenPlaces() },
-            onCheckTraffic = { vm.loadPlan(ev.id) },
             onClearPlace = { vm.clearPlace(ev.id); onClose() },
             modifier = Modifier.navigationBarsPadding(),
             onModeSave = { vm.setMode(ev.id, it) },

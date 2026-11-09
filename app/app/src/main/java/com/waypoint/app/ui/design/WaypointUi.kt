@@ -2,9 +2,7 @@ package com.waypoint.app.ui.design
 
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.CalendarDays as LuCalendarDays
-import com.composables.icons.lucide.Car as LuCar
 import com.composables.icons.lucide.Check as LuCheck
-import com.composables.icons.lucide.ChevronDown as LuChevronDown
 import com.composables.icons.lucide.ChevronRight as LuChevronRight
 import com.composables.icons.lucide.Clock as LuClock
 import com.composables.icons.lucide.MapPin as LuMapPin
@@ -30,6 +28,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.waypoint.app.data.model.CalendarEventDto
 import com.waypoint.app.data.model.CategoryDto
-import com.waypoint.app.data.model.DispatchPlanDto
 import com.waypoint.app.data.model.PlaceDto
 import com.waypoint.app.ui.theme.InterFamily
 import java.time.LocalDate
@@ -246,6 +247,18 @@ fun SetupRow(
 @Composable
 fun Chevron() = Icon(Lucide.LuChevronRight, null, tint = MaterialTheme.colorScheme.onSurface)
 
+/** Disclosure state follows the panel, including a selection that closes it. */
+@Composable
+private fun DisclosureChevron(expanded: Boolean) {
+    val rotation by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = if (rememberReducedMotion()) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.tween(WpFastMs, easing = WpEase),
+        label = "disclosureRotation",
+    )
+    Icon(Lucide.LuChevronRight, null, Modifier.rotate(rotation), tint = MaterialTheme.colorScheme.onSurface)
+}
+
 /** Pill switch as drawn in the mockups: accent track with a dark knob when on. */
 @Composable
 fun WpSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -268,14 +281,14 @@ private fun RoundStep(icon: ImageVector, desc: String, onClick: () -> Unit) {
 }
 
 /**
- * The event quick sheet content (a bottom sheet, not a dialog). Rows: Choose a place, Same for every,
- * Arrive early, Route and traffic, then Save. `general` is the user's general early-arrival minutes.
+ * The event quick sheet content (a bottom sheet, not a dialog). Rows: Choose a place, Same for all,
+ * Category, travel mode, Arrive early, then Save. `general` is the user's general early-arrival minutes.
  */
 @Composable
 fun EventSheetContent(
-    ev: CalendarEventDto, places: List<PlaceDto>, plan: DispatchPlanDto?, planError: String?, planLoading: Boolean, general: Int,
+    ev: CalendarEventDto, places: List<PlaceDto>, general: Int,
     categories: List<CategoryDto> = emptyList(),
-    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?, categoryId: Int?) -> Unit, onAddPlace: () -> Unit, onCheckTraffic: () -> Unit = {}, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier, onModeSave: (String?) -> Unit = {},
+    onSave: (placeId: String?, applyAll: Boolean, buffer: Int?, categoryId: Int?) -> Unit, onAddPlace: () -> Unit, onClearPlace: () -> Unit = {}, modifier: Modifier = Modifier, onModeSave: (String?) -> Unit = {},
     homeLat: Double? = null, homeLng: Double? = null,
 ) {
     var chosenMode by remember(ev.id) { mutableStateOf(ev.travelMode) }
@@ -285,17 +298,17 @@ fun EventSheetContent(
     var catOpen by remember { mutableStateOf(false) }
     var applyAll by remember { mutableStateOf(true) }
     var buffer by remember { mutableIntStateOf(ev.bufferOverrideMinutes ?: general) }
-    var routeOpen by remember { mutableStateOf(false) }
     val title = ev.title ?: ""
     val start = localTime(ev.startTime)
     val chosenName = places.firstOrNull { it.id == chosen }?.name ?: ev.locationName
     Column(modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp).wpContentSize()) {
-        Text(title.ifBlank { "Event" }, style = WpType.title.copy(fontSize = 26.sp))
+        Text(title.ifBlank { "Event" }, style = WpType.title.copy(fontSize = 26.sp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
         Text(start.format(DateTimeFormatter.ofPattern("EEE d MMM \u00B7 h:mm a", Locale.ENGLISH)), style = WpType.rowSub,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        SheetRow(Lucide.LuMapPin, "Choose a place", chosenName ?: "Pick one you saved, or search", onClick = { pickOpen = !pickOpen }) { Chevron() }
+        SheetRow(Lucide.LuMapPin, "Choose a place", chosenName ?: "Pick one you saved, or search", onClick = { pickOpen = !pickOpen }, expanded = pickOpen) { DisclosureChevron(pickOpen) }
         androidx.compose.animation.AnimatedVisibility(pickOpen, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
             Column(Modifier.padding(start = 58.dp, bottom = 6.dp)) {
                 places.forEach { p ->
@@ -310,11 +323,11 @@ fun EventSheetContent(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         if (title.isNotBlank()) {
-            SheetRow(Lucide.LuCalendarDays, "Same for every \"$title\"", "Applies to all days") { WpSwitch(applyAll) { applyAll = it } }
+            SheetRow(Lucide.LuCalendarDays, "Same for all", "Applies to events with this name") { WpSwitch(applyAll) { applyAll = it } }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        SheetRow(Lucide.LuTag, "Category", categories.firstOrNull { it.id == chosenCategory }?.let { "${it.name} - arrive ${it.bufferMinutes} min early" } ?: "None - uses your general time", onClick = { catOpen = !catOpen }) { Chevron() }
+        SheetRow(Lucide.LuTag, "Category", categories.firstOrNull { it.id == chosenCategory }?.let { "${it.name} - arrive ${it.bufferMinutes} min early" } ?: "None - uses your general time", onClick = { catOpen = !catOpen }, expanded = catOpen) { DisclosureChevron(catOpen) }
         androidx.compose.animation.AnimatedVisibility(catOpen, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
             Column(Modifier.padding(start = 58.dp, bottom = 6.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { chosenCategory = null; catOpen = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -347,25 +360,6 @@ fun EventSheetContent(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        val routeSub = when {
-            planLoading -> "Checking live traffic..."
-            plan != null -> "Leave by ${localTime(plan.leaveAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}"
-            planError != null -> planError
-            ev.lat != null -> "Not checked yet"
-            else -> "Shown once a place is set"
-        }
-        SheetRow(Lucide.LuCar, if (chosenMode == "metro" || plan?.travelMode == "metro") "Scheduled route" else "Route and traffic", routeSub, onClick = { routeOpen = !routeOpen }) {
-            Icon(Lucide.LuChevronDown, null)
-        }
-        if (ev.lat != null) Text(if (plan == null && chosenMode == "metro") "Check scheduled route" else if (plan == null) "Check live traffic" else "Check again", Modifier.clickable(enabled = !planLoading, onClick = { routeOpen = true; onCheckTraffic() }).padding(start = 58.dp, top = 2.dp, bottom = 10.dp), style = WpType.rowSub.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
-        androidx.compose.animation.AnimatedVisibility(routeOpen && plan != null, enter = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(WpFastMs, easing = WpEase)) + androidx.compose.animation.fadeIn(), exit = if (com.waypoint.app.ui.design.rememberReducedMotion()) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(WpFastMs)) + androidx.compose.animation.fadeOut()) {
-            if (plan != null) Column(Modifier.padding(start = 58.dp, bottom = 8.dp)) {
-                Text(plan.message, style = WpType.rowSub)
-                Text(plan.estimateNote, style = WpType.rowSub)
-                Text("${if (plan.travelMode == "metro") "Schedule checked" else "Traffic checked"} ${localTime(plan.computedAt).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}", style = WpType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                plan.alternative?.let { Text("Try ${it.label}: ${it.travelMinutes} min instead of ${plan.usual.travelMinutes} min.", style = WpType.rowSub) }
-            }
-        }
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = {
@@ -381,9 +375,11 @@ fun EventSheetContent(
 }
 
 @Composable
-private fun SheetRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit) {
+private fun SheetRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)? = null, expanded: Boolean? = null, trailing: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(vertical = 12.dp).heightIn(min = 48.dp),
+        Modifier.fillMaxWidth().semantics {
+            if (expanded != null) stateDescription = if (expanded) "Expanded" else "Collapsed"
+        }.let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(vertical = 12.dp).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconTile(icon, size = 38)

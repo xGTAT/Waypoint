@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.waypoint.app.alerts.RefreshWorker
 import com.waypoint.app.data.model.CalendarEventDto
 import com.waypoint.app.data.model.CategoryDto
-import com.waypoint.app.data.model.DispatchPlanDto
 import com.waypoint.app.data.model.PlaceDto
 import com.waypoint.app.data.repository.AuthRepository
 import com.waypoint.app.data.repository.PlanRepository
@@ -32,9 +31,6 @@ data class ScheduleState(
     val message: String? = null,
     /** Google Calendar is not readable (scope not granted, token missing or revoked). */
     val calendarAccessProblem: Boolean = false,
-    val plan: DispatchPlanDto? = null,
-    val planError: String? = null,
-    val planLoading: Boolean = false,
     /** The user's general early-arrival minutes. */
     val general: Int = 10,
     val loaded: Boolean = false,
@@ -137,8 +133,6 @@ class ScheduleViewModel @Inject constructor(
         run("Travel mode saved.") { repo.setEventMode(eventId, mode) }
     }
 
-    fun resetPlan() { _state.update { it.copy(plan = null, planError = null, planLoading = false) } }
-
     /** Long-press add: a manual event on [day] at [startMin]/[endMin] minutes-of-day, optional saved place. */
     fun createEvent(day: java.time.LocalDate, title: String, startMin: Int, endMin: Int, placeId: String?, categoryId: Int? = null) = viewModelScope.launch {
         run("Event added.") {
@@ -173,31 +167,6 @@ class ScheduleViewModel @Inject constructor(
     fun clearPlace(eventId: String) = viewModelScope.launch {
         run("Place removed.") { repo.clearPlace(eventId) }
     }
-    fun loadPlan(eventId: String) = viewModelScope.launch {
-        _state.update { it.copy(plan = null, planError = null, planLoading = true) }
-        val ev = _state.value.events.firstOrNull { it.id == eventId }
-        if (ev != null && ev.lat == null) {
-            // No place on the event: the backend would answer 422, so don't call it.
-            _state.update { it.copy(planLoading = false, planError = "Add a place to get a live leave time.") }
-            return@launch
-        }
-        try {
-            _state.update { it.copy(plan = repo.plan(eventId), planLoading = false) }
-        } catch (e: HttpException) {
-            _state.update {
-                it.copy(planLoading = false, planError = when (e.code()) {
-                    422 -> httpDetail(e) ?: "This event can't get a leave time yet."
-                    404 -> "The server doesn't know this event. Sync the calendar once."
-                    503 -> "Live traffic is unavailable right now, so there is no leave time to show."
-                    else -> "Could not get a leave time (${e.code()})."
-                })
-            }
-        } catch (e: Exception) {
-            // Never show a cached estimate as if it were live.
-            _state.update { it.copy(planLoading = false, planError = "Live traffic is unavailable right now, so there is no leave time to show.") }
-        }
-    }
-
     /** Plain-language failure text; never shows a raw exception message such as "HTTP 500". */
     private fun friendly(e: Exception, fallback: String): String = when (e) {
         is HttpException -> (if (e.code() == 401 || e.code() == 403) null else httpDetail(e)) ?: when (e.code()) {
