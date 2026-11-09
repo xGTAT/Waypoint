@@ -124,13 +124,21 @@ private fun SelectionHeader(count: Int, onClose: () -> Unit, onDelete: () -> Uni
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeToDeleteRow(onSwipeDelete: () -> Unit, content: @Composable () -> Unit) {
+    // Gate the ask on the settled position, not just the settle target: a fast short flick can
+    // velocity-target StartToEnd, and a partial drag must only reveal the background.
+    var boxWidth by remember { mutableFloatStateOf(0f) }
+    val stateRef = remember { arrayOfNulls<SwipeToDismissBoxState>(1) }
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { target ->
-            if (target == SwipeToDismissBoxValue.StartToEnd) onSwipeDelete()
+            if (target == SwipeToDismissBoxValue.StartToEnd) {
+                val off = try { stateRef[0]?.requireOffset() } catch (_: Exception) { null } ?: 0f
+                if (boxWidth > 0f && off > boxWidth * 0.4f) onSwipeDelete()
+            }
             target == SwipeToDismissBoxValue.Settled
         },
-        positionalThreshold = { width -> width * 0.4f },
+        positionalThreshold = { width -> boxWidth = width; width * 0.4f },
     )
+    stateRef[0] = state
     SwipeToDismissBox(
         state = state,
         enableDismissFromEndToStart = false,

@@ -151,7 +151,8 @@ class EventInteractionsTest {
         ui.setContent { WeekHarness(swipes, bulks) }
         ui.onNodeWithText("[WP-TEST] Week event 1").performTouchInput { longClick() }
         ui.onNodeWithText("[WP-TEST] Week event 3").performClick()
-        ui.onNodeWithText("[WP-TEST] Week event 5").performClick()
+        // Event 5 sits on the next day, below the fold: scroll it into view first.
+        ui.onNodeWithText("[WP-TEST] Week event 5").performScrollTo().performClick()
         ui.onNodeWithText("3 selected").assertIsDisplayed()
         ui.onNodeWithContentDescription("Delete selected").performClick()
         ui.onNodeWithText("Delete 3 events?").assertIsDisplayed()
