@@ -237,11 +237,22 @@ class HomeViewModel @Inject constructor(
         if (!_isSyncing.compareAndSet(false, true)) return  // a sync is already running
         viewModelScope.launch {
             try {
-                if (authRepository.tokenSavePending) {  // the last sign-in couldn't hand over the Google token: retry that first
-                    authRepository.saveGoogleTokenToBackend()
+                // The last sign-in couldn't hand over the Google token: retry that first, but never
+                // let its failure stop the sync. The sync is what reports the real calendar state;
+                // a hand-off 5xx used to surface as the sync's own error while the sync never ran.
+                val wasPending = authRepository.tokenSavePending
+                val handoffFailure = com.waypoint.app.data.repository.syncAfterHandoff(
+                    pendingTokenSave = wasPending,
+                    saveToken = { authRepository.saveGoogleTokenToBackend() },
+                    sync = { calendarRepository.syncCalendar() },
+                )
+                if (handoffFailure != null) {
+                    authRepository.signInNotice.value =
+                        "Your Google connection still isn't saved on the Waypoint server. " +
+                            com.waypoint.app.data.FailureText.from(handoffFailure).message
+                } else if (wasPending) {
                     authRepository.signInNotice.value = null
                 }
-                calendarRepository.syncCalendar()
                 com.waypoint.app.alerts.RefreshWorker.runNow(ctx)
                 // Reload events after sync without showing loading state
                 try {

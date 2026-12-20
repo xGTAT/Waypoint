@@ -132,24 +132,27 @@ class AuthRepository @Inject constructor(
      * offline. Native sign-in sends the one-time server auth code (the backend
      * exchanges it); the web flow sends the session's provider_refresh_token.
      *
-     * Note: server auth codes are single-use. If the save fails and a Sync
-     * retry re-sends the same code, Google's exchange answers invalid_grant;
-     * signing in again mints a fresh code.
+     * Note: server auth codes are single-use, and the backend exchanges the code with
+     * Google before it stores anything. So this code is dropped after one attempt whether
+     * that attempt worked or not: resending a spent code can only earn invalid_grant, which
+     * the Today screen used to show as a permanent "something went wrong" on every Sync.
+     * A fresh code needs a fresh sign-in.
      */
     suspend fun saveGoogleTokenToBackend(): TokenSaveOutcome {
         val code = pendingServerAuthCode
         if (code != null) {
-            val outcome = saveTokenTracked(
+            pendingServerAuthCode = null
+            return saveTokenTracked(
                 code,
+                retryable = false,
                 send = { api.saveGoogleToken(body = GoogleTokenRequest(serverAuthCode = it)) },
                 setPending = { prefs.edit().putBoolean("pending_token_save", it).apply() },
             )
-            if (outcome == TokenSaveOutcome.Saved) pendingServerAuthCode = null
-            return outcome
         }
         val token = supabase.auth.currentSessionOrNull()?.providerRefreshToken
         return saveTokenTracked(
             token,
+            retryable = true,
             send = { api.saveGoogleToken(body = GoogleTokenRequest(providerRefreshToken = it)) },
             setPending = { prefs.edit().putBoolean("pending_token_save", it).apply() },
         )

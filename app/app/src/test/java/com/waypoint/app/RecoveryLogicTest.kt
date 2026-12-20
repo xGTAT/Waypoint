@@ -54,17 +54,19 @@ class RecoveryLogicTest {
     @Test fun tokenSave_success_clears_pending() = runBlocking {
         val flags = mutableListOf<Boolean>()
         var sent: String? = null
-        val o = saveTokenTracked("rt", { sent = it }, { flags += it })
+        val o = saveTokenTracked("rt", retryable = true, send = { sent = it }, setPending = { flags += it })
         assertEquals(TokenSaveOutcome.Saved, o); assertEquals("rt", sent); assertEquals(false, flags.last())
     }
-    @Test fun tokenSave_failure_propagates_and_stays_pending() {
+    @Test fun tokenSave_failure_propagates_and_stays_pending_for_a_resendable_token() {
         val flags = mutableListOf<Boolean>()
-        val e = runCatching { runBlocking { saveTokenTracked("rt", { throw http(500, "{}") }, { flags += it }) } }.exceptionOrNull()
+        val e = runCatching { runBlocking { saveTokenTracked("rt", retryable = true, send = { throw http(500, "{}") }, setPending = { flags += it }) } }.exceptionOrNull()
         assertTrue(e is HttpException); assertEquals(true, flags.last())
     }
     @Test fun tokenSave_missing_token_is_reported_not_silent() = runBlocking {
         val flags = mutableListOf<Boolean>()
-        assertEquals(TokenSaveOutcome.NoToken, saveTokenTracked(null, { fail() }, { flags += it })); assertEquals(true, flags.last())
+        assertEquals(TokenSaveOutcome.NoToken, saveTokenTracked(null, retryable = true, send = { fail() }, setPending = { flags += it }))
+        // Nothing was sent and there is nothing to resend, so no Sync retry is promised.
+        assertEquals(false, flags.last())
     }
 
     @Test fun wrong_key_409_asks_for_reconnect() {

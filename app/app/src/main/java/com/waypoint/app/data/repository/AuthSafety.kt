@@ -42,17 +42,72 @@ suspend fun signOutSafely(
     return SignOutResult.LocalOnly("session_not_cleared_by_remote_call")
 }
 
-enum class TokenSaveOutcome { Saved, NoToken }
+enum class TokenSaveOutcome {
+    Saved,
+
+    /** The session holds no Google refresh token to send. Nothing to retry: only a fresh sign-in helps. */
+    NoToken,
+}
 
 /**
- * Send the Google refresh token to the backend and remember whether it still needs sending.
- * [setPending] is true after a failure or when the session has no token, so a later Sync can retry.
+ * Send the Google connection to the backend and remember whether it still needs sending.
+ *
+ * [retryable] says whether the same value may be sent again after a failure. A Supabase
+ * provider_refresh_token may: it is long-lived and re-sending it is harmless. A Google server
+ * auth code may not: it is single-use, and the backend exchanges it with Google before it stores
+ * anything, so if the request got that far the code is already spent. Resending a spent code only
+ * earns invalid_grant, which is the 5xx the Today screen used to show forever.
+ *
  * Failures propagate to the caller; they are never swallowed here.
  */
-suspend fun saveTokenTracked(token: String?, send: suspend (String) -> Unit, setPending: (Boolean) -> Unit): TokenSaveOutcome {
-    if (token == null) { setPending(true); return TokenSaveOutcome.NoToken }
+suspend fun saveTokenTracked(
+    token: String?,
+    retryable: Boolean,
+    send: suspend (String) -> Unit,
+    setPending: (Boolean) -> Unit,
+): TokenSaveOutcome {
+    if (token == null) { setPending(false); return TokenSaveOutcome.NoToken }
     setPending(true)
-    send(token)
+    try {
+        send(token)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // A single-use code is spent after the attempt, so it must not be retried: clear the
+        // flag that makes Sync resend it, and let the caller say a fresh sign-in is needed.
+        if (!retryable) setPending(false)
+        throw e
+    }
     setPending(false)
     return TokenSaveOutcome.Saved
+}
+
+/**
+ * The Google hand-off that runs before a calendar sync, then the sync itself.
+ *
+ * A failed hand-off must never stop the sync: the sync is what reports the real calendar state
+ * (connected, or not_connected with a Reconnect button). Before this, a hand-off failure threw
+ * out of the sync path, so the first tap showed "Something went wrong on our side" while the
+ * sync never ran and the retry (a plain reload) worked.
+ *
+ * Returns the hand-off failure, if any, so the caller can report it on its own; the sync's own
+ * exceptions still propagate unchanged.
+ */
+suspend fun syncAfterHandoff(
+    pendingTokenSave: Boolean,
+    saveToken: suspend () -> Unit,
+    sync: suspend () -> Unit,
+): Throwable? {
+    var handoffFailure: Throwable? = null
+    if (pendingTokenSave) {
+        try {
+            saveToken()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handoffFailure = e
+        }
+    }
+    sync()
+    return handoffFailure
 }

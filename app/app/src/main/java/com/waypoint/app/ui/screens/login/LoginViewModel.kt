@@ -76,8 +76,12 @@ class LoginViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 // Not silent: Today shows this and Sync retries the save (authRepository.tokenSavePending).
+                // A one-time server auth code cannot be resent once it is spent, so only offer the
+                // Sync retry when a retry can actually work (a refresh token is still pending).
+                val next = if (authRepository.tokenSavePending) " Then tap Sync to save it again."
+                           else " Sign in again to connect Google Calendar."
                 authRepository.signInNotice.value = "Signed in, but your Google connection wasn't saved to the Waypoint server. " +
-                    com.waypoint.app.data.FailureText.from(e).message + " Then tap Sync to save it again."
+                    com.waypoint.app.data.FailureText.from(e).message + next
             }
         }
     }
