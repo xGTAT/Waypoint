@@ -1,0 +1,107 @@
+# Builds the Waypoint Android app on GitHub's runners: unit tests, lint, then a
+# signed release APK uploaded as a downloadable artifact.
+#
+# Signing material is never in the repo. It comes from four repository secrets
+# (Settings > Secrets and variables > Actions):
+#   RELEASE_KEYSTORE_BASE64   the release .jks, base64-encoded (base64 -w0 keystore.jks)
+#   RELEASE_STORE_PASSWORD    keystore store password
+#   RELEASE_KEY_ALIAS         key alias inside the keystore
+#   RELEASE_KEY_PASSWORD      key password
+# Until those exist the run still tests and lints, and skips the release build
+# with a warning, because the Gradle build fails closed without a keystore.
+#
+# The release backend URL is not a secret (it ships inside the APK). Override the
+# default with a repository variable named WAYPOINT_RELEASE_URL.
+name: android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Check for release signing secrets
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Release build skipped::No release signing secrets are set, so only tests and lint ran. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD to build the signed release APK."
+          fi
+
+      - name: Unit tests
+        working-directory: app
+        run: sh ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Lint
+        working-directory: app
+        run: sh ./gradlew --no-daemon :app:lintDebug
+
+      - name: Write keystore.properties
+        if: steps.signing.outputs.available == 'true'
+        working-directory: app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/waypoint-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/waypoint-release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Assemble release APK
+        if: steps.signing.outputs.available == 'true'
+        working-directory: app
+        run: sh ./gradlew --no-daemon :app:assembleRelease -PwaypointReleaseUrl=${{ vars.WAYPOINT_RELEASE_URL || 'https://waypoint-taupe-two.vercel.app' }}
+
+      - name: Upload release APK
+        if: steps.signing.outputs.available == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: waypoint-release-apk
+          path: app/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload test and lint reports on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            app/app/build/reports/tests/
+            app/app/build/reports/lint-results-*.html
+          if-no-files-found: ignore
+          retention-days: 7
