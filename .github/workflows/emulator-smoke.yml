@@ -100,6 +100,8 @@ jobs:
         # cloned by anyone. The branch is rebuilt as one commit every run (orphan, force-pushed),
         # so it never grows and main is never touched.
         if: always() && github.ref == 'refs/heads/main' && hashFiles('smoke-artifacts/screens/*.png') != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
