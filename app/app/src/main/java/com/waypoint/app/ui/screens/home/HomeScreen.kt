@@ -304,7 +304,11 @@ fun HomeScreen(
         }
     }
     selected?.let { ev ->
-        EventSheet(ev, sched, schedule, onClose = { selected = null; viewModel.loadEvents() }, onOpenPlaces = onOpenPlaces)
+        // Closing the pop-up must not reload the day: only an edit inside it does (see onSheetClosed).
+        val planVersionAtOpen = remember(ev.id) { viewModel.planVersion() }
+        EventSheet(ev, sched, schedule,
+            onClose = { selected = null; viewModel.onSheetClosed(planVersionAtOpen) },
+            onOpenPlaces = onOpenPlaces)
     }
 }
 

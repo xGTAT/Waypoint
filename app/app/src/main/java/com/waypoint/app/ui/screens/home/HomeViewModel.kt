@@ -99,7 +99,11 @@ class HomeViewModel @Inject constructor(
         val next = LaterSelection.next(events, now, skips)
         if (next == null) { _leave.value = LeavePlanState.None; clearLaterPlans(); return }
         val nextStartMs = OffsetDateTime.parse(next.startTime).toInstant().toEpochMilli()
-        if (!LaterSelection.planWorthFetching(nextStartMs, now)) { _leave.value = LeavePlanState.None; clearLaterPlans(); return }
+        if (!LaterSelection.planWorthFetching(nextStartMs, now)) {
+            _leave.value = LeavePlanState.None; clearLaterPlans()
+            scheduleWindowRecheck(nextStartMs, now)
+            return
+        }
         val title = next.title ?: "your next event"
         if (next.lat == null) { _leave.value = LeavePlanState.NeedsLocation(title); loadLaterPlans(events, null); return }
         loadLaterPlans(events, next.id)
@@ -116,6 +120,22 @@ class HomeViewModel @Inject constructor(
             } catch (e: Exception) {
                 LeavePlanState.Unavailable(title, "No connection to the Waypoint server.")
             }
+        }
+    }
+
+    private var windowJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Re-evaluate once the next event comes inside the live-plan window. Without this a leave time
+     * that was too far out stayed absent until something else reloaded the screen, so the pill never
+     * appeared by itself.
+     */
+    private fun scheduleWindowRecheck(startMs: Long, nowMs: Long) {
+        windowJob?.cancel()
+        val wait = LaterSelection.recheckDelayMs(startMs, nowMs) ?: return
+        windowJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(wait)
+            (uiState.value as? HomeUiState.Success)?.let { loadLeavePlan(it.events) }
         }
     }
 
@@ -156,6 +176,19 @@ class HomeViewModel @Inject constructor(
 
     fun refreshLeave() {
         (uiState.value as? HomeUiState.Success)?.let { loadLeavePlan(it.events) }
+    }
+
+    /** Shared plan data version when a pop-up opened; an edit inside it bumps this. */
+    fun planVersion(): Int = planRepository.changeVersion
+
+    /**
+     * A pop-up was closed. Reload the day only if something inside it changed the shared data;
+     * closing it on its own must not re-run the screen's load.
+     */
+    fun onSheetClosed(versionAtOpen: Int) {
+        val reload = sheetCloseNeedsReload(versionAtOpen, planRepository.changeVersion)
+        if (com.waypoint.app.BuildConfig.DEBUG) android.util.Log.i("WaypointHome", "sheet_closed reload=$reload")
+        if (reload) startLoad(usePrefetch = false, showLoading = false)
     }
 
 
@@ -202,6 +235,7 @@ class HomeViewModel @Inject constructor(
         val day = java.time.LocalDate.now()
         val version = planRepository.changeVersion
         loadJob = viewModelScope.launch {
+            if (com.waypoint.app.BuildConfig.DEBUG) android.util.Log.i("WaypointHome", "load_events")
             if (showLoading) _uiState.value = HomeUiState.Loading
             try {
                 val events = pre?.await()?.getOrThrow() ?: kotlinx.coroutines.withTimeout(20000) { calendarRepository.getTodaysEvents() }

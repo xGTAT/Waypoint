@@ -12,6 +12,7 @@ import java.time.ZoneOffset
  *   multi      first event + 3 later (one at the same place as the first)
  *   later_only first event has no place, 2 later located events
  *   many       first event + 7 later (no silent cap)
+ *   single     one placed event and no plan at all: the single-dot map with no leave time yet
  * Everything is built in memory from fixed made-up coordinates; nothing is written to the account, the server, the calendar or the alert store,
  * and no worker or network call runs while it is set (HomeViewModel returns before loading, planning or syncing).
  */
@@ -29,7 +30,7 @@ internal object DebugRouteFixture {
     fun mode(ctx: android.content.Context): String? {
         if (!com.waypoint.app.BuildConfig.DEBUG) return null
         val m = ctx.getSharedPreferences("wp_debug_fixture", android.content.Context.MODE_PRIVATE).getString("home_routes", null)
-        return m?.takeIf { it == "multi" || it == "later_only" || it == "many" }
+        return m?.takeIf { it == "single" || it == "multi" || it == "later_only" || it == "many" }
     }
 
     fun active(ctx: android.content.Context) = mode(ctx) != null
@@ -77,6 +78,7 @@ internal object DebugRouteFixture {
         val computedMs = nowMs - opts.staleMin * m
         fun title(base: String) = if (opts.titleLen > 0) longTitle(base, opts.titleLen) else base
         val laterPts = when (mode) {
+            "single" -> emptyList()
             "later_only" -> listOf(B, D)
             "many" -> listOf(B, D, E, F, G, H, I)
             else -> listOf(B, A, D)          // A = same place as the first event
@@ -89,7 +91,7 @@ internal object DebugRouteFixture {
             val p = laterPts[i]
             LaterPlan(e.id, e.title!!, LeavePlanState.Live(plan(e.id, e.title!!, p, t0 + (i + 1) * 40 * m, 18 + i * 3, false, computedMs)), p.first, p.second)
         }
-        val firstPlan = firstPt?.let { plan(first.id, first.title!!, it, t0, 22, true, computedMs) }
+        val firstPlan = if (mode == "single") null else firstPt?.let { plan(first.id, first.title!!, it, t0, 22, true, computedMs) }
         return Data(listOf(first) + laterEv, firstPlan, laterPlans, first.title)
     }
 }

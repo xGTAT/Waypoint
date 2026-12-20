@@ -13,6 +13,19 @@ internal object LaterSelection {
     /** True when fetching a live leave-time plan for an event starting at startMs is worth a traffic lookup. */
     fun planWorthFetching(startMs: Long, nowMs: Long): Boolean = startMs - nowMs <= PLAN_WINDOW_MS
 
+    /** Longest wait worth holding a wake for: a leave time further out is re-checked on the next load anyway. */
+    const val MAX_RECHECK_MS: Long = 6 * 60 * 60 * 1000
+
+    /**
+     * How long until the next event comes inside the live-plan window, so the app can re-check then
+     * and the pill appears on its own. Null when the event is already inside the window (fetch now)
+     * or so far out that holding a timer makes no sense.
+     */
+    fun recheckDelayMs(startMs: Long, nowMs: Long): Long? {
+        val wait = (startMs - PLAN_WINDOW_MS) - nowMs
+        return if (wait in 1..MAX_RECHECK_MS) wait else null
+    }
+
     /** The first timed event that has not started yet and is not skipped by the user.
      * All-day events never get a leave time, so they are never picked. */
     /** Parse-safe start millis: a malformed stored time skips the event instead of crashing the caller. */

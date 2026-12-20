@@ -60,18 +60,32 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
             val single = if (lat != null && lng != null) listOf(lat, lng) else lastLoc
             drawRouteLayers(st, usual, alt, dark, more, single, isLastLoc)
             if (usual.size < 2 && more.isEmpty() && single != null) {
-                // The last-seen dot opens centered in the visible strip above the sheet (padded
-                // camera); a single event dot keeps the plain full-map center it always had.
-                if (isLastLoc) { easeToLastSeen(m, single, sheetTopDp); lastSeenMovedAway.value = false }
-                else m.easeCamera(org.maplibre.android.camera.CameraUpdateFactory.newLatLngZoom(LatLng(single[0], single[1]), 14.0), 600)
+                // A single dot (an event's place, or the last-seen point) opens centered in the
+                // visible strip above the sheet. A single event dot used to keep the plain
+                // full-map center, which put it under the sheet's top edge - near the bottom of
+                // the part of the map the user can actually see.
+                easeToPoint(m, single, sheetTopDp)
+                if (isLastLoc) lastSeenMovedAway.value = false
+                if (com.waypoint.app.BuildConfig.DEBUG) {
+                    val dm = android.content.res.Resources.getSystem().displayMetrics
+                    val pad = com.waypoint.app.ui.screens.home.LastSeenCamera.padding(dm.heightPixels, sheetTopDp * dm.density)
+                    android.util.Log.i(
+                        "WaypointMap",
+                        "single_dot_camera pad_bottom=${pad[3].toInt()} map_px=${dm.heightPixels} " +
+                            "sheet_px=${(sheetTopDp * dm.density).toInt()}",
+                    )
+                }
             } else {
                 easeToRoutes(m, usual, alt, sheetTopDp, more)
             }
         }
     }
     androidx.compose.runtime.LaunchedEffect(sheetTopDp) {
-        val m = mapRef.value
-        if (m != null) easeToRoutes(m, usual, alt, sheetTopDp, more)
+        val m = mapRef.value ?: return@LaunchedEffect
+        // Moving the sheet changes the visible strip, so the single dot is re-centred in it too.
+        val single = if (lat != null && lng != null) listOf(lat, lng) else lastLoc
+        if (usual.size < 2 && more.isEmpty() && single != null) easeToPoint(m, single, sheetTopDp)
+        else easeToRoutes(m, usual, alt, sheetTopDp, more)
     }
     val ctx: Context = LocalContext.current
     val styleTick = remember { androidx.compose.runtime.mutableStateOf(0) }
@@ -146,7 +160,7 @@ fun TodayMap(lat: Double?, lng: Double?, modifier: Modifier = Modifier, usual: L
                     modifier = Modifier.padding(vertical = 3.dp).clickable {
                         val m = mapRef.value ?: return@clickable
                         val pt = lastLoc ?: return@clickable
-                        easeToLastSeen(m, pt, sheetTopDp)
+                        easeToPoint(m, pt, sheetTopDp)
                         lastSeenMovedAway.value = false
                     },
                 ) {

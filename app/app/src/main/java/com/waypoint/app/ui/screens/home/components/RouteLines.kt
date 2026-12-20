@@ -91,7 +91,8 @@ fun easeToRoutes(map: MapLibreMap, usual: List<List<Double>>, alt: List<List<Dou
  * instead of at its edge. The padding lives on this camera position only; route framing (and the
  * single-event dot) keeps the plain center it already had.
  */
-fun easeToLastSeen(map: MapLibreMap, point: List<Double>, sheetTopDp: Float) {
+/** Centre the camera on [point] inside the strip above the sheet, so the dot is not hidden under it. */
+fun easeToPoint(map: MapLibreMap, point: List<Double>, sheetTopDp: Float) {
     val dm = android.content.res.Resources.getSystem().displayMetrics
     val pad = com.waypoint.app.ui.screens.home.LastSeenCamera.padding(dm.heightPixels, sheetTopDp * dm.density)
     map.easeCamera(CameraUpdateFactory.newCameraPosition(

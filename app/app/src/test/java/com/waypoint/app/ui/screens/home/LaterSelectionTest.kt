@@ -60,6 +60,20 @@ class LaterSelectionTest {
         assertEquals(listOf("later"), LaterSelection.later(listOf(first, later), null, nowMs, ist).map { it.id })
     }
 
+    @Test fun aLeaveTimeTooFarOutIsRecheckedWhenItEntersTheWindow() {
+        // An event 5 hours out: the wait is exactly the distance to the 3-hour window edge.
+        val start = nowMs + java.time.Duration.ofHours(5).toMillis()
+        assertEquals(java.time.Duration.ofHours(2).toMillis(), LaterSelection.recheckDelayMs(start, nowMs))
+    }
+
+    @Test fun anEventAlreadyInsideTheWindowIsFetchedNowNotLater() {
+        assertNull(LaterSelection.recheckDelayMs(nowMs + java.time.Duration.ofMinutes(30).toMillis(), nowMs))
+    }
+
+    @Test fun aWakeIsNotHeldForAnEventTooFarOutToBother() {
+        assertNull(LaterSelection.recheckDelayMs(nowMs + java.time.Duration.ofHours(11).toMillis(), nowMs))
+    }
+
     @Test fun planWorthFetchingOnlyInsideTheThreeHourWindow() {
         assertTrue(LaterSelection.planWorthFetching(now.plusMinutes(30).toInstant().toEpochMilli(), nowMs))
         assertTrue(LaterSelection.planWorthFetching(now.plusHours(3).toInstant().toEpochMilli(), nowMs))

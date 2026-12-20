@@ -28,3 +28,17 @@ class TodayReloadPolicyTest {
         assertTrue(todayNeedsReload(null, today, null, 0))
     }
 }
+
+/**
+ * A pop-up dismissal must not re-run the Today load. Only an edit made inside the pop-up
+ * (which bumps the shared plan version) makes a reload necessary.
+ */
+class SheetCloseReloadPolicyTest {
+    @Test fun openingAndClosingAPopUpWithoutEditingKeepsTheScreen() {
+        repeat(10) { org.junit.Assert.assertFalse(sheetCloseNeedsReload(7, 7)) }
+    }
+
+    @Test fun anEditInsideThePopUpAsksForAFreshLoad() {
+        org.junit.Assert.assertTrue(sheetCloseNeedsReload(7, 8))
+    }
+}
