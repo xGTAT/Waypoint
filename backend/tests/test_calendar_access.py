@@ -64,3 +64,43 @@ def test_sync_route_returns_409_token_unreadable_for_wrong_key(monkeypatch):
     assert r.status_code == 409
     d = r.json()["detail"]
     assert d["code"] == "token_unreadable" and "sign in" in d["message"].lower()
+
+
+def test_a_refused_sync_logs_a_greppable_line_with_the_code(monkeypatch, caplog):
+    """Render's logs are the only place the real cause is visible: the API body is unchanged."""
+    import logging
+
+    async def boom(self, user_id):
+        raise calendar_sync.CalendarAccessError("token_unreadable", "decrypt failed: InvalidTag")
+
+    monkeypatch.setattr(calendar_sync.CalendarSyncService, "sync_user_events", boom)
+    app.dependency_overrides[get_current_user] = lambda: {"sub": "user-42", "email": "t"}
+    try:
+        with caplog.at_level(logging.WARNING, logger="waypoint.calendar"):
+            r = TestClient(app).post("/calendar/sync")
+    finally:
+        app.dependency_overrides.clear()
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "token_unreadable"
+    lines = [rec.getMessage() for rec in caplog.records if "calendar_sync_refused" in rec.getMessage()]
+    assert lines == [
+        "calendar_sync_refused code=token_unreadable user_id=user-42 detail=decrypt failed: InvalidTag"
+    ]
+
+
+def test_the_code_survives_without_a_detail(monkeypatch, caplog):
+    import logging
+
+    async def boom(self, user_id):
+        raise calendar_sync.CalendarAccessError("not_connected")
+
+    monkeypatch.setattr(calendar_sync.CalendarSyncService, "sync_user_events", boom)
+    app.dependency_overrides[get_current_user] = lambda: {"sub": "u1", "email": "t"}
+    try:
+        with caplog.at_level(logging.WARNING, logger="waypoint.calendar"):
+            TestClient(app).post("/calendar/sync")
+    finally:
+        app.dependency_overrides.clear()
+    assert "calendar_sync_refused code=not_connected user_id=u1 detail=none" in [
+        rec.getMessage() for rec in caplog.records
+    ]

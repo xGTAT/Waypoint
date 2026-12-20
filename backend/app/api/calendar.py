@@ -2,6 +2,7 @@
 app/api/calendar.py — Calendar sync and event listing endpoints.
 """
 
+import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -15,6 +16,8 @@ from app.models.waypoint import AssignResult, BufferOverrideIn, BulkAssignIn, Ev
 from app.services.calendar_sync import CalendarAccessError, CalendarSyncService
 
 router = APIRouter(prefix="/calendar", tags=["Calendar"])
+
+log = logging.getLogger("waypoint.calendar")
 
 
 def local_midnight_utc(tz_offset_min: int | None) -> datetime:
@@ -46,6 +49,12 @@ async def sync_calendar(
     try:
         count = await service.sync_user_events(user_id)
     except CalendarAccessError as exc:
+        # Greppable in Render's logs: `calendar_sync_refused` finds every refused sync, and the
+        # code says which of the four causes it was. The API response below is unchanged.
+        log.warning(
+            "calendar_sync_refused code=%s user_id=%s detail=%s",
+            exc.code, user_id, exc.detail or "none",
+        )
         message = (
             "The saved Google connection can't be read by this server (its encryption key changed). Sign out and sign in with Google again."
             if exc.code == "token_unreadable"

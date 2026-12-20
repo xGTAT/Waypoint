@@ -27,11 +27,14 @@ SYNC_DAYS = 14  # how many days ahead to import
 
 
 class CalendarAccessError(Exception):
-    """Google Calendar cannot be read: code is not_connected, access_denied or access_revoked."""
+    """Google Calendar cannot be read: code is not_connected, token_unreadable, access_denied
+    or access_revoked. `detail` carries the underlying reason for the log (never for the API
+    response, which keeps its shape)."""
 
-    def __init__(self, code: str):
-        super().__init__(code)
+    def __init__(self, code: str, detail: str | None = None):
+        super().__init__(code if detail is None else f"{code}: {detail}")
         self.code = code
+        self.detail = detail
 
 
 class CalendarSyncService:
@@ -55,15 +58,18 @@ class CalendarSyncService:
             .execute()
         )
         if not result.data or not result.data[0].get("google_cal_token"):
-            raise CalendarAccessError("not_connected")
+            reason = "no users row for this id" if not result.data else "google_cal_token is empty"
+            raise CalendarAccessError("not_connected", reason)
 
         encrypted_token = result.data[0]["google_cal_token"]
 
         # 2. Decrypt the refresh token
         try:
             refresh_token = decrypt_token(encrypted_token, self.settings)
-        except TokenUnreadable:
-            raise CalendarAccessError("token_unreadable")
+        except TokenUnreadable as exc:
+            # The stored token cannot be decrypted: ENCRYPTION_KEY differs from the one it was
+            # encrypted with (a rotated key), or the stored value is damaged.
+            raise CalendarAccessError("token_unreadable", f"decrypt failed: {exc}")
 
         # 3. Build Google credentials and fetch events
         credentials = Credentials(
@@ -99,12 +105,15 @@ class CalendarSyncService:
                     )
                     .execute()
                 )
-            except RefreshError:
-                raise CalendarAccessError("access_revoked")
+            except RefreshError as exc:
+                # Google rejected the refresh token itself: revoked, expired, or invalidated.
+                raise CalendarAccessError("access_revoked", f"{type(exc).__name__}: {exc}")
             except HttpError as exc:
                 # Google granular consent lets users sign in without ticking the Calendar box.
                 if exc.resp.status in (401, 403):
-                    raise CalendarAccessError("access_denied")
+                    raise CalendarAccessError(
+                        "access_denied", f"events.list HTTP {exc.resp.status}: {exc}"
+                    )
                 raise
             gcal_events.extend(events_result.get("items", []))
             page_token = events_result.get("nextPageToken")
