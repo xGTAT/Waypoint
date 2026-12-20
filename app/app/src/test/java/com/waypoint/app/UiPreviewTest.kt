@@ -104,7 +104,7 @@ class UiPreviewTest {
         today0, LeavePlanState.Live(plan), listOf(e1, e2, e3), {}, {}, {}, {}, now = nowZ,
     )
     @Composable private fun week() = com.waypoint.app.ui.screens.schedule.WeekContent(
-        today0, weekEvents, today0.plusDays(3), {}, {}, {}, false, false, {},
+        today0, weekEvents, today0.plusDays(3), {}, {}, {}, false, null, {},
     )
     @Composable private fun unavailable() { Column(Modifier.padding(12.dp)) { LeaveBanner(LeavePlanState.Unavailable("Data Structures lecture", "Live traffic is unavailable right now."), {}, {}) } }
     /** The quick sheet over the Week screen, drawn as the app draws it (scrim, rounded sheet, drag handle). */
@@ -138,7 +138,7 @@ class UiPreviewTest {
         onBufferChosen = {}, onDelete = {}, onChangeHome = {}, onAddPlace = {}, serverCard = {},
     )
     @Composable private fun weekLoading() = com.waypoint.app.ui.screens.schedule.WeekContent(
-        today0, emptyList(), today0, {}, {}, {}, false, false, {}, loading = true,
+        today0, emptyList(), today0, {}, {}, {}, false, null, {}, loading = true,
     )
     @Test fun week_skeleton_light() = shot("26_week_skeleton.png", false, freezeClock = true, advanceMs = 500) { shell("schedule") { weekLoading() } }
     @Test fun week_skeleton_dark() = shot("26_week_skeleton.png", true, freezeClock = true, advanceMs = 500) { shell("schedule") { weekLoading() } }

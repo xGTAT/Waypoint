@@ -63,7 +63,7 @@ class EventInteractionsTest {
                     androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                         WeekContent(
                             LocalDate.now(), events, LocalDate.now(), {},
-                            onEvent = {}, onSync = {}, syncing = false, calendarProblem = false, onReconnect = {},
+                            onEvent = {}, onSync = {}, syncing = false, calendarProblem = null, onReconnect = {},
                             onEventLongPress = { ev -> selectionMode = true; selectedIds = setOf(ev.id) },
                             selectionMode = selectionMode,
                             selectedIds = selectedIds,

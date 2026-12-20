@@ -39,7 +39,7 @@ private fun day(s: String) = OffsetDateTime.parse(s).atZoneSameInstant(ZoneId.sy
 @Composable
 fun WeekContent(
     today: LocalDate, events: List<CalendarEventDto>, selected: LocalDate, onSelect: (LocalDate) -> Unit,
-    onEvent: (CalendarEventDto) -> Unit, onSync: () -> Unit, syncing: Boolean, calendarProblem: Boolean, onReconnect: () -> Unit,
+    onEvent: (CalendarEventDto) -> Unit, onSync: () -> Unit, syncing: Boolean, calendarProblem: CalendarProblem?, onReconnect: () -> Unit,
     loading: Boolean = false, loadError: String? = null, onRetry: () -> Unit = onSync, weekShape: WeekShape? = null,
     onEventLongPress: (CalendarEventDto) -> Unit = {}, onDayLongPress: (LocalDate) -> Unit = {},
     selectionMode: Boolean = false, selectedIds: Set<String> = emptySet(), onToggleSelect: (CalendarEventDto) -> Unit = {},
@@ -54,17 +54,26 @@ fun WeekContent(
         else ScreenHeader(selected.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH), "Next 14 days") {
             IconButton(onClick = onSync, enabled = !syncing) { Icon(Lucide.LuRefreshCw, "Sync calendar") }
         }
-        if (calendarProblem) Card(
+        calendarProblem?.let { problem -> Card(
             Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("Google Calendar is not connected", fontWeight = FontWeight.Bold)
-                Text("Google lets you sign in without sharing your calendar. Reconnect and tick the Calendar permission so Waypoint can read your events.")
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = onReconnect) { Text("Reconnect Google Calendar") }
+                Text(problem.title, fontWeight = FontWeight.Bold)
+                Text(problem.message)
+                when (problem.action) {
+                    CalendarProblemAction.Reconnect -> {
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = onReconnect) { Text("Reconnect Google Calendar") }
+                    }
+                    CalendarProblemAction.Wait -> {
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = onSync, enabled = !syncing) { Text("Try again") }
+                    }
+                    CalendarProblemAction.OurSide -> {}   // nothing on the phone can fix it
+                }
             }
-        }
+        } }
         DayStrip(days, byDay.keys, selected, onSelect, onDayLongPress)
         Spacer(Modifier.height(12.dp))
         SectionHeader(
@@ -206,7 +215,7 @@ fun ScheduleScreen(
             loading = if (fx != null) fx == "loading" else st.loading || dbgLoading,
             loadError = if (fx != null) (if (fx == "error") "Could not load your schedule. (debug fixture)" else null) else lastError,
             onRetry = { vm.refresh() },
-            calendarProblem = if (fx != null) false else st.calendarAccessProblem, onReconnect = { vm.reconnectGoogle() },
+            calendarProblem = if (fx != null) null else st.calendarProblem, onReconnect = { vm.reconnectGoogle() },
             weekShape = if (selectedDay == LocalDate.now()) cachedShape else null,
             onEventLongPress = { ev -> selectionMode = true; selectedIds = setOf(ev.id) },
             onDayLongPress = { createForDay = it },

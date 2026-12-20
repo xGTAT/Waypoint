@@ -29,8 +29,8 @@ data class ScheduleState(
     val categories: List<CategoryDto> = emptyList(),
     val error: String? = null,
     val message: String? = null,
-    /** Google Calendar is not readable (scope not granted, token missing or revoked). */
-    val calendarAccessProblem: Boolean = false,
+    /** Google Calendar is not readable: what to say, and the one action that helps. */
+    val calendarProblem: CalendarProblem? = null,
     /** The user's general early-arrival minutes. */
     val general: Int = 10,
     val loaded: Boolean = false,
@@ -80,18 +80,19 @@ class ScheduleViewModel @Inject constructor(
     }
 
     fun syncCalendar() = viewModelScope.launch {
-        _state.update { it.copy(syncing = true, message = null, calendarAccessProblem = false) }
+        _state.update { it.copy(syncing = true, message = null, calendarProblem = null) }
         try {
             repo.sync()
             val events = repo.range(14)
             _state.update { it.copy(syncing = false, events = events, loaded = true, message = "Calendar synced.") }
             RefreshWorker.runNow(ctx)
         } catch (e: HttpException) {
-            val problem = e.code() == 409
+            // A refusal carries the server's code; the screen turns it into the one action that helps.
+            val problem = if (e.code() == 409) calendarProblem(refusalCode(e)) else null
             _state.update {
                 it.copy(
-                    syncing = false, calendarAccessProblem = problem,
-                    error = if (problem) null else "Sync failed (${e.code()}).",
+                    syncing = false, calendarProblem = problem,
+                    error = if (problem != null) null else "Sync failed (${e.code()}).",
                 )
             }
         } catch (e: Exception) {
@@ -105,7 +106,7 @@ class ScheduleViewModel @Inject constructor(
      * kept answering not_connected however many times he reconnected.
      */
     fun reconnectGoogle() = viewModelScope.launch {
-        _state.update { it.copy(syncing = true, error = null, calendarAccessProblem = false) }
+        _state.update { it.copy(syncing = true, error = null, calendarProblem = null) }
         try {
             auth.signInWithGoogle()
             when (auth.saveGoogleTokenToBackend()) {
@@ -118,17 +119,15 @@ class ScheduleViewModel @Inject constructor(
                     RefreshWorker.runNow(ctx)
                 }
                 com.waypoint.app.data.repository.TokenSaveOutcome.NoToken -> _state.update {
-                    it.copy(syncing = false, calendarAccessProblem = true,
-                        error = "Google did not hand over calendar access. Sign out, then sign in with Google and tick the Calendar permission.")
+                    it.copy(syncing = false, calendarProblem = calendarProblem("not_connected"))
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            val text = if (e is HttpException && e.code() == 502)
-                "Google rejected the sign-in. Sign in again to connect Google Calendar."
-            else friendly(e, "Could not reconnect Google Calendar.")
-            _state.update { it.copy(syncing = false, calendarAccessProblem = true, error = text) }
+            val problem = if (e is HttpException && e.code() == 502) calendarProblem("not_connected")
+                          else calendarProblem(null)   // transient: nothing to fix, try again
+            _state.update { it.copy(syncing = false, calendarProblem = problem) }
         }
     }
 
@@ -193,6 +192,11 @@ class ScheduleViewModel @Inject constructor(
     fun clearPlace(eventId: String) = viewModelScope.launch {
         run("Place removed.") { repo.clearPlace(eventId) }
     }
+    /** The server's refusal code from a 409 body ({"detail":{"code":...}}), or null. */
+    private fun refusalCode(e: HttpException): String? = try {
+        Regex("\"code\"\\s*:\\s*\"([^\"]+)\"").find(e.response()?.errorBody()?.string().orEmpty())?.groupValues?.get(1)
+    } catch (_: Exception) { null }
+
     /** Plain-language failure text; never shows a raw exception message such as "HTTP 500". */
     private fun friendly(e: Exception, fallback: String): String = when (e) {
         is HttpException -> (if (e.code() == 401 || e.code() == 403) null else httpDetail(e)) ?: when (e.code()) {
