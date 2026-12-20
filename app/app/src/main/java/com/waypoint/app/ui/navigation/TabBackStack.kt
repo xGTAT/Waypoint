@@ -1,34 +1,26 @@
 package com.waypoint.app.ui.navigation
 
-/** What a bottom-tab tap must do to the nav back stack. */
-internal sealed interface TabAction {
-    /** That tab is already the current screen. */
-    data object None : TabAction
+/**
+ * The bottom tabs, as seen by a tab tap: pop back to a destination if it is already on the back
+ * stack, otherwise push it.
+ *
+ * The tabs share one back stack (the app has no per-tab stacks), and back walks that stack. A tab
+ * tap therefore returns to the tab if it is already underneath (Today -> Places -> Week leaves
+ * [Today, Places, Week], and tapping Week from Places returns to the Places entry rather than
+ * stacking a second Week), and otherwise pushes the tab on top so the tab he came from stays
+ * underneath and back returns to it. Back from Today is the platform's own: nothing is left under
+ * it. Back stays the navigation library's pop, so the pop transition and the predictive-back
+ * animation are unchanged.
+ */
+internal interface TabHost {
+    /** Pop back to [route] if it is on the stack. Returns false when it is not, so nothing moved. */
+    fun popTo(route: String): Boolean
 
-    /** Back to the Today entry, dropping the tabs opened above it. */
-    data object BackToToday : TabAction
-
-    /** The tapped tab is already on the stack: return to that entry instead of duplicating it. */
-    data class BackTo(val route: String) : TabAction
-
-    /** Push the tab on top of the current one, so back returns to the tab he came from. */
-    data class Open(val route: String) : TabAction
+    /** Push [route] on top of the current tab. */
+    fun push(route: String)
 }
 
-/**
- * The tabs share one back stack (the app has no per-tab stacks), and back walks that stack.
- *
- * So a tab tap pushes the new tab on top of the current one instead of replacing it: Today →
- * Week leaves Today underneath, and back from Week is Today. From Week, Places leaves both
- * underneath, and back walks Places → Week → Today. Today is the root: going back to it drops
- * the tabs opened above it, and back from Today is the platform's own (leave the app).
- *
- * A tab already on the stack is returned to rather than pushed again, so switching back and
- * forth cannot grow the stack or make back repeat a tab.
- */
-internal fun tabAction(stack: List<String>, target: String, home: String): TabAction = when {
-    stack.lastOrNull() == target -> TabAction.None
-    target == home -> TabAction.BackToToday
-    target in stack -> TabAction.BackTo(target)
-    else -> TabAction.Open(target)
+/** Select a bottom tab: return to it if it is already on the stack, otherwise open it. */
+internal fun selectTab(host: TabHost, target: String) {
+    if (!host.popTo(target)) host.push(target)
 }

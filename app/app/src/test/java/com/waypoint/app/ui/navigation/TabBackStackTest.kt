@@ -5,8 +5,9 @@ import org.junit.Test
 
 /**
  * Back from a non-Today tab must return to the tab he was on before, not always to Today.
- * These tests run [tabAction] against a stand-in for the nav controller's back stack: a pop
- * to a route leaves that route on top, a push appends, and back removes the top entry.
+ * These run [selectTab] - the same function the bottom bar calls - against a stand-in for the
+ * nav controller: popTo(route) truncates the stack to that entry and reports whether it was
+ * there, push(route) appends.
  */
 class TabBackStackTest {
 
@@ -14,13 +15,21 @@ class TabBackStackTest {
     private val week = Screen.Schedule.route
     private val places = Screen.Places.route
 
-    private fun tap(stack: List<String>, target: String): List<String> =
-        when (val action = tabAction(stack, target, home)) {
-            TabAction.None -> stack
-            TabAction.BackToToday -> listOf(home)
-            is TabAction.BackTo -> stack.subList(0, stack.indexOf(action.route) + 1).toList()
-            is TabAction.Open -> stack + action.route
+    private class FakeHost(var stack: List<String>) : TabHost {
+        override fun popTo(route: String): Boolean {
+            val at = stack.indexOf(route)
+            if (at < 0) return false
+            stack = stack.subList(0, at + 1).toList()
+            return true
         }
+        override fun push(route: String) { stack = stack + route }
+    }
+
+    private fun tap(stack: List<String>, target: String): List<String> {
+        val host = FakeHost(stack)
+        selectTab(host, target)
+        return host.stack
+    }
 
     private fun back(stack: List<String>): List<String> =
         if (stack.size <= 1) stack else stack.dropLast(1)
@@ -39,39 +48,35 @@ class TabBackStackTest {
         assertEquals(listOf(home, places, week), stack)
         stack = back(stack)
         assertEquals(listOf(home, places), stack)   // the tab he was on before, not Today
-        stack = back(stack)
-        assertEquals(listOf(home), stack)
+        assertEquals(listOf(home), back(stack))
     }
 
     @Test
     fun tapping_the_tab_he_is_on_changes_nothing() {
-        assertEquals(TabAction.None, tabAction(listOf(home, week), week, home))
         assertEquals(listOf(home, week), tap(listOf(home, week), week))
     }
 
     @Test
     fun tapping_today_from_a_tab_returns_to_today_without_duplicating_it() {
-        assertEquals(TabAction.BackToToday, tabAction(listOf(home, places, week), home, home))
         assertEquals(listOf(home), tap(listOf(home, places, week), home))
     }
 
     @Test
     fun switching_back_to_a_tab_already_underneath_returns_to_it_instead_of_stacking_it_again() {
-        assertEquals(TabAction.BackTo(week), tabAction(listOf(home, week, places), week, home))
         assertEquals(listOf(home, week), tap(listOf(home, week, places), week))
     }
 
     @Test
     fun back_from_today_is_the_platforms_own() {
         // Only Today is left, so there is no tab underneath for back to land on: the system
-        // handles it (leave the app). Nothing in tabAction invents a destination for it.
-        val stack = tap(listOf(home), week).let { back(it) }
+        // handles it (leave the app). Nothing here invents a destination for it.
+        val stack = back(tap(listOf(home), week))
         assertEquals(listOf(home), stack)
         assertEquals(listOf(home), back(stack))
     }
 
     @Test
-    fun the_stack_never_holds_two_of_the_same_tab_in_a_row() {
+    fun the_stack_never_holds_the_same_tab_twice() {
         var stack = listOf(home)
         for (target in listOf(week, places, week, places, home, week, home, places)) {
             stack = tap(stack, target)

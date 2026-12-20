@@ -151,14 +151,13 @@ fun WaypointNavHost(
     if (tabs.any { it.first == route }) {
         WaypointBottomBar(route) { r ->
             // The tabs share one back stack, so the tab he came from stays underneath: back then
-            // returns to that tab instead of always to Today (see tabAction).
-            val stack = navController.currentBackStack.value.mapNotNull { it.destination.route }
-            when (val action = tabAction(stack, r, Screen.Home.route)) {
-                TabAction.None -> {}
-                TabAction.BackToToday -> navController.popBackStack(Screen.Home.route, inclusive = false)
-                is TabAction.BackTo -> navController.popBackStack(action.route, inclusive = false)
-                is TabAction.Open -> navController.navigate(action.route) { launchSingleTop = true }
-            }
+            // returns to that tab instead of always to Today (see selectTab).
+            selectTab(object : TabHost {
+                override fun popTo(route: String): Boolean = navController.popBackStack(route, inclusive = false)
+                override fun push(route: String) {
+                    navController.navigate(route) { launchSingleTop = true }
+                }
+            }, r)
         }
     }
     }
