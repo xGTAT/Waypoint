@@ -49,7 +49,7 @@ class FakeDB:
 
 
 def _settings():
-    return SimpleNamespace(traffic_enabled=True, tomtom_monthly_limit=10, tomtom_api_key="k")
+    return SimpleNamespace(traffic_enabled=True, tomtom_monthly_limit=10, tomtom_api_key="k", tomtom_user_daily_limit=150)
 
 
 def _build(user_id="u1", event_id="00000000-0000-0000-0000-0000000000e1", polyline=False, origin_mode="auto", db=None, **kw):
@@ -112,7 +112,7 @@ async def _fetch(_key, _origin, _dest, arrive_at=None, depart_at=None, travel_mo
 
 def _real_build(db, monkeypatch, **kw):
     monkeypatch.setattr(dispatch, "get_service_client", lambda: db)
-    monkeypatch.setattr(dispatch.usage, "reserve_call", lambda _db, _l: True)
+    monkeypatch.setattr(dispatch.usage, "reserve_user_call", lambda *_a, **_k: "ok")
     return asyncio.run(dispatch._build_plan(
         "u1", "00000000-0000-0000-0000-0000000000e1", _settings(),
         fetch=_fetch, now=datetime.now(timezone.utc), **kw))

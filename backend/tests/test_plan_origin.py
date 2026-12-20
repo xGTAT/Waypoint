@@ -39,8 +39,8 @@ def _plan(monkeypatch, db, origin_mode, polyline=True):
         pts = [(origin[0] + (dest[0] - origin[0]) * i / 11, origin[1] + (dest[1] - origin[1]) * i / 11) for i in range(12)]
         return [d.RouteOption(0, "usual", 5000, 600, 500, 100, pts)]
     monkeypatch.setattr(dispatch, "get_service_client", lambda: db)
-    monkeypatch.setattr(dispatch.usage, "reserve_call", lambda *_a, **_k: True)
-    settings = SimpleNamespace(traffic_enabled=True, tomtom_api_key="k", tomtom_monthly_limit=100)
+    monkeypatch.setattr(dispatch.usage, "reserve_user_call", lambda *_a, **_k: "ok")
+    settings = SimpleNamespace(traffic_enabled=True, tomtom_api_key="k", tomtom_monthly_limit=100, tomtom_user_daily_limit=150)
     plan = asyncio.run(dispatch._build_plan("u1", EID, settings, fetch=fetch, polyline=polyline, origin_mode=origin_mode))
     return plan, seen
 

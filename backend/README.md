@@ -22,7 +22,16 @@ FastAPI service. It syncs Google Calendar, stores places and buffers in Supabase
 
 ## Traffic budget
 
-Every TomTom call is counted in Supabase by the `reserve_tomtom_call` function, atomically, so concurrent requests cannot overshoot and the count survives restarts. The cap is `TOMTOM_MONTHLY_LIMIT` (default 18000, under TomTom's free 20,000 per month). If the counter fails, the backend returns 503 and makes no TomTom call. The app then shows traffic as unavailable.
+Every TomTom call is counted in Supabase, atomically, so concurrent requests cannot overshoot and the counts survive restarts. Two caps:
+
+- `TOMTOM_USER_DAILY_LIMIT` (default 150) per account per day, counted by `reserve_tomtom_call_for_user` (migration 011). A plan request over it gets 429 `daily_traffic_limit`; address search silently falls back to the free geocoder.
+- `TOMTOM_MONTHLY_LIMIT` (default 18000, under TomTom's free 20,000 per month) for the whole service, the backstop. Over it, plan requests get 503 `traffic_quota`.
+
+If a counter fails, the backend returns 503 and makes no TomTom call. The app then shows traffic as unavailable.
+
+## Request limits
+
+A sliding-window limiter sits in front of every route (in memory, per process): 60 requests a minute per client IP when the request carries no valid token, 120 a minute per user id when it does. Over the limit the API answers 429 with `Retry-After`. `/health` is exempt so Render's own health probe is never refused. The counters reset on a cold start; the per-user TomTom cap above is the durable one.
 
 ## Tests
 

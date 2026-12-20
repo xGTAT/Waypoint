@@ -27,6 +27,10 @@ _bearer_scheme = HTTPBearer()
 _jwks_cache: dict = {"keys": None, "fetched_at": 0.0}
 _JWKS_TTL_S = 3600  # re-read the project's public signing keys hourly
 
+# This project signs ES256. HS256 is deliberately absent: accepting a symmetric algorithm
+# alongside an asymmetric key is what makes algorithm-confusion forgery possible.
+_ALGORITHMS = ["ES256", "RS256"]
+
 
 def _jwks_keys(settings: Settings) -> list:
     """Fetch (and cache for an hour) the Supabase project's public JWKS."""
@@ -44,6 +48,39 @@ def _jwks_keys(settings: Settings) -> list:
     _jwks_cache["keys"] = keys
     _jwks_cache["fetched_at"] = now
     return keys
+
+
+def _jwks_fresh() -> bool:
+    import time
+
+    return _jwks_cache["keys"] is not None and time.time() - _jwks_cache["fetched_at"] < _JWKS_TTL_S
+
+
+async def verify_local_token(token: str, settings: Settings) -> dict | None:
+    """Verify a token against the cached JWKS only, without asking Supabase.
+
+    The request limiter uses this to tell a signed-in caller from an anonymous one. None
+    means "not verified here": the request is then counted against its IP, and
+    get_current_user still makes the real authentication decision.
+    """
+    try:
+        header = jwt.get_unverified_header(token)
+    except JWTError:
+        return None
+    if not header or not header.get("kid"):
+        return None
+    try:
+        keys = _jwks_cache["keys"] if _jwks_fresh() else await anyio.to_thread.run_sync(_jwks_keys, settings)
+    except Exception:  # noqa: BLE001 - JWKS unreachable: treat as anonymous here
+        return None
+    jwk = next((k for k in keys if k.get("kid") == header["kid"]), None)
+    if not jwk:
+        return None
+    try:
+        payload = jwt.decode(token, jwk, algorithms=_ALGORITHMS, audience="authenticated")
+    except Exception:  # noqa: BLE001 - bad signature, expiry, audience
+        return None
+    return payload if payload.get("sub") else None
 
 
 
@@ -74,7 +111,7 @@ async def get_current_user(
             if jwk:
                 payload = jwt.decode(
                     token, jwk,
-                    algorithms=["ES256", "RS256", "HS256"], audience="authenticated",
+                    algorithms=_ALGORITHMS, audience="authenticated",
                 )
                 if payload.get("sub"):
                     return {"sub": payload["sub"], "email": payload.get("email")}

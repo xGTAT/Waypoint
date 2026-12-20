@@ -157,7 +157,7 @@ async def search_address(
     )
     if home.data and home.data[0].get("home_lat") is not None and home.data[0].get("home_lng") is not None:
         bias = (float(home.data[0]["home_lat"]), float(home.data[0]["home_lng"]))
-    results = await _tomtom_search(q, settings, bias)
+    results = await _tomtom_search(q, settings, bias, user["sub"])
     if results is not None:
         return results
     return await _nominatim_search(q, bias)
@@ -181,16 +181,20 @@ def _tomtom_name(h: dict) -> str | None:
 
 
 async def _tomtom_search(
-    q: str, settings: Settings, bias: tuple[float, float] | None = None,
+    q: str, settings: Settings, bias: tuple[float, float] | None = None, user_id: str = "",
 ) -> list[GeocodeResult] | None:
     """Fuzzy place search via TomTom. None means 'could not serve': caller falls back."""
     if not settings.tomtom_api_key:
         return None
     try:
-        if not usage.reserve_call(get_service_client(), settings.tomtom_monthly_limit):
-            return None  # monthly budget used up: fall back to the free geocoder
+        spend = usage.reserve_user_call(
+            get_service_client(), user_id,
+            settings.tomtom_user_daily_limit, settings.tomtom_monthly_limit,
+        )
     except usage.BudgetUnavailable:
         return None
+    if spend != usage.OK:
+        return None  # this account's daily allowance or the monthly budget is used up
     params = {"key": settings.tomtom_api_key, "limit": 8, "typeahead": "true"}
     if bias is not None:
         params["geoBias"] = f"{bias[0]},{bias[1]}"

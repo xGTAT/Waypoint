@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.core.ratelimit import RateLimitMiddleware
 from app.api.auth import router as auth_router
 from app.api.calendar import router as calendar_router
 from app.api.preferences import router as preferences_router
@@ -22,6 +23,11 @@ app = FastAPI(
     description="Location-aware scheduling and routing backend.",
     version="0.1.0",
 )
+
+# ── Request limiting ───────────────────────────────────────────────────────
+# Added before CORS so CORS stays the outermost layer: a 429 then still carries the
+# CORS headers a browser frontend needs to read it.
+app.add_middleware(RateLimitMiddleware)
 
 # ── CORS ───────────────────────────────────────────────────────────────────
 # Allow the mobile app and any dev frontends to call the API.

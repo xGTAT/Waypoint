@@ -193,10 +193,14 @@ async def _build_plan(
         if not settings.traffic_enabled:
             raise HTTPException(503, {"code": "traffic_paused", "message": "Live traffic is switched off for now."})
         try:
-            allowed = usage.reserve_call(db, settings.tomtom_monthly_limit)
+            spend = usage.reserve_user_call(
+                db, user_id, settings.tomtom_user_daily_limit, settings.tomtom_monthly_limit,
+            )
         except usage.BudgetUnavailable:
             raise HTTPException(503, {"code": "traffic_unavailable", "message": "Live traffic is unavailable right now."})
-        if not allowed:
+        if spend == usage.USER_LIMIT:
+            raise HTTPException(429, {"code": "daily_traffic_limit", "message": "Live traffic is paused for your account until tomorrow: today's traffic allowance is used up."})
+        if spend == usage.GLOBAL_LIMIT:
             raise HTTPException(503, {"code": "traffic_quota", "message": "Live traffic is paused: the monthly traffic budget is used up."})
         try:
             routes = await fetch(

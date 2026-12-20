@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     # ── App ────────────────────────────────────────────────
     allowed_origins: str = "http://localhost:3000"
 
+    # ── Abuse limits ───────────────────────────────────────
+    # Sliding-window request limit per minute, per identity, in front of every route.
+    # Anonymous callers are keyed by client IP, signed-in ones by user id.
+    rate_limit_anon_per_minute: int = 60
+    rate_limit_user_per_minute: int = 120
+    # TomTom calls one account may spend a day, on top of the global monthly cap, so a
+    # single user cannot drain the shared allowance. 150 is roughly four times a heavy
+    # real day (a handful of address searches and plan refreshes).
+    tomtom_user_daily_limit: int = 150
+
 
 @lru_cache
 def get_settings() -> Settings:
