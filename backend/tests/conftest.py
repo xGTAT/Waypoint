@@ -6,6 +6,8 @@ for _k in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SU
            "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
     os.environ.setdefault(_k, "https://test.invalid" if _k == "SUPABASE_URL" else "dummy.dummy.dummy")
 os.environ.setdefault("ENCRYPTION_KEY", "00" * 32)
+# The startup /health self-check makes a real call to Supabase; tests must never do that.
+os.environ.setdefault("SUPABASE_SELF_CHECK", "false")
 
 @pytest.fixture(autouse=True)
 def _isolated_idempotency_db(tmp_path, monkeypatch):

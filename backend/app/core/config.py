@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     # locally against its cached JWKS (auth/v1/.well-known/jwks.json), with
     # auth.get_user as the fallback. Kept so old env files still parse.
     supabase_jwt_secret: str = ""
+    # Run the startup and /health self-check that proves the service key is accepted
+    # (app/core/selfcheck.py). Set SUPABASE_SELF_CHECK=false to silence it; tests do, so the
+    # suite never talks to a real project.
+    supabase_self_check: bool = True
 
     # ── Google OAuth2 / Calendar API ───────────────────────
     google_client_id: str

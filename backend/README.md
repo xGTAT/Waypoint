@@ -33,6 +33,22 @@ If a counter fails, the backend returns 503 and makes no TomTom call. The app th
 
 A sliding-window limiter sits in front of every route (in memory, per process): 60 requests a minute per client IP when the request carries no valid token, 120 a minute per user id when it does. Over the limit the API answers 429 with `Retry-After`. `/health` is exempt so Render's own health probe is never refused. The counters reset on a cold start; the per-user TomTom cap above is the durable one.
 
+## Health and the Supabase self-check
+
+`/health` always answers 200, because Render probes it every few seconds and a non-200 takes the
+service down. Alongside `status` and `service` it carries a `supabase` field: `ok` when the
+service key was accepted by the project, `error` when it was not.
+
+The check itself (`app/core/selfcheck.py`) runs at startup and again whenever the cached answer
+is older than 30 seconds. It builds the service client and runs one real query
+(`select id from users limit 1`), so it catches a key the server rejects, not just a client
+object that builds. A failure is logged as `SUPABASE_SELFCHECK FAILED` at error level and the
+service starts anyway: a boot-time exit would turn a Supabase blip into a restart loop. A single
+probe is capped at 5 seconds and `/health` never waits longer than that.
+
+Set `SUPABASE_SELF_CHECK=false` to switch it off. The tests do, so the suite never reaches a
+real project.
+
 ## Tests
 
 `python -m pytest -q --deselect tests/test_routing_live.py` (the live test needs a real TomTom key).

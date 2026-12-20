@@ -5,9 +5,14 @@ Registers all routers and configures CORS.
 Run with: uvicorn main:app --reload
 """
 
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core import selfcheck
 from app.core.config import get_settings
 from app.core.ratelimit import RateLimitMiddleware
 from app.api.auth import router as auth_router
@@ -17,11 +22,29 @@ from app.api.places import router as places_router
 from app.api.dispatch import router as dispatch_router
 
 settings = get_settings()
+log = logging.getLogger("waypoint.startup")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup hook: prove the Supabase service key is accepted, then serve.
+
+    The self-check reports and never raises, so a Supabase problem cannot keep the service
+    from starting. A boot failure here would become a Render restart loop, which is worse
+    than the problem it is reporting.
+    """
+    try:
+        await asyncio.to_thread(selfcheck.startup_check)
+    except Exception:  # noqa: BLE001 - startup must survive a broken check
+        log.exception("Startup self-check raised; continuing startup")
+    yield
+
 
 app = FastAPI(
     title="Waypoint Smart Dispatcher",
     description="Location-aware scheduling and routing backend.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 # ── Request limiting ───────────────────────────────────────────────────────
@@ -49,5 +72,16 @@ app.include_router(dispatch_router)
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    """Simple health check endpoint."""
-    return {"status": "ok", "service": "waypoint-backend"}
+    """Health check endpoint.
+
+    Always 200, whatever Supabase is doing: Render probes this every few seconds and a non-200
+    takes the service down. The `supabase` field reports the last self-check — "ok" when the
+    service key was accepted, "error" when it was not — so a broken key is visible here instead
+    of only on the phone.
+    """
+    try:
+        supabase_status = await asyncio.to_thread(selfcheck.status)
+    except Exception:  # noqa: BLE001 - /health must answer no matter what
+        log.exception("Health self-check raised; reporting error")
+        supabase_status = "error"
+    return {"status": "ok", "service": "waypoint-backend", "supabase": supabase_status}
