@@ -110,7 +110,7 @@ jobs:
           name: waypoint-release-apk
           path: app/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
       - name: Upload test and lint reports on failure
         if: failure()
