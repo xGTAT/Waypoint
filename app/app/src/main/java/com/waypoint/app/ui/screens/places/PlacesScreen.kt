@@ -249,12 +249,12 @@ internal fun SearchDialog(
         }
     }
     val enableLocation = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if(resumeLocation && lm.isLocationEnabled && hasLocationPermission(ctx)) { resumeLocation=false; locate() }
+        if(resumeLocation && androidx.core.location.LocationManagerCompat.isLocationEnabled(lm) && hasLocationPermission(ctx)) { resumeLocation=false; locate() }
         else { resumeLocation=false; locationError="Location is off. Turn it on or search an address." }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if(grants.values.any { it }) {
-            if(lm.isLocationEnabled) locate() else { resumeLocation=true; enableLocation.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            if(androidx.core.location.LocationManagerCompat.isLocationEnabled(lm)) locate() else { resumeLocation=true; enableLocation.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
         } else {
             val activity=ctx as? android.app.Activity
             deniedPermanently=activity!=null && !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity,Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -273,7 +273,7 @@ internal fun SearchDialog(
                 OutlinedButton(enabled=!locating, onClick = {
                     locationError=null
                     if(!hasLocationPermission(ctx)) permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
-                    else if(!lm.isLocationEnabled) { resumeLocation=true; enableLocation.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                    else if(!androidx.core.location.LocationManagerCompat.isLocationEnabled(lm)) { resumeLocation=true; enableLocation.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
                     else locate()
                 }) { Icon(Lucide.LuLocateFixed,null,Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(if(locating) "Finding location..." else "Use current location") }
                 locationError?.let { Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium) }

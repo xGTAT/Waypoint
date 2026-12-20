@@ -47,7 +47,12 @@ object AlertScheduler {
         }
         LegacyAlarmCleanup.run(
             state, Build.VERSION.SDK_INT,
-            { (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancelAll() },
+            {
+                // cancelAll() exists only on API 34+; LegacyAlarmCleanup already refuses older levels.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancelAll()
+                }
+            },
             {
                 val now = System.currentTimeMillis()
                 for (id in LeaveAlertStore.ids(c)) LeaveAlertStore.get(c, id)?.let {

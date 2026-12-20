@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
 
                     if (isLoggedIn != null) {
                         // Events-only prefetch: start before Home exists so its first load can reuse it.
-                        remember(isLoggedIn) {
+                        LaunchedEffect(isLoggedIn) {
                             if (isLoggedIn == true) {
                                 authRepository.currentUserId?.let { uid ->
                                     HomePrefetch.start(uid, DebugRouteFixture.active(applicationContext)) { calendarRepository.getTodaysEvents() }
