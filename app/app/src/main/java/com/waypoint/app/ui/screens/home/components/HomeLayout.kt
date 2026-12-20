@@ -15,6 +15,5 @@ object HomeLayout {
 
     /** Follows the app theme (not the system flag) so previews and the device agree. */
     @androidx.compose.runtime.Composable
-    fun sheetColor(): Color =
-        if (androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF0D0D0D) else Color(0xFFFAF6F0)
+    fun sheetColor(): Color = com.waypoint.app.ui.theme.WpSurfaces.sheet(androidx.compose.material3.MaterialTheme.colorScheme)
 }

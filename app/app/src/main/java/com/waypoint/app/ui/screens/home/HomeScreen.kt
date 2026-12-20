@@ -52,6 +52,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -104,6 +105,16 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
     com.waypoint.app.ui.screens.home.components.TodayMap(mapEv?.lat, mapEv?.lng, Modifier.fillMaxSize(), sheetTopDp = sheetTop.targetValue, usual = usualPoly, alt = altPoly, more = morePoly, lastLoc = lastLoc?.let { listOf(it.lat, it.lng) })
         var pillOpen by remember { mutableStateOf(false) }
         // The pill leads with the first event's plan, or the first later plan when the first event has no place.
+        if (com.waypoint.app.BuildConfig.DEBUG) {
+            val scheme = MaterialTheme.colorScheme
+            val hex = { c: androidx.compose.ui.graphics.Color -> String.format("#%02X%02X%02X", (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()) }
+            android.util.Log.i(
+                "WaypointSurfaces",
+                "sheet=${hex(com.waypoint.app.ui.theme.WpSurfaces.sheet(scheme))} " +
+                    "card=${hex(com.waypoint.app.ui.theme.WpSurfaces.raised(scheme))} " +
+                    "dark=${scheme.background.luminance() < 0.5f}",
+            )
+        }
         val pillPlan = LaterSelection.pillPlan(leave, later)
         pillPlan?.let { pp ->
             val t = java.time.OffsetDateTime.parse(pp.leaveAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH))

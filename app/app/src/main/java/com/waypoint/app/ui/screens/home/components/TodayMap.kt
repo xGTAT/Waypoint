@@ -191,7 +191,7 @@ fun ErrorWithMap(content: @Composable () -> Unit) {
         androidx.compose.material3.Surface(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = (if (androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f) androidx.compose.ui.graphics.Color(0xFF0D0D0D) else androidx.compose.ui.graphics.Color(0xFFFAF6F0)),
+            color = com.waypoint.app.ui.theme.WpSurfaces.sheet(),
         ) { Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { content() } }
     }
 }

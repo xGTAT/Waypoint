@@ -236,6 +236,20 @@ class UiPreviewTest {
         rule.onNodeWithContentDescription("Sync calendar").assertIsDisplayed().performClick()
         org.junit.Assert.assertEquals(1, sync)
     }
+    /** Dark Today with event cards: the sheet and the raised rows must be two different blacks. */
+    @Test fun today_dark_surfaces() = shot("30_today_dark_surfaces.png", true) { shell("home") { todayWithCards() } }
+
+    @Composable private fun todayWithCards() {
+        // Times relative to the real clock, because Today drops events that have already ended.
+        val t = java.time.OffsetDateTime.now()
+        val a = CalendarEventDto("s1", "Design review", t.plusHours(1).toString(), t.plusHours(2).toString(), "Office", 18.5300, 73.8900)
+        val b = CalendarEventDto("s2", "Call with Sam", t.plusHours(3).toString(), t.plusHours(4).toString(), "Home", 18.5200, 73.8500)
+        com.waypoint.app.ui.screens.home.TodayContent(
+            java.time.LocalDate.now(), LeavePlanState.Live(plan), listOf(a, b), {}, {}, {}, {},
+            now = java.time.ZonedDateTime.now(),
+        )
+    }
+
     @Test fun shell_light() = shot("9_app_shell_today_with_nav.png", false) { shell("home") }
     @Test fun shell_dark() = shot("9_app_shell_today_with_nav.png", true) { shell("home") }
     @Test fun splash_light() = shot("10_splash_final_frame.png", false) { com.waypoint.app.ui.screens.splash.SplashContent(List(8) { 1f }) }

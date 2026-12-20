@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 // ── Light Color Scheme (Fallback for < Android 12) ───────────
-private val WaypointLightColorScheme = lightColorScheme(
+internal val WaypointLightColorScheme = lightColorScheme(
     primary = PrimaryLight,
     onPrimary = OnPrimaryLight,
     primaryContainer = PrimaryContainerLight,
@@ -42,7 +42,7 @@ private val WaypointLightColorScheme = lightColorScheme(
 )
 
 // ── Dark Color Scheme (Fallback for < Android 12) ────────────
-private val WaypointDarkColorScheme = darkColorScheme(
+internal val WaypointDarkColorScheme = darkColorScheme(
     primary = PrimaryDark,
     onPrimary = OnPrimaryDark,
     primaryContainer = PrimaryContainerDark,
