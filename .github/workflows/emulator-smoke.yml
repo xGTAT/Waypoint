@@ -29,7 +29,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # Read for the checkout, write only to publish the screenshots to the ci-shots branch below.
+  contents: write
 
 concurrency:
   group: emulator-smoke-${{ github.ref }}
@@ -92,3 +93,24 @@ jobs:
           path: smoke-artifacts/
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Publish the screenshots to the ci-shots branch
+        # Artifacts need an authenticated download, which makes them useless to anything that is
+        # not signed in as the owner. This repo is public, so a branch of plain PNGs can be
+        # cloned by anyone. The branch is rebuilt as one commit every run (orphan, force-pushed),
+        # so it never grows and main is never touched.
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('smoke-artifacts/screens/*.png') != ''
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cp smoke-artifacts/screens/*.png "$work"/
+          [ -f smoke-artifacts/summary.txt ] && cp smoke-artifacts/summary.txt "$work"/ || true
+          cd "$work"
+          git init -q
+          git checkout -q -b ci-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "emulator screenshots for ${GITHUB_SHA:0:7}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-shots
+          echo "published $(ls -1 *.png | wc -l) screenshots to ci-shots" 
