@@ -1,0 +1,54 @@
+# Runs the Waypoint backend test suite on every change to the backend.
+#
+# Why this exists: android.yml only watches app/** and its own file, so a backend-only
+# push started no CI at all. A one-line dependency pin broke every database call in the
+# deployed API and nothing caught it until the app failed on a phone.
+#
+# What it runs: the command the backend README documents, from backend/, with the live
+# TomTom test deselected because it needs a real TOMTOM_API_KEY. That is 152 passed,
+# 1 deselected. tests/conftest.py sets dummy settings, so no repository secrets are needed.
+#
+# Python comes from backend/.python-version (3.12), stated here explicitly because the
+# file lives under backend/ and setup-python reads its paths from the repository root.
+name: backend
+
+on:
+  push:
+    paths:
+      - '.github/workflows/backend.yml'
+      - 'backend/**'
+  pull_request:
+    paths:
+      - '.github/workflows/backend.yml'
+      - 'backend/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install backend requirements
+        # pytest is not in requirements.txt, so it is installed here rather than added
+        # to the runtime image's dependency list.
+        run: pip install -r requirements.txt pytest
+
+      - name: Run the backend tests
+        run: python -m pytest -q --deselect tests/test_routing_live.py
