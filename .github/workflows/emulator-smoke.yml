@@ -57,12 +57,21 @@ jobs:
         run: sh ./gradlew --no-daemon :app:assembleDebug
 
       - name: Enable KVM for hardware acceleration
-        # Without this the emulator falls back to software rendering and takes forever.
+        # The emulator-runner action decides whether it can use hardware acceleration by
+        # checking that /dev/kvm is readable and writable by the runner user. On this image
+        # it is root:kvm 0660, so without this the action falls back to `-accel off` and the
+        # emulator refuses to start at all ("Software CPU emulation is not supported").
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
           ls -l /dev/kvm
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "::error title=No KVM::/dev/kvm is not readable and writable by the runner user, so the emulator cannot start with hardware acceleration."
+            exit 1
+          fi
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
 
       - name: Boot the emulator and drive the app
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
