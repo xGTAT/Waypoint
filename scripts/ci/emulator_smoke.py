@@ -352,6 +352,35 @@ def fixture_checks():
                 mode = "dark" if is_dark else "light"
                 log(f"PASS surfaces ({mode}): card {card_hex} differs from sheet {sheet_hex}")
 
+    log("surfaces in dark mode: the card must be lighter than the sheet")
+    shell("cmd uimode night yes")
+    time.sleep(2)
+    relaunch()
+    time.sleep(3)
+    shot("11-today-dark-surfaces")
+    dark_surf = [l for l in tagged("WaypointSurfaces").splitlines() if "sheet=" in l]
+    if not dark_surf:
+        failures.append("FAIL surfaces: no surface log line in dark mode")
+    else:
+        log("surfaces (dark): " + dark_surf[-1].strip())
+        parts = dict(p.split("=") for p in dark_surf[-1].split(": ")[-1].split() if "=" in p)
+        sheet_hex, card_hex = parts.get("sheet"), parts.get("card")
+        lum = lambda h: (int(h[1:3], 16) * 0.2126 + int(h[3:5], 16) * 0.7152 + int(h[5:7], 16) * 0.0722)
+        if not sheet_hex or not card_hex:
+            failures.append(f"FAIL surfaces: could not read the dark colours from {dark_surf[-1].strip()}")
+        elif not parts.get("dark", "").lower().startswith("true"):
+            failures.append(f"FAIL surfaces: the device did not switch to dark mode: {dark_surf[-1].strip()}")
+        elif sheet_hex == card_hex or lum(card_hex) <= lum(sheet_hex):
+            failures.append(
+                f"FAIL surfaces: in dark mode the card ({card_hex}) must be lighter than the sheet ({sheet_hex})"
+            )
+        else:
+            log(f"PASS surfaces (dark): card {card_hex} is lighter than sheet {sheet_hex}")
+    shell("cmd uimode night no")
+    time.sleep(2)
+    relaunch()
+    time.sleep(2)
+
     log("pop-up: opening and closing it must not reload the day")
     before = count_loads()
     rows = [n for n, t, _ in nodes(dump("before-popup")) if t.startswith("[WP-TEST] First")]
