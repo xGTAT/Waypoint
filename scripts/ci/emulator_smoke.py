@@ -328,6 +328,30 @@ def fixture_checks():
     else:
         log(f"PASS pill: {pill[0]}")
 
+    log("surfaces: the event card must sit above the sheet, not punched into it")
+    surf = [l for l in tagged("WaypointSurfaces").splitlines() if "sheet=" in l]
+    if not surf:
+        failures.append("FAIL surfaces: no surface log line, so the two colours were never reported")
+    else:
+        log("surfaces: " + surf[-1].strip())
+        parts = dict(p.split("=") for p in surf[-1].split(": ")[-1].split() if "=" in p)
+        sheet_hex, card_hex = parts.get("sheet"), parts.get("card")
+        if not sheet_hex or not card_hex:
+            failures.append(f"FAIL surfaces: could not read the two colours from {surf[-1].strip()}")
+        else:
+            lum = lambda h: (int(h[1:3], 16) * 0.2126 + int(h[3:5], 16) * 0.7152 + int(h[5:7], 16) * 0.0722)
+            is_dark = parts.get("dark", "").lower().startswith("true")
+            if sheet_hex == card_hex:
+                failures.append(f"FAIL surfaces: the card and the sheet are the same colour ({sheet_hex})")
+            elif is_dark and lum(card_hex) <= lum(sheet_hex):
+                # Material 3 dark: a raised surface is lighter than the one under it.
+                failures.append(
+                    f"FAIL surfaces: in dark mode the card ({card_hex}) is not lighter than the sheet ({sheet_hex})"
+                )
+            else:
+                mode = "dark" if is_dark else "light"
+                log(f"PASS surfaces ({mode}): card {card_hex} differs from sheet {sheet_hex}")
+
     log("pop-up: opening and closing it must not reload the day")
     before = count_loads()
     rows = [n for n, t, _ in nodes(dump("before-popup")) if t.startswith("[WP-TEST] First")]
