@@ -1,5 +1,12 @@
-# Builds the Waypoint Android app on GitHub's runners: unit tests, lint, then a
-# signed release APK uploaded as a downloadable artifact.
+# Builds the Waypoint Android app on GitHub's runners: unit tests and lint on every
+# change to the Android build, then a signed release APK when a release is asked for.
+#
+# When the release build runs: only on a version tag (v*) or a manual dispatch.
+# Ordinary pushes to main run the tests and lint and stop there, so a broken commit
+# is still caught within minutes without paying for an R8 release build each time.
+#
+# When the workflow runs at all: only for paths the Android build reads. A push that
+# touches only backend/, docs/, frontend/, scripts/ or root files skips it.
 #
 # Signing material is never in the repo. It comes from four repository secrets
 # (Settings > Secrets and variables > Actions):
@@ -7,8 +14,8 @@
 #   RELEASE_STORE_PASSWORD    keystore store password
 #   RELEASE_KEY_ALIAS         key alias inside the keystore
 #   RELEASE_KEY_PASSWORD      key password
-# Until those exist the run still tests and lints, and skips the release build
-# with a warning, because the Gradle build fails closed without a keystore.
+# If those are missing, a release run still tests and lints, then fails the release
+# steps with a warning, because the Gradle build fails closed without a keystore.
 #
 # The release backend URL is not a secret (it ships inside the APK). It defaults to
 # the deployed Render backend below; override it with a repository variable named
@@ -18,6 +25,13 @@ name: android
 on:
   push:
     branches: [main]
+    tags: ['v*']
+    # Allowlist of everything the Android build reads. Keep it as app/** plus this
+    # workflow: the Gradle project is entirely under app/ (including the wrapper and
+    # the version catalog), and nothing in it reads backend/, frontend/ or scripts/.
+    paths:
+      - '.github/workflows/android.yml'
+      - 'app/**'
   workflow_dispatch:
 
 permissions:
@@ -45,6 +59,8 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Check for release signing secrets
+        # Only a run that will actually build a release needs to look for the secrets.
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
