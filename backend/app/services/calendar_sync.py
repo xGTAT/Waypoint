@@ -67,9 +67,15 @@ class CalendarSyncService:
         try:
             refresh_token = decrypt_token(encrypted_token, self.settings)
         except TokenUnreadable as exc:
-            # The stored token cannot be decrypted: ENCRYPTION_KEY differs from the one it was
-            # encrypted with (a rotated key), or the stored value is damaged.
-            raise CalendarAccessError("token_unreadable", f"decrypt failed: {exc}")
+            # The stored token cannot be decrypted (ENCRYPTION_KEY differs from the one it was
+            # encrypted with, or the stored value is damaged), so it can never be used again.
+            # Keeping it would fail every sync forever on a token nobody can read, so it is
+            # discarded and the connection is reported as missing: the app answers that with a
+            # Reconnect button, which is the one action that can actually fix it.
+            self._discard_token(user_id)
+            raise CalendarAccessError(
+                "not_connected", f"stored token unreadable ({exc}); discarded it"
+            )
 
         # 3. Build Google credentials and fetch events
         credentials = Credentials(
@@ -214,6 +220,14 @@ class CalendarSyncService:
             )
 
         return len(base_rows) + len(geo_rows)
+
+    def _discard_token(self, user_id: str) -> None:
+        """Drop a stored Google token that can never be decrypted again. Best effort: if the
+        write fails the caller still reports the connection as missing."""
+        try:
+            self.db.table("users").update({"google_cal_token": None}).eq("id", user_id).execute()
+        except Exception:  # noqa: BLE001 - a failed cleanup must not change the answer
+            pass
 
     async def get_events_today(self, user_id: str, start_of_day: datetime | None = None) -> list[dict]:
         """

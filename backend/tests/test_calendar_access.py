@@ -40,16 +40,20 @@ def test_wrong_key_is_token_unreadable_not_raw_invalidtag():
             security.decrypt_token(bad, _settings(k1))
 
 
-def test_sync_route_returns_409_token_unreadable_for_wrong_key(monkeypatch):
+def test_a_token_the_key_can_no_longer_read_is_discarded_and_reads_as_not_connected(monkeypatch):
+    """A rotated ENCRYPTION_KEY leaves a token nobody can ever decrypt. Keeping it would fail
+    every sync forever; dropping it turns the screen into a Reconnect button that works."""
     import base64, os
     from app.core import security
     k1 = os.urandom(32).hex()
     k2 = os.urandom(32).hex()
     stored = security.encrypt_token("t", _settings(k1))
+    cleared = []
 
     class Q:
         def select(self, *a): return self
         def eq(self, *a): return self
+        def update(self, patch): cleared.append(patch); return self
         def execute(self): return type("R", (), {"data": [{"google_cal_token": stored}]})()
     class DB:
         def table(self, n): return Q()
@@ -63,7 +67,10 @@ def test_sync_route_returns_409_token_unreadable_for_wrong_key(monkeypatch):
         app.dependency_overrides.clear()
     assert r.status_code == 409
     d = r.json()["detail"]
-    assert d["code"] == "token_unreadable" and "sign in" in d["message"].lower()
+    # The dead token is gone, and the connection reads as missing, which is the state the app
+    # answers with a Reconnect button.
+    assert cleared == [{"google_cal_token": None}]
+    assert d["code"] == "not_connected" and "reconnect" in d["message"].lower()
 
 
 def test_a_refused_sync_logs_a_greppable_line_with_the_code(monkeypatch, caplog):
