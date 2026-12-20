@@ -112,7 +112,7 @@ val sheetTop = androidx.compose.runtime.remember { androidx.compose.animation.co
                 "WaypointSurfaces",
                 "sheet=${hex(com.waypoint.app.ui.theme.WpSurfaces.sheet(scheme))} " +
                     "card=${hex(com.waypoint.app.ui.theme.WpSurfaces.raised(scheme))} " +
-                    "dark=${scheme.background.luminance() < 0.5f}",
+                    "dark=${com.waypoint.app.ui.theme.WpSurfaces.isDark(scheme)}",
             )
         }
         val pillPlan = LaterSelection.pillPlan(leave, later)

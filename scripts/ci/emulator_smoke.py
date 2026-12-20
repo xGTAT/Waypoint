@@ -328,7 +328,7 @@ def fixture_checks():
     else:
         log(f"PASS pill: {pill[0]}")
 
-    log("surfaces: the event card must sit above the sheet, not punched into it")
+    log("surfaces (light): the card is a deeper step below the sheet")
     surf = [l for l in tagged("WaypointSurfaces").splitlines() if "sheet=" in l]
     if not surf:
         failures.append("FAIL surfaces: no surface log line, so the two colours were never reported")
@@ -341,18 +341,14 @@ def fixture_checks():
         else:
             lum = lambda h: (int(h[1:3], 16) * 0.2126 + int(h[3:5], 16) * 0.7152 + int(h[5:7], 16) * 0.0722)
             is_dark = parts.get("dark", "").lower().startswith("true")
-            if sheet_hex == card_hex:
-                failures.append(f"FAIL surfaces: the card and the sheet are the same colour ({sheet_hex})")
-            elif is_dark and lum(card_hex) <= lum(sheet_hex):
-                # Material 3 dark: a raised surface is lighter than the one under it.
-                failures.append(
-                    f"FAIL surfaces: in dark mode the card ({card_hex}) is not lighter than the sheet ({sheet_hex})"
-                )
+            if is_dark:
+                failures.append(f"FAIL surfaces: the first pass should be light mode: {surf[-1].strip()}")
+            elif sheet_hex == card_hex:
+                failures.append(f"FAIL surfaces: in light mode the card and the sheet are the same colour ({sheet_hex})")
             else:
-                mode = "dark" if is_dark else "light"
-                log(f"PASS surfaces ({mode}): card {card_hex} differs from sheet {sheet_hex}")
+                log(f"PASS surfaces (light): card {card_hex} differs from sheet {sheet_hex}")
 
-    log("surfaces in dark mode: the card must be lighter than the sheet")
+    log("surfaces in dark mode: the card must be the sheet's own colour, flat, no lighter grey")
     shell("cmd uimode night yes")
     time.sleep(2)
     relaunch()
@@ -370,12 +366,12 @@ def fixture_checks():
             failures.append(f"FAIL surfaces: could not read the dark colours from {dark_surf[-1].strip()}")
         elif not parts.get("dark", "").lower().startswith("true"):
             failures.append(f"FAIL surfaces: the device did not switch to dark mode: {dark_surf[-1].strip()}")
-        elif sheet_hex == card_hex or lum(card_hex) <= lum(sheet_hex):
+        elif sheet_hex != card_hex:
             failures.append(
-                f"FAIL surfaces: in dark mode the card ({card_hex}) must be lighter than the sheet ({sheet_hex})"
+                f"FAIL surfaces: in dark mode the card ({card_hex}) must be the sheet's own colour ({sheet_hex}), flat"
             )
         else:
-            log(f"PASS surfaces (dark): card {card_hex} is lighter than sheet {sheet_hex}")
+            log(f"PASS surfaces (dark): card equals sheet at {sheet_hex} - one dark, flat rows")
     shell("cmd uimode night no")
     time.sleep(2)
     relaunch()

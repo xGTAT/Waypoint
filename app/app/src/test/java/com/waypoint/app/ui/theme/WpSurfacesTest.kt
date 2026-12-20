@@ -1,38 +1,53 @@
 package com.waypoint.app.ui.theme
 
 import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Today sheet and the event rows are two surface levels, and the step between them follows
- * Material 3 tonal elevation: raised is lighter than the sheet in dark mode, deeper in light.
- * The bug this pins: the sheet was a raw #0D0D0D and the rows used colorScheme.background
- * (pure black in dark), so the card was darker than the surface it sat on.
+ * The two surface levels, pinned to what the user asked for: in dark mode there is exactly one
+ * dark - the event rows are the same colour as the Today panel, flat, no lighter grey card. In
+ * light mode the deeper step is kept as it was.
+ *
+ * The bug this replaces: the panel was a raw #0D0D0D and the rows used colorScheme.background
+ * (pure black in dark), so the rows were darker than the panel they sat on.
  */
 class WpSurfacesTest {
 
     @Test
-    fun in_dark_mode_the_raised_card_is_lighter_than_the_sheet() {
+    fun in_dark_mode_the_raised_card_is_the_sheet_itself() {
         val s = WaypointDarkColorScheme
+        assertEquals(
+            "in dark mode the card must be the sheet's own colour, not a lighter step",
+            WpSurfaces.sheet(s),
+            WpSurfaces.raised(s),
+        )
+        assertEquals(Color0D0D0D, WpSurfaces.raised(s))
+    }
+
+    @Test
+    fun in_light_mode_the_two_levels_still_differ() {
+        val s = WaypointLightColorScheme
+        assertNotEquals(WpSurfaces.sheet(s), WpSurfaces.raised(s))
         assertTrue(
-            "raised ${WpSurfaces.raised(s)} must be lighter than the sheet ${WpSurfaces.sheet(s)}",
-            WpSurfaces.raised(s).luminance() > WpSurfaces.sheet(s).luminance(),
+            "the light card is a deeper step below the sheet",
+            WpSurfaces.raised(s).luminance() < WpSurfaces.sheet(s).luminance(),
         )
     }
 
     @Test
-    fun in_light_mode_the_two_levels_differ() {
-        val s = WaypointLightColorScheme
-        assertNotEquals(WpSurfaces.sheet(s), WpSurfaces.raised(s))
+    fun the_sheet_is_never_the_dark_background() {
+        // Pure black is the map/nav background; the panel sits above it.
+        assertNotEquals(WpSurfaces.sheet(WaypointDarkColorScheme), WaypointDarkColorScheme.background)
     }
 
     @Test
-    fun the_sheet_is_never_the_dark_background() {
-        // If the sheet were colorScheme.background, a raised card could not be lighter than it
-        // without also being lighter than the whole screen.
-        assertNotEquals(WpSurfaces.sheet(WaypointDarkColorScheme), WaypointDarkColorScheme.background)
+    fun dark_is_recognised_from_the_scheme() {
+        assertTrue(WpSurfaces.isDark(WaypointDarkColorScheme))
+        assertFalse(WpSurfaces.isDark(WaypointLightColorScheme))
     }
 
     @Test
@@ -42,5 +57,9 @@ class WpSurfacesTest {
                 assertTrue("$c must not be pure black or pure white", c.luminance() > 0.0f && c.luminance() < 1.0f)
             }
         }
+    }
+
+    private companion object {
+        val Color0D0D0D = androidx.compose.ui.graphics.Color(0xFF0D0D0D)
     }
 }
