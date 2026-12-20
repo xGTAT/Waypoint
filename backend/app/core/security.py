@@ -75,10 +75,17 @@ async def verify_local_token(token: str, settings: Settings) -> dict | None:
         return None
     jwk = next((k for k in keys if k.get("kid") == header["kid"]), None)
     if not jwk:
+        logging.getLogger("waypoint.auth").warning(
+            "jwks_verify_failed local-check stage=key_lookup error=NoMatchingKey kid=%s",
+            header.get("kid"),
+        )
         return None
     try:
         payload = jwt.decode(token, jwk, algorithms=_ALGORITHMS, audience="authenticated")
-    except Exception:  # noqa: BLE001 - bad signature, expiry, audience
+    except Exception as exc:  # noqa: BLE001 - bad signature, expiry, audience
+        logging.getLogger("waypoint.auth").warning(
+            "jwks_verify_failed local-check stage=decode error=%s: %s", type(exc).__name__, exc
+        )
         return None
     return payload if payload.get("sub") else None
 
@@ -105,18 +112,38 @@ async def get_current_user(
     except JWTError:
         header = None
     if header and header.get("kid"):
+        stage = "jwks_fetch"
         try:
             keys = await anyio.to_thread.run_sync(_jwks_keys, settings)
+            stage = "key_lookup"
             jwk = next((k for k in keys if k.get("kid") == header["kid"]), None)
-            if jwk:
+            if not jwk:
+                logging.getLogger("waypoint.auth").warning(
+                    "jwks_verify_failed local-check stage=key_lookup error=NoMatchingKey kid=%s",
+                    header.get("kid"),
+                )
+            else:
+                stage = "decode"
                 payload = jwt.decode(
                     token, jwk,
                     algorithms=_ALGORITHMS, audience="authenticated",
                 )
                 if payload.get("sub"):
                     return {"sub": payload["sub"], "email": payload.get("email")}
-        except Exception:
-            pass  # JWKS unavailable or token rejected: let the remote check decide
+                logging.getLogger("waypoint.auth").warning(
+                    "jwks_verify_failed local-check stage=claims error=NoSubject",
+                )
+        except Exception as exc:
+            logging.getLogger("waypoint.auth").warning(
+                "jwks_verify_failed local-check stage=%s error=%s: %s",
+                stage, type(exc).__name__, exc,
+            )
+            # JWKS unavailable or token rejected: let the remote check decide
+    elif header:
+        logging.getLogger("waypoint.auth").warning(
+            "jwks_verify_failed local-check stage=header error=NoKid alg=%s",
+            header.get("alg"),
+        )
     try:
         supabase = get_service_client()
         # Securely verify the token by fetching the user from Supabase
