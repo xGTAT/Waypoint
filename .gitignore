@@ -14,7 +14,7 @@ __pycache__/
 app/.gradle/
 app/build/
 app/app/build/
-app/.idea/caches/
+app/.idea/
 app/local.properties
 *.apk
 *.jks
