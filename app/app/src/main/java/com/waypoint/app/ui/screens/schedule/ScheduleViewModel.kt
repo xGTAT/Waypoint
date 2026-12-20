@@ -99,10 +99,36 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
-    /** Re-run Google sign-in so the user can tick the Calendar permission. */
+    /**
+     * Reconnect Google Calendar: sign in again for the Calendar permission, hand the new token to
+     * the backend, then sync. Signing in alone left the server without a token, so the Week screen
+     * kept answering not_connected however many times he reconnected.
+     */
     fun reconnectGoogle() = viewModelScope.launch {
-        try { auth.signInWithGoogle() } catch (e: Exception) {
-            _state.update { it.copy(error = friendly(e, "Could not open Google sign-in.")) }
+        _state.update { it.copy(syncing = true, error = null, calendarAccessProblem = false) }
+        try {
+            auth.signInWithGoogle()
+            when (auth.saveGoogleTokenToBackend()) {
+                com.waypoint.app.data.repository.TokenSaveOutcome.Saved -> {
+                    repo.sync()
+                    _state.update {
+                        it.copy(syncing = false, events = repo.range(14), loaded = true,
+                            message = "Google Calendar connected.")
+                    }
+                    RefreshWorker.runNow(ctx)
+                }
+                com.waypoint.app.data.repository.TokenSaveOutcome.NoToken -> _state.update {
+                    it.copy(syncing = false, calendarAccessProblem = true,
+                        error = "Google did not hand over calendar access. Sign out, then sign in with Google and tick the Calendar permission.")
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val text = if (e is HttpException && e.code() == 502)
+                "Google rejected the sign-in. Sign in again to connect Google Calendar."
+            else friendly(e, "Could not reconnect Google Calendar.")
+            _state.update { it.copy(syncing = false, calendarAccessProblem = true, error = text) }
         }
     }
 
