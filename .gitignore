@@ -1,6 +1,11 @@
 # secrets
 .env
+.env.*
 !.env.example
+google-services.json
+*.p12
+*.pem
+*.aab
 # python
 __pycache__/
 *.pyc

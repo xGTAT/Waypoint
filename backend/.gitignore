@@ -1,0 +1,16 @@
+# secrets
+.env
+.env.*
+!.env.example
+google-services.json
+*.p12
+*.pem
+*.aab
+*.jks
+*.keystore
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
