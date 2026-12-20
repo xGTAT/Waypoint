@@ -1,6 +1,6 @@
 """verify_prod_sync.py - live prod checks with the real account (no mocks).
 Reads D:\Waypoint\backend\.env for Supabase keys; prints machine-readable lines only, never secrets."""
-import base64, hashlib, hmac, json, sys, time, urllib.request
+import base64, hashlib, hmac, json, os, sys, time, urllib.request
 
 env = {}
 for line in open(r"D:\Waypoint\backend\.env", encoding="utf-8"):
@@ -8,6 +8,11 @@ for line in open(r"D:\Waypoint\backend\.env", encoding="utf-8"):
     if line and not line.startswith("#") and "=" in line:
         k, v = line.split("=", 1)
         env[k.strip()] = v.strip()
+
+TEST_EMAIL = os.environ.get("WAYPOINT_TEST_EMAIL", "").strip()
+if not TEST_EMAIL:
+    print("Set WAYPOINT_TEST_EMAIL to the account email this script should check.")
+    sys.exit(2)
 
 URL = env["SUPABASE_URL"].rstrip("/")
 SRK = env["SUPABASE_SERVICE_ROLE_KEY"]
@@ -31,7 +36,7 @@ st, body = req(URL + "/auth/v1/admin/users?page=1&per_page=100",
 uid = None
 try:
     for u in json.loads(body).get("users", []):
-        if u.get("email") == "shravan2k7@gmail.com":
+        if u.get("email") == TEST_EMAIL:
             uid = u["id"]
 except Exception:
     pass
@@ -45,7 +50,7 @@ def b64(b):
 now = int(time.time())
 hdr = b64(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
 pay = b64(json.dumps({"sub": uid, "aud": "authenticated", "role": "authenticated",
-                      "email": "shravan2k7@gmail.com", "iat": now, "exp": now + 900}).encode())
+                      "email": TEST_EMAIL, "iat": now, "exp": now + 900}).encode())
 sig = b64(hmac.new(JWT_SECRET, (hdr + "." + pay).encode(), hashlib.sha256).digest())
 tok = hdr + "." + pay + "." + sig
 H = {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}
