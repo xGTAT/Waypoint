@@ -263,6 +263,97 @@ def expect(step, actual, wanted):
         failures.append(msg)
 
 
+def write_fixture(home_routes):
+    """Seed the debug-only Home route fixture (see DebugRouteFixture) plus skip_login."""
+    body = (
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+        "    <boolean name=\"skip_login\" value=\"true\" />\n"
+        f"    <string name=\"home_routes\">{home_routes}</string>\n</map>\n"
+    )
+    local = os.path.join(OUT, f"fixture-{home_routes}.xml")
+    with open(local, "w") as f:
+        f.write(body)
+    p = shell(f"run-as {PKG} sh -c 'cat > shared_prefs/wp_debug_fixture.xml'", stdin_path=local)
+    if p.returncode != 0:
+        raise RuntimeError(f"could not write the {home_routes} fixture: {p.stderr.strip()[:200]}")
+    log(f"fixture home_routes={home_routes}")
+
+
+def relaunch():
+    shell(f"am force-stop {PKG}")
+    shell(f"am start -W -n {ACTIVITY}", timeout=180)
+    return wait_for_first_screen()
+
+
+def tagged(tag):
+    return adb(["logcat", "-d", "-s", f"{tag}:I"], timeout=120).stdout
+
+
+def count_loads():
+    return sum(1 for line in tagged("WaypointHome").splitlines() if "load_events" in line)
+
+
+def fixture_checks():
+    """The two phone bugs, checked on a real screen rather than asserted from code."""
+    log("map: one placed event and no plan yet - the state the report describes")
+    write_fixture("single")
+    screen, _ = relaunch()
+    expect("fixture launch", screen, "Today")
+    time.sleep(4)  # let the map style load and the camera settle
+    shot("07-map-single-dot")
+    cam = [line for line in tagged("WaypointMap").splitlines() if "single_dot_camera" in line]
+    if not cam:
+        failures.append("FAIL map: no single_dot_camera log line, so the padded camera never ran")
+    else:
+        log("map camera: " + cam[-1].strip())
+        pad = int(cam[-1].split("pad_bottom=")[1].split()[0])
+        if pad <= 0:
+            failures.append(
+                f"FAIL map: the single dot was centred on the whole map (pad_bottom={pad}px), so it sits under the sheet"
+            )
+        else:
+            log(f"PASS map: the dot is centred in the strip above the sheet (pad_bottom={pad}px)")
+
+    log("pill: a screen that has a departure time")
+    write_fixture("multi")
+    relaunch()
+    time.sleep(2)
+    shot("08-pill")
+    texts = {t for _, t, _ in nodes(dump("pill")) if t}
+    pill = [t for t in texts if t.startswith("Leave at") or t.startswith("Was ")]
+    if not pill:
+        failures.append(
+            "FAIL pill: no leave-at pill on a screen that has a departure time; texts: " + ", ".join(sorted(texts)[:12])
+        )
+    else:
+        log(f"PASS pill: {pill[0]}")
+
+    log("pop-up: opening and closing it must not reload the day")
+    before = count_loads()
+    rows = [n for n, t, _ in nodes(dump("before-popup")) if t.startswith("[WP-TEST] First")]
+    if not rows:
+        failures.append("FAIL popup: the first event row is not in the tree, so the pop-up could not be opened")
+        return
+    x1, y1, x2, y2 = bounds(rows[0])
+    shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+    time.sleep(2.5)
+    shot("09-popup-open")
+    opened = {t for _, t, _ in nodes(dump("popup-open")) if t}
+    if not any("Travel mode" in t or "Early arrival" in t or "Category" in t for t in opened):
+        failures.append("FAIL popup: the event pop-up did not open; texts: " + ", ".join(sorted(opened)[:12]))
+    back_via_key()
+    time.sleep(2)
+    shot("10-after-popup-close")
+    after = count_loads()
+    if after != before:
+        failures.append(f"FAIL popup: closing it reloaded the day ({before} load(s) before, {after} after)")
+    else:
+        log(f"PASS popup: no reload on close (still {after} load(s))")
+    closed = {t for _, t, _ in nodes(dump("after-popup-close")) if t}
+    if not any(t.startswith("[WP-TEST]") for t in closed):
+        failures.append("FAIL popup: the day's events are gone after closing the pop-up")
+
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     os.makedirs(DUMPS, exist_ok=True)
@@ -325,6 +416,8 @@ def main():
         landed2 = current_screen(after_back2)
     shot("06-back-from-week")
     expect("back from Week", landed2, "Today")
+
+    fixture_checks()
 
     if not app_alive():
         failures.append("FAIL crash: the app process died during the run")
