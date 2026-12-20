@@ -1,5 +1,6 @@
 package com.waypoint.app.ui.screens.places
 
+import com.waypoint.app.BuildConfig
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Bell as LuBell
 import com.composables.icons.lucide.Check as LuCheck
@@ -102,8 +103,13 @@ fun PlacesScreen(onOpenSettings: () -> Unit = {}, vm: PlacesViewModel = hiltView
     }
 }
 
+/**
+ * The in-app server address editor. Debug builds only: a release APK talks to the one backend
+ * baked in at build time, so there is nothing for a user to edit and nothing to point elsewhere.
+ */
 @Composable
 private fun ServerCard() {
+    if (!BuildConfig.DEBUG) return
     var showServer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     SetupCard(Modifier.padding(0.dp)) {
         SetupRow(Lucide.LuServer, "Server", "Waypoint backend on your computer", divider = false, onClick = { showServer = true }) { Chevron() }
