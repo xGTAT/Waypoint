@@ -35,7 +35,7 @@ LOG = []
 SCREENS = {"Today": "Today", "Week": "Next 14 days", "Places": "Places and alerts"}
 TABS = ["Today", "Week", "Places"]
 # The first fixture event title (see DebugRouteFixture), so a step can find that row by name.
-FIRST_TITLE = "Data Structures lecture"
+FIRST_TITLE = "Morning standup"
 
 failures = []
 notes = []
@@ -363,10 +363,10 @@ def fixture_checks():
             is_dark = parts.get("dark", "").lower().startswith("true")
             if is_dark:
                 failures.append(f"FAIL surfaces: the first pass should be light mode: {surf[-1].strip()}")
-            elif sheet_hex == card_hex:
-                failures.append(f"FAIL surfaces: in light mode the card and the sheet are the same colour ({sheet_hex})")
+            elif sheet_hex != card_hex:
+                failures.append(f"FAIL surfaces: in light mode the page and the rows must be one colour ({sheet_hex} vs {card_hex})")
             else:
-                log(f"PASS surfaces (light): card {card_hex} differs from sheet {sheet_hex}")
+                log(f"PASS surfaces (light): page and rows are one colour at {sheet_hex}")
 
     log("surfaces in dark mode: the card must be the sheet's own colour, flat, no lighter grey")
     shell("cmd uimode night yes")
@@ -464,7 +464,7 @@ def readme_screens():
     shot("23-readme-places")
     expect("readme Places", current_screen(dump("readme-places")), "Places")
     places_text = {t for _, t, _ in nodes(dump("readme-places-text")) if t}
-    if "College" not in places_text:
+    if "Office" not in places_text:
         failures.append("FAIL readme: the saved places did not render; texts: " + ", ".join(sorted(places_text)[:12]))
 
     log("readme: Today in dark mode")
@@ -473,6 +473,10 @@ def readme_screens():
     relaunch()
     time.sleep(3)
     shot("24-readme-today-dark")
+    log("readme: Week in dark mode")
+    tap_tab("Week")
+    time.sleep(2)
+    shot("25-readme-week-dark")
     shell("cmd uimode night no")
     time.sleep(2)
     relaunch()
