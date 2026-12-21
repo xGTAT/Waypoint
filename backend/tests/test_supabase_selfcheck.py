@@ -116,7 +116,7 @@ def test_app_starts_and_health_stays_200_when_the_check_fails(monkeypatch):
     monkeypatch.setattr(selfcheck, "get_service_client", _reject)
 
     with TestClient(main.app) as http:
-        response = http.get("/health")
+        response = http.get("/health/details")
 
     assert response.status_code == 200
     body = response.json()
@@ -130,7 +130,7 @@ def test_health_reports_ok_when_the_check_passes(monkeypatch):
     monkeypatch.setattr(selfcheck, "get_service_client", lambda: fake)
 
     with TestClient(main.app) as http:
-        body = http.get("/health").json()
+        body = http.get("/health/details").json()
 
     assert body["status"] == "ok"
     assert body["supabase"] == "ok"
@@ -143,7 +143,7 @@ def test_health_never_fails_even_if_the_check_itself_raises(monkeypatch):
     monkeypatch.setattr(selfcheck, "status", _explode)
 
     with TestClient(main.app) as http:
-        response = http.get("/health")
+        response = http.get("/health/details")
 
     assert response.status_code == 200
     assert response.json()["supabase"] == "error"

@@ -72,16 +72,27 @@ app.include_router(dispatch_router)
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    """Health check endpoint.
+    """Liveness probe, and nothing else.
 
-    Always 200, whatever Supabase is doing: Render probes this every few seconds and a non-200
-    takes the service down. The `supabase` field reports the last self-check — "ok" when the
-    service key was accepted, "error" when it was not — so a broken key is visible here instead
-    of only on the phone.
+    Deliberately tiny: Render probes this every few seconds, and an external keep-alive cron
+    reads it too. cron-job.org aborts a job once a response body passes 64 KB and reports it as
+    a failure, so this endpoint must never grow a diagnostic payload. Anything richer belongs on
+    /health/details.
+    """
+    return {"status": "ok"}
+
+
+@app.get("/health/details", tags=["Health"])
+async def health_details():
+    """Diagnostic view of the last Supabase self-check. Never 500s.
+
+    Always 200, whatever Supabase is doing. The `supabase` field reports the last self-check —
+    "ok" when the service key was accepted, "error" when it was not — so a broken key is visible
+    here instead of only on the phone.
     """
     try:
         supabase_status = await asyncio.to_thread(selfcheck.status)
-    except Exception:  # noqa: BLE001 - /health must answer no matter what
+    except Exception:  # noqa: BLE001 - must answer no matter what
         log.exception("Health self-check raised; reporting error")
         supabase_status = "error"
     return {"status": "ok", "service": "waypoint-backend", "supabase": supabase_status}
