@@ -17,10 +17,10 @@ import java.time.ZoneOffset
  * and no worker or network call runs while it is set (HomeViewModel returns before loading, planning or syncing).
  */
 internal object DebugRouteFixture {
-    private val HOME = 18.5204 to 73.8567
-    private val A = 18.5362 to 73.8940
-    private val B = 18.5590 to 73.8070
-    private val D = 18.4870 to 73.8200
+    private val HOME = 18.5515 to 73.9400
+    private val A = 18.5679 to 73.9143
+    private val B = 18.5480 to 73.9030
+    private val D = 18.5089 to 73.9260
     private val E = 18.5800 to 73.9100
     private val F = 18.4500 to 73.9000
     private val G = 18.5100 to 73.9400
@@ -72,22 +72,25 @@ internal object DebugRouteFixture {
      * Still fixture data: nothing here is read from the account, the calendar or the server.
      */
     private fun eventTitle(id: String): String = when (id) {
-        "wp-fx-0" -> "Data Structures lecture"
-        "wp-fx-1" -> "Team sync"
-        "wp-fx-2" -> "DBMS lab"
-        "wp-fx-3" -> "Badminton"
-        "wp-fx-4" -> "Library pickup"
-        "wp-fx-5" -> "Project review"
-        "wp-fx-6" -> "Dinner at home"
-        else -> "Call with Amma"
+        "wp-fx-0" -> "Morning standup"
+        "wp-fx-1" -> "Client call"
+        "wp-fx-2" -> "Lunch with a friend"
+        "wp-fx-3" -> "Dentist appointment"
+        "wp-fx-4" -> "Pick up a parcel"
+        "wp-fx-5" -> "Gym session"
+        "wp-fx-6" -> "Train to catch"
+        else -> "Call with a friend"
     }
 
     private fun placeName(id: String): String = when (id) {
-        "wp-fx-0" -> "College"
-        "wp-fx-1" -> "Office"
-        "wp-fx-2" -> "College"
-        "wp-fx-3" -> "Sports club"
-        else -> "Central library"
+        "wp-fx-0" -> "Office"
+        "wp-fx-1" -> "Client office"
+        "wp-fx-2" -> "Office"
+        "wp-fx-3" -> "Mall"
+        "wp-fx-4" -> "Airport"
+        "wp-fx-5" -> "Hospital"
+        "wp-fx-6" -> "Railway station"
+        else -> "Gym"
     }
 
     class Data(val events: List<CalendarEventDto>, val first: DispatchPlanDto?, val later: List<LaterPlan>, val firstTitle: String?)
@@ -118,4 +121,3 @@ internal object DebugRouteFixture {
         return Data(listOf(first) + laterEv, firstPlan, laterPlans, first.title)
     }
 }
-
