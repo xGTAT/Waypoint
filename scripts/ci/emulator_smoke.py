@@ -34,6 +34,8 @@ LOG = []
 # heading proves which screen is showing rather than which tab was tapped.
 SCREENS = {"Today": "Today", "Week": "Next 14 days", "Places": "Places and alerts"}
 TABS = ["Today", "Week", "Places"]
+# The first fixture event title (see DebugRouteFixture), so a step can find that row by name.
+FIRST_TITLE = "Data Structures lecture"
 
 failures = []
 notes = []
@@ -263,20 +265,35 @@ def expect(step, actual, wanted):
         failures.append(msg)
 
 
-def write_fixture(home_routes):
-    """Seed the debug-only Home route fixture (see DebugRouteFixture) plus skip_login."""
-    body = (
-        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
-        "    <boolean name=\"skip_login\" value=\"true\" />\n"
-        f"    <string name=\"home_routes\">{home_routes}</string>\n</map>\n"
-    )
-    local = os.path.join(OUT, f"fixture-{home_routes}.xml")
+def write_prefs(extra, label):
+    """Rewrite wp_debug_fixture.xml with skip_login plus the given keys.
+
+    Booleans go in as <boolean>, everything else as <string>, which is what the app's own
+    debug fixtures read. Nothing here touches the account, the server or the calendar.
+    """
+    lines = [
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>",
+        "<map>",
+        '    <boolean name="skip_login" value="true" />',
+    ]
+    for key, value in extra.items():
+        if isinstance(value, bool):
+            lines.append(f'    <boolean name="{key}" value="{str(value).lower()}" />')
+        else:
+            lines.append(f'    <string name="{key}">{value}</string>')
+    lines.append("</map>")
+    local = os.path.join(OUT, f"fixture-{label}.xml")
     with open(local, "w") as f:
-        f.write(body)
+        f.write("\n".join(lines) + "\n")
     p = shell(f"run-as {PKG} sh -c 'cat > shared_prefs/wp_debug_fixture.xml'", stdin_path=local)
     if p.returncode != 0:
-        raise RuntimeError(f"could not write the {home_routes} fixture: {p.stderr.strip()[:200]}")
-    log(f"fixture home_routes={home_routes}")
+        raise RuntimeError(f"could not write the {label} fixture: {p.stderr.strip()[:200]}")
+    log(f"fixture {label}")
+
+
+def write_fixture(home_routes):
+    """Seed the debug-only Home route fixture (see DebugRouteFixture) plus skip_login."""
+    write_prefs({"home_routes": home_routes}, f"home_routes={home_routes}")
 
 
 def relaunch():
@@ -379,7 +396,7 @@ def fixture_checks():
 
     log("pop-up: opening and closing it must not reload the day")
     before = count_loads()
-    rows = [n for n, t, _ in nodes(dump("before-popup")) if t.startswith("[WP-TEST] First")]
+    rows = [n for n, t, _ in nodes(dump("before-popup")) if t == FIRST_TITLE]
     if not rows:
         failures.append("FAIL popup: the first event row is not in the tree, so the pop-up could not be opened")
         return
@@ -399,8 +416,64 @@ def fixture_checks():
     else:
         log(f"PASS popup: no reload on close (still {after} load(s))")
     closed = {t for _, t, _ in nodes(dump("after-popup-close")) if t}
-    if not any(t.startswith("[WP-TEST]") for t in closed):
+    if not any(t == FIRST_TITLE for t in closed):
         failures.append("FAIL popup: the day's events are gone after closing the pop-up")
+
+
+def readme_screens():
+    """The screens a README can show, with believable fixture data.
+
+    Same debug-only fixtures the checks above use, plus the populated Places tab and the loaded
+    Week, so no shot is an error state and no title on screen says it is test data.
+    """
+    log("readme: Today with a departure time")
+    write_prefs({"home_routes": "multi", "week_mode": "loaded", "places_fixture": True}, "readme")
+    screen, _ = relaunch()
+    expect("readme Today", screen, "Today")
+    time.sleep(4)  # the map style and the camera need a moment
+    shot("20-readme-today")
+
+    log("readme: the event sheet")
+    root = dump("readme-today")
+    rows = [n for n, t, _ in nodes(root) if t == FIRST_TITLE]
+    if not rows:
+        failures.append("FAIL readme: the first event row is not in the tree, so the sheet could not be opened")
+    else:
+        x1, y1, x2, y2 = bounds(rows[0])
+        shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+        time.sleep(2.5)
+        shot("21-readme-event-sheet")
+        sheet = {t for _, t, _ in nodes(dump("readme-event-sheet")) if t}
+        if not any("Travel mode" in t or "Early arrival" in t or "Category" in t for t in sheet):
+            failures.append("FAIL readme: the event sheet did not open; texts: " + ", ".join(sorted(sheet)[:12]))
+        back_via_key()
+        time.sleep(2)
+
+    log("readme: Week with events")
+    tap_tab("Week")
+    time.sleep(2)
+    shot("22-readme-week")
+    expect("readme Week", current_screen(dump("readme-week")), "Week")
+
+    log("readme: Places with saved places")
+    tap_tab("Places")
+    time.sleep(2)
+    shot("23-readme-places")
+    expect("readme Places", current_screen(dump("readme-places")), "Places")
+    places_text = {t for _, t, _ in nodes(dump("readme-places-text")) if t}
+    if "College" not in places_text:
+        failures.append("FAIL readme: the saved places did not render; texts: " + ", ".join(sorted(places_text)[:12]))
+
+    log("readme: Today in dark mode")
+    shell("cmd uimode night yes")
+    time.sleep(2)
+    relaunch()
+    time.sleep(3)
+    shot("24-readme-today-dark")
+    shell("cmd uimode night no")
+    time.sleep(2)
+    relaunch()
+    time.sleep(2)
 
 
 def main():
@@ -467,6 +540,7 @@ def main():
     expect("back from Week", landed2, "Today")
 
     fixture_checks()
+    readme_screens()
 
     if not app_alive():
         failures.append("FAIL crash: the app process died during the run")
@@ -504,3 +578,4 @@ if __name__ == "__main__":
         subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True)
         print(f"[smoke] aborted: {exc}", flush=True)
         sys.exit(1)
+
