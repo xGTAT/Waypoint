@@ -89,6 +89,9 @@ def install():
     # Android 13+ asks for notifications on first run; grant it up front so no OS
     # dialog covers the screens we came to look at.
     shell(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    # Android 14 leaves exact alarms off, which the app surfaces as a warning badge on the
+    # leave-at pill. Allow it so the screenshots show the screen a permitted user sees.
+    shell(f"appops set {PKG} SCHEDULE_EXACT_ALARM allow")
 
 
 def seed_device_state():
@@ -578,4 +581,3 @@ if __name__ == "__main__":
         subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True)
         print(f"[smoke] aborted: {exc}", flush=True)
         sys.exit(1)
-
