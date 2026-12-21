@@ -21,17 +21,17 @@ internal fun debugPlacesFixture(ctx: Context): PlacesFixture? {
     return PlacesFixture(
         profile = ProfileDto(
             homeName = "Home",
-            homeAddress = "Kothrud, Pune",
-            homeLat = 18.5074,
-            homeLng = 73.8077,
+            homeAddress = "Kharadi, Pune",
+            homeLat = 18.5515,
+            homeLng = 73.9400,
             defaultBufferMinutes = 15,
             defaultTravelMode = "car",
         ),
         places = listOf(
-            PlaceDto("fx-college", "College", "Bibwewadi, Pune", 18.4719, 73.8670),
-            PlaceDto("fx-office", "Office", "Baner, Pune", 18.5590, 73.7868),
-            PlaceDto("fx-station", "Pune Railway Station", "Agarkar Nagar, Pune", 18.5290, 73.8744),
-            PlaceDto("fx-club", "Sports club", "Karve Nagar, Pune", 18.4870, 73.8200),
+            PlaceDto("fx-office", "Office", "Viman Nagar, Pune", 18.5679, 73.9143),
+            PlaceDto("fx-airport", "Airport", "Lohegaon, Pune", 18.5793, 73.9089),
+            PlaceDto("fx-mall", "Mall", "Hadapsar, Pune", 18.5089, 73.9260),
+            PlaceDto("fx-hospital", "Hospital", "Kharadi, Pune", 18.5515, 73.9430),
         ),
     )
 }
