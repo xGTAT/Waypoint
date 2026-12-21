@@ -9,23 +9,28 @@ import org.junit.Test
 class DebugRouteFixtureVariantsTest {
     private val now = 1_800_000_000_000L
 
+    // The fixture's own titles (see DebugRouteFixture). Believable on purpose: a screenshot of
+    // this fixture must not read as test data, so the assertions follow the names it draws.
+    private val firstTitle = "Morning standup"
+    private val secondTitle = "Client call"
+
     @Test fun defaultsKeepTheShortTitlesAndFreshPlans() {
         val d = DebugRouteFixture.build("multi", now)
-        assertEquals("[WP-TEST] First", d.events[0].title)
-        assertEquals("[WP-TEST] Later 1", d.events[1].title)
+        assertEquals(firstTitle, d.events[0].title)
+        assertEquals(secondTitle, d.events[1].title)
         val checked = OffsetDateTime.parse(d.first!!.computedAt).toInstant().toEpochMilli()
         assertEquals(now, checked)
     }
 
-    @Test fun longTitleHasExactlyTheRequestedLengthAndKeepsTheTestPrefix() {
+    @Test fun longTitleHasExactlyTheRequestedLengthAndKeepsTheRealTitle() {
         val d = DebugRouteFixture.build("many", now, DebugRouteFixture.Opts(titleLen = 120))
         d.events.forEach { assertEquals(120, it.title!!.length) }
-        assertTrue(d.events[0].title!!.startsWith("[WP-TEST] First"))
+        assertTrue(d.events[0].title!!.startsWith(firstTitle))
         assertEquals(d.events[1].title, d.later[0].title)   // the later plan carries the same long title
     }
 
     @Test fun titleLengthShorterThanTheBaseChangesNothing() {
-        assertEquals("[WP-TEST] First", DebugRouteFixture.longTitle("[WP-TEST] First", 5))
+        assertEquals(firstTitle, DebugRouteFixture.longTitle(firstTitle, 5))
     }
 
     @Test fun staleMinutesBackDateEveryPlan() {
