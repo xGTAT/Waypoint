@@ -35,15 +35,18 @@ internal fun debugWeekMode(): String? {
     return remember { ctx.getSharedPreferences("wp_debug_fixture", android.content.Context.MODE_PRIVATE).getString("week_mode", null)?.takeIf { it == "loading" || it == "loaded" || it == "error" } }
 }
 
-/** Synthetic events: today and the next two days, some with a place and some without. In memory only, labelled [WP-TEST]. */
+/** Synthetic events: today and the next two days, some with a place and some without. In memory only; nothing is read from the account or the server. */
 internal fun debugWeekEvents(mode: String): List<com.waypoint.app.data.model.CalendarEventDto> {
     if (mode != "loaded") return emptyList()
     val zone = java.time.ZoneId.systemDefault()
+    val titles = listOf("Data Structures lecture", "Team sync", "DBMS lab", "Project review", "Badminton", "Library pickup")
+    val places = listOf("College", "Office", "College", "Lab 3", "Sports club", "Central library")
     fun ev(id: Int, dayOffset: Long, hour: Int, placed: Boolean) = java.time.LocalDate.now(zone).plusDays(dayOffset).atTime(hour, 0).atZone(zone).let { t ->
         com.waypoint.app.data.model.CalendarEventDto(
-            "wp-fx-w$id", "[WP-TEST] Week event $id", t.toOffsetDateTime().toString(), t.plusHours(1).toOffsetDateTime().toString(),
-            if (placed) "Test place $id" else null, if (placed) 18.52 + id * 0.01 else null, if (placed) 73.85 + id * 0.01 else null,
+            "wp-fx-w$id", titles[id - 1], t.toOffsetDateTime().toString(), t.plusHours(1).toOffsetDateTime().toString(),
+            if (placed) places[id - 1] else null, if (placed) 18.52 + id * 0.01 else null, if (placed) 73.85 + id * 0.01 else null,
         )
     }
     return listOf(ev(1, 0, 9, true), ev(2, 0, 13, false), ev(3, 0, 17, true), ev(4, 1, 10, false), ev(5, 1, 15, true), ev(6, 2, 11, true))
 }
+
