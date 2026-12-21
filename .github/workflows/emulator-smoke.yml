@@ -99,7 +99,7 @@ jobs:
         # not signed in as the owner. This repo is public, so a branch of plain PNGs can be
         # cloned by anyone. The branch is rebuilt as one commit every run (orphan, force-pushed),
         # so it never grows and main is never touched.
-        if: always() && github.ref == 'refs/heads/main' && hashFiles('smoke-artifacts/screens/*.png') != ''
+        if: always() && hashFiles('smoke-artifacts/screens/*.png') != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -109,10 +109,14 @@ jobs:
           [ -f smoke-artifacts/summary.txt ] && cp smoke-artifacts/summary.txt "$work"/ || true
           cd "$work"
           git init -q
-          git checkout -q -b ci-shots
+          # main keeps publishing to ci-shots; a fixture branch writes its own branch, so a
+          # branch run can never overwrite what main published.
+          shots_branch="ci-shots"
+          if [ "$GITHUB_REF_NAME" != "main" ]; then shots_branch="ci-shots-readme"; fi
+          git checkout -q -b "$shots_branch"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "emulator screenshots for ${GITHUB_SHA:0:7}"
-          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-shots
-          echo "published $(ls -1 *.png | wc -l) screenshots to ci-shots" 
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$shots_branch"
+          echo "published $(ls -1 *.png | wc -l) screenshots to $shots_branch" 

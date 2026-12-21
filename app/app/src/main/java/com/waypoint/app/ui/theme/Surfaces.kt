@@ -7,31 +7,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 /**
- * The app's two surface levels, in one place.
+ * The page colour for the two screens that hold content, Today and Week.
  *
- * A screen sits on [sheet]; anything that would be raised above it - event rows, cards - asks
- * for [raised]. Both are derived from the theme's container tokens, never a raw hex.
+ * Both resolve to the theme's own [ColorScheme.surface], which is the colour the bottom
+ * navigation bar paints, so the page and the bar under it are one colour: #FAF6F0 in light,
+ * #000000 in dark. Event rows sit flat on the page, at the same colour, in both modes.
  *
- * In dark mode the two levels are the same colour on purpose. The user wants one dark screen:
- * event rows read as part of the Today panel, not as lighter grey cards floating on it. So
- * [raised] resolves to the sheet's own token and the rows are flat.
+ * Places and Settings are deliberately not built on these tokens: their cards stay cream
+ * (#F3ECE1, surfaceContainer) and were asked to be left alone.
  *
- * In light mode the step is kept: [raised] is one container step deeper than the sheet, which
- * is what the screen already looked like and what he asked to leave alone.
- *
- * The Today screen used to do neither: the sheet was a raw 0xFF0D0D0D and the event rows used
- * colorScheme.background, which is pure black in dark mode, so the rows were darker than the
- * panel they sat on and read as punched out of it.
+ * History: this used to be surfaceContainer with a raised step above it, first from a raw
+ * 0xFF0D0D0D constant and then from the sheet/raised pair. Both left the page a different
+ * colour from the bar above it, which he reported twice.
  */
 object WpSurfaces {
-    fun sheet(scheme: ColorScheme): Color = scheme.surfaceContainer
+    /** The page colour, and the colour the navigation bar paints. */
+    fun page(scheme: ColorScheme): Color = scheme.surface
 
-    fun raised(scheme: ColorScheme): Color =
-        if (isDark(scheme)) sheet(scheme) else scheme.surfaceContainerHigh
+    fun sheet(scheme: ColorScheme): Color = page(scheme)
+
+    /** Rows sit flat on the page: one colour, no lighter card floating on it. */
+    fun raised(scheme: ColorScheme): Color = page(scheme)
 
     /** The theme is dark when the background it paints is dark. */
     fun isDark(scheme: ColorScheme): Boolean = scheme.background.luminance() < 0.5f
 
+    @Composable fun page(): Color = page(MaterialTheme.colorScheme)
     @Composable fun sheet(): Color = sheet(MaterialTheme.colorScheme)
     @Composable fun raised(): Color = raised(MaterialTheme.colorScheme)
 }

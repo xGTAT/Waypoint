@@ -17,10 +17,10 @@ import java.time.ZoneOffset
  * and no worker or network call runs while it is set (HomeViewModel returns before loading, planning or syncing).
  */
 internal object DebugRouteFixture {
-    private val HOME = 18.5204 to 73.8567
-    private val A = 18.5362 to 73.8940
-    private val B = 18.5590 to 73.8070
-    private val D = 18.4870 to 73.8200
+    private val HOME = 18.5515 to 73.9400
+    private val A = 18.5679 to 73.9143
+    private val B = 18.5480 to 73.9030
+    private val D = 18.5089 to 73.9260
     private val E = 18.5800 to 73.9100
     private val F = 18.4500 to 73.9000
     private val G = 18.5100 to 73.9400
@@ -37,7 +37,7 @@ internal object DebugRouteFixture {
 
     /**
      * Optional variants for the same fixture (DEBUG only, same prefs file):
-     *   home_title_len  total characters of every event title (0 or unset = the short [WP-TEST] titles), to check wrapping and ellipsis
+     *   home_title_len  total characters of every event title (0 or unset = the short fixture titles), to check wrapping and ellipsis
      *   home_stale_min  minutes ago the plans were computed (>= 10 draws the stale lines; 0 or unset = fresh)
      */
     class Opts(val titleLen: Int = 0, val staleMin: Int = 0)
@@ -55,16 +55,42 @@ internal object DebugRouteFixture {
         (0..24).map { i -> val t = i / 24.0; listOf(HOME.first + (to.first - HOME.first) * t + 0.004 * Math.sin(t * Math.PI), HOME.second + (to.second - HOME.second) * t) }
 
     private fun plan(id: String, title: String, to: Pair<Double, Double>, startMs: Long, travelMin: Int, alt: Boolean, computedMs: Long): DispatchPlanDto {
-        val leave = startMs - (travelMin + 5) * 60_000L
+        val leave = startMs - (travelMin + 15) * 60_000L
         fun iso(ms: Long) = Instant.ofEpochMilli(ms).atOffset(ZoneOffset.UTC).toString()
         val url = "https://www.google.com/maps/dir/?api=1&origin=${HOME.first},${HOME.second}&destination=${to.first},${to.second}&travelmode=driving"
         return DispatchPlanDto(
-            eventId = id, title = title, eventStart = iso(startMs), origin = "home", bufferMinutes = 5, bufferSource = "general",
+            eventId = id, title = title, eventStart = iso(startMs), origin = "home", bufferMinutes = 15, bufferSource = "general",
             leaveAt = iso(leave), state = "upcoming",
             usual = RouteSummaryDto(line(to), "Usual route", travelMin * 700, travelMin, travelMin - 6, 6, false, url),
             alternative = if (alt) RouteSummaryDto(line(to).map { listOf(it[0] + 0.002, it[1] - 0.002) }, "Faster route", travelMin * 650, travelMin - 4, travelMin - 6, 2, false, url) else null,
-            message = "Synthetic test plan", computedAt = iso(computedMs),
+            message = "Traffic checked just now.", computedAt = iso(computedMs),
         )
+    }
+
+    /**
+     * Believable names, so a screenshot of this fixture reads like a real day instead of a test rig.
+     * Still fixture data: nothing here is read from the account, the calendar or the server.
+     */
+    private fun eventTitle(id: String): String = when (id) {
+        "wp-fx-0" -> "Morning standup"
+        "wp-fx-1" -> "Client call"
+        "wp-fx-2" -> "Lunch with a friend"
+        "wp-fx-3" -> "Dentist appointment"
+        "wp-fx-4" -> "Pick up a parcel"
+        "wp-fx-5" -> "Gym session"
+        "wp-fx-6" -> "Train to catch"
+        else -> "Call with a friend"
+    }
+
+    private fun placeName(id: String): String = when (id) {
+        "wp-fx-0" -> "Office"
+        "wp-fx-1" -> "Client office"
+        "wp-fx-2" -> "Office"
+        "wp-fx-3" -> "Mall"
+        "wp-fx-4" -> "Airport"
+        "wp-fx-5" -> "Hospital"
+        "wp-fx-6" -> "Railway station"
+        else -> "Gym"
     }
 
     class Data(val events: List<CalendarEventDto>, val first: DispatchPlanDto?, val later: List<LaterPlan>, val firstTitle: String?)
@@ -72,7 +98,7 @@ internal object DebugRouteFixture {
     fun build(mode: String, nowMs: Long = System.currentTimeMillis(), opts: Opts = Opts()): Data {
         fun iso(ms: Long) = Instant.ofEpochMilli(ms).atOffset(ZoneOffset.UTC).toString()
         fun ev(id: String, title: String, at: Long, to: Pair<Double, Double>?) = CalendarEventDto(
-            id, title, iso(at), iso(at + 3_600_000L), if (to != null) "Test place $id" else null, to?.first, to?.second,
+            id, title, iso(at), iso(at + 3_600_000L), if (to != null) placeName(id) else null, to?.first, to?.second,
         )
         val m = 60_000L
         val computedMs = nowMs - opts.staleMin * m
@@ -85,8 +111,8 @@ internal object DebugRouteFixture {
         }
         val firstPt = if (mode == "later_only") null else A
         val t0 = nowMs + 90 * m
-        val first = ev("wp-fx-0", title("[WP-TEST] First"), t0, firstPt)
-        val laterEv = laterPts.mapIndexed { i, p -> ev("wp-fx-${i + 1}", title("[WP-TEST] Later ${i + 1}"), t0 + (i + 1) * 40 * m, p) }
+        val first = ev("wp-fx-0", title(eventTitle("wp-fx-0")), t0, firstPt)
+        val laterEv = laterPts.mapIndexed { i, p -> ev("wp-fx-${i + 1}", title(eventTitle("wp-fx-${i + 1}")), t0 + (i + 1) * 40 * m, p) }
         val laterPlans = laterEv.mapIndexed { i, e ->
             val p = laterPts[i]
             LaterPlan(e.id, e.title!!, LeavePlanState.Live(plan(e.id, e.title!!, p, t0 + (i + 1) * 40 * m, 18 + i * 3, false, computedMs)), p.first, p.second)

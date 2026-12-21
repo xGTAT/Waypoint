@@ -47,7 +47,16 @@ class PlacesViewModel @Inject constructor(
     val pendingIds: StateFlow<Set<String>> = pending.ids
     val startedIds: StateFlow<Set<String>> = pending.started
 
-    init { load() }
+    init {
+        // A debug-only populated fixture (see DebugPlacesFixture) so the screen can be
+        // photographed without an account. Absent, unset or release builds load for real.
+        val fixture = debugPlacesFixture(ctx)
+        if (fixture != null) {
+            _s.update { it.copy(profile = fixture.profile, places = fixture.places, loaded = true) }
+        } else {
+            load()
+        }
+    }
 
     private var loadFailed = false
 
@@ -109,3 +118,4 @@ internal class IntentKey {
     fun keyFor(s: String): String { if (s != sig || key == null) { sig = s; key = java.util.UUID.randomUUID().toString() }; return key!! }
     fun clear() { sig = null; key = null }
 }
+
