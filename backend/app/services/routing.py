@@ -5,11 +5,25 @@ Used for: live-traffic travel time, and alternative routes (maxAlternatives).
 The API key stays on the server; the Android app never sees it.
 """
 
+import logging
 from datetime import datetime
 
 import httpx
 
 from app.services.dispatch import RouteOption
+
+log = logging.getLogger("waypoint.routing")
+
+
+def _redact(text: str, api_key: str, limit: int = 300) -> str:
+    """A short, key-free copy of a provider body for the log.
+
+    TomTom's error bodies name the reason (invalid key, not entitled to the product, quota
+    spent) and never carry the key, but the key is stripped anyway so a log line can never
+    leak it, whatever the provider decides to echo.
+    """
+    body = (text or "").replace(api_key, "***") if api_key else (text or "")
+    return " ".join(body.split())[:limit]
 
 TOMTOM_ROUTE_URL = "https://api.tomtom.com/routing/1/calculateRoute/{origin}:{dest}/json"
 
@@ -57,6 +71,7 @@ async def fetch_routes(
     if arrive_at is not None and depart_at is not None:
         raise RoutingError("Specify only one routing time")
     if not api_key:
+        log.warning("traffic_call_failed provider=tomtom status=missing_key detail=TOMTOM_API_KEY is not set")
         raise RoutingError("TOMTOM_API_KEY is not configured")
     url = TOMTOM_ROUTE_URL.format(
         origin=f"{origin[0]},{origin[1]}", dest=f"{dest[0]},{dest[1]}"
@@ -81,6 +96,10 @@ async def fetch_routes(
         if own:
             await client.aclose()
     if resp.status_code != 200:
-        # Do not echo the URL (it contains the key).
+        # Never echo the URL (it contains the key); the redacted body carries the reason.
+        log.warning(
+            "traffic_call_failed provider=tomtom status=%s mode=%s detail=%s",
+            resp.status_code, travel_mode, _redact(resp.text, api_key),
+        )
         raise RoutingError(f"TomTom routing failed: HTTP {resp.status_code}")
     return parse_routes(resp.json())

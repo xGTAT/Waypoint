@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.core import selfcheck
+from app.core import logging_setup, selfcheck
 from app.core.config import get_settings
 from app.core.ratelimit import RateLimitMiddleware
 from app.api.auth import router as auth_router
@@ -21,6 +21,7 @@ from app.api.preferences import router as preferences_router
 from app.api.places import router as places_router
 from app.api.dispatch import router as dispatch_router
 
+logging_setup.configure()
 settings = get_settings()
 log = logging.getLogger("waypoint.startup")
 
