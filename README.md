@@ -28,7 +28,7 @@
 
 | Today | Week | Places |
 |:---:|:---:|:---:|
-| <img src="screenshots/today.png" width="240" alt="Today: map with the route, the leave-at pill and the day's events" /> | <img src="screenshots/week.png" width="240" alt="Week: the next fourteen days" /> | <img src="screenshots/places.png" width="240" alt="Places: saved places, the arrival buffer, notifications" /> |
+| <img src="screenshots/today-light.png" width="240" alt="Today: map with the route, the leave-at pill and the day's events" /> | <img src="screenshots/week.png" width="240" alt="Week: the next fourteen days" /> | <img src="screenshots/places.png" width="240" alt="Places: saved places, the arrival buffer, notifications" /> |
 | The leave time, the route it came from, the day ahead | Fourteen days, one at a time | Saved places and the buffer used everywhere |
 
 | Today, dark | Week, dark |
