@@ -39,8 +39,8 @@ internal fun debugWeekMode(): String? {
 internal fun debugWeekEvents(mode: String): List<com.waypoint.app.data.model.CalendarEventDto> {
     if (mode != "loaded") return emptyList()
     val zone = java.time.ZoneId.systemDefault()
-    val titles = listOf("Data Structures lecture", "Team sync", "DBMS lab", "Project review", "Badminton", "Library pickup")
-    val places = listOf("College", "Office", "College", "Lab 3", "Sports club", "Central library")
+    val titles = listOf("Morning standup", "Client call", "Lunch with a friend", "Dentist appointment", "Gym session", "Dinner out")
+    val places = listOf("Office", "Client office", "Cafe", "Dental clinic", "Gym", "Restaurant")
     fun ev(id: Int, dayOffset: Long, hour: Int, placed: Boolean) = java.time.LocalDate.now(zone).plusDays(dayOffset).atTime(hour, 0).atZone(zone).let { t ->
         com.waypoint.app.data.model.CalendarEventDto(
             "wp-fx-w$id", titles[id - 1], t.toOffsetDateTime().toString(), t.plusHours(1).toOffsetDateTime().toString(),
@@ -49,4 +49,3 @@ internal fun debugWeekEvents(mode: String): List<com.waypoint.app.data.model.Cal
     }
     return listOf(ev(1, 0, 9, true), ev(2, 0, 13, false), ev(3, 0, 17, true), ev(4, 1, 10, false), ev(5, 1, 15, true), ev(6, 2, 11, true))
 }
-
