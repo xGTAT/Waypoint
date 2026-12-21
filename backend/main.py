@@ -9,12 +9,13 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core import logging_setup, selfcheck
 from app.core.config import get_settings
 from app.core.ratelimit import RateLimitMiddleware
+from app.core.security import get_current_user
 from app.api.auth import router as auth_router
 from app.api.calendar import router as calendar_router
 from app.api.preferences import router as preferences_router
@@ -83,13 +84,17 @@ async def health_check():
     return {"status": "ok"}
 
 
-@app.get("/health/details", tags=["Health"])
+@app.get("/health/details", tags=["Health"], dependencies=[Depends(get_current_user)])
 async def health_details():
-    """Diagnostic view of the last Supabase self-check. Never 500s.
+    """Diagnostic view of the last Supabase self-check. Never 500s. Requires a signed-in user.
 
     Always 200, whatever Supabase is doing. The `supabase` field reports the last self-check —
     "ok" when the service key was accepted, "error" when it was not — so a broken key is visible
     here instead of only on the phone.
+
+    Behind auth on purpose: an anonymous route that reports whether the service can reach its
+    database tells a stranger something about our infrastructure for no benefit. Nothing in the
+    Android app calls it; it exists for an operator looking at the service.
     """
     try:
         supabase_status = await asyncio.to_thread(selfcheck.status)

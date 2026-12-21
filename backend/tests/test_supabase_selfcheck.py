@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 import main
 from app.core import selfcheck
 from app.core.config import get_settings
+from app.core.security import get_current_user
 
 
 class _Res:
@@ -52,11 +53,14 @@ class _FakeClient:
 
 @pytest.fixture(autouse=True)
 def _check_enabled(monkeypatch):
-    """Every test here runs with the check switched on (conftest switches it off)."""
+    """Every test here runs with the check switched on (conftest switches it off), and signed in:
+    /health/details is an operator route behind auth, not a public one."""
     monkeypatch.setenv("SUPABASE_SELF_CHECK", "true")
     get_settings.cache_clear()
     selfcheck.reset()
+    main.app.dependency_overrides[get_current_user] = lambda: {"sub": "u1", "email": "u1@example.test"}
     yield
+    main.app.dependency_overrides.clear()
     selfcheck.reset()
     get_settings.cache_clear()
 

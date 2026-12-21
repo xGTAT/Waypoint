@@ -14,3 +14,18 @@ def _isolated_idempotency_db(tmp_path, monkeypatch):
     """Tests never touch the real on-disk idempotency record."""
     from app.core import idempotency
     monkeypatch.setattr(idempotency, "_DB_PATH", tmp_path / "idem.sqlite3")
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limit_window():
+    """Every test starts with an empty sliding window.
+
+    The limiter counts in process memory, so the requests one test makes stay counted for the
+    next. test_user_isolation's route sweep fires one request per route, which filled the
+    anonymous bucket and made a later test in the same file answer 429 instead of 200 - a
+    failure that only appeared when the whole suite ran, never when the file ran alone.
+    """
+    from app.core import ratelimit
+    ratelimit.reset()
+    yield
+    ratelimit.reset()
