@@ -1,7 +1,6 @@
-<!-- readme-gen:hero:start -->
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:1B1A3A,100:E8552D&height=200&section=header&text=Waypoint&fontSize=70&fontColor=ffffff&desc=Know%20exactly%20when%20to%20leave&descAlignY=60&descSize=18" alt="Waypoint" />
+<img src="assets/waypoint-banner.png" width="1308" alt="Waypoint: know exactly when to leave" />
 
 <!-- readme-gen:badges:start -->
 [![Android CI](https://img.shields.io/github/actions/workflow/status/xGTAT/Waypoint/android.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=android)](https://github.com/xGTAT/Waypoint/actions/workflows/android.yml)
@@ -13,7 +12,6 @@
 <!-- readme-gen:badges:end -->
 
 </div>
-<!-- readme-gen:hero:end -->
 
 > Your calendar tells you when something starts. Nothing tells you when to leave, and the drive you planned for is rarely the drive you get.
 >
